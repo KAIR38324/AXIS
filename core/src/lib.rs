@@ -12,6 +12,7 @@ pub mod store;
 pub mod timer;
 pub mod trash;
 pub mod tree;
+pub mod views;
 use serde_json::{Value, json};
 pub use store::Store;
 
@@ -59,6 +60,10 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
+        Some("view.list" | "view.read") => {
+            commit::authorize(s, c, req, "read")?;
+            views::command(s, c, req)
+        }
         Some("field.list" | "value.get" | "color.resolve") => {
             commit::authorize(s, c, req, "read")?;
             fields::fields(s, req)
@@ -156,6 +161,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
+        Some("view.save" | "view.copy" | "view.delete") => return views::command(s, c, req),
         Some("field.define" | "field.edit" | "field.archive" | "field.convert" | "value.set") => {
             return fields::fields(s, req);
         }

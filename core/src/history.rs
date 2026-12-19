@@ -220,12 +220,14 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
             json!({"before":delta["after"],"after":delta["before"]})
         };
     }
-    if let Some(delta) = d.get("fieldDelta") {
-        change["fieldDelta"] = if redo {
-            delta.clone()
-        } else {
-            json!({"before":delta["after"],"after":delta["before"]})
-        };
+    for key in ["fieldDelta", "viewDelta"] {
+        if let Some(delta) = d.get(key) {
+            change[key] = if redo {
+                delta.clone()
+            } else {
+                json!({"before":delta["after"],"after":delta["before"]})
+            };
+        }
     }
     if let Some(delta) = d.get("calendar") {
         change["calendar"] = if redo {

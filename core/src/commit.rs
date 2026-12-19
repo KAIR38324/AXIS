@@ -54,6 +54,10 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
     if !a.is_object() {
         return Err(Fault::invalid());
     }
+    // Views have their own ID namespace. Resolve the saved and effective scopes together.
+    if op.starts_with("view.") {
+        return Ok(());
+    }
     if !permits(&c.projects, "*") {
         // Explicit names share a global namespace. Scoped creators can omit
         // the name to allocate a fresh ID without probing another project.
@@ -92,6 +96,13 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
 }
 
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(delta) = changes.get("viewDelta") {
+        for config in [&delta["before"], &delta["after"]] {
+            if !config.is_null() {
+                crate::views::check_write(c, config)?;
+            }
+        }
+    }
     if let Some(delta) = changes.get("fieldDelta") {
         for d in [&delta["before"], &delta["after"]] {
             if !d.is_null() {
@@ -145,6 +156,9 @@ pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
 
 fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     check_impact(c, &change)?;
+    if let Some(delta) = change.get("viewDelta") {
+        crate::views::stage(s, delta)?;
+    }
     if let Some(delta) = change.get("fieldDelta") {
         crate::fields::stage(s, delta)?;
     }
