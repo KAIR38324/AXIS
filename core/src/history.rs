@@ -212,9 +212,15 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
             _ => return Err(conflict()),
         }
     }
-    Ok(
-        json!({"before":before,"after":after,"remove":remove,"affected":d["affected"],"target":id,"result":{"target":id}}),
-    )
+    let mut change = json!({"before":before,"after":after,"remove":remove,"affected":d["affected"],"target":id,"result":{"target":id}});
+    if let Some(delta) = d.get("calendar") {
+        change["calendar"] = if redo {
+            delta.clone()
+        } else {
+            json!({"slot":delta["slot"],"before":delta["after"],"after":delta["before"]})
+        };
+    }
+    Ok(change)
 }
 
 // Check the final staged graph, including references added after a creation.

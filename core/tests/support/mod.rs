@@ -147,6 +147,11 @@ impl Lab {
             )
             .unwrap();
         }
+        tx.execute(
+            "INSERT INTO calendar(slot,data) VALUES ('2026-12-21',?)",
+            [json!({"available":300}).to_string()],
+        )
+        .unwrap();
         tx.commit().unwrap();
         h
     }

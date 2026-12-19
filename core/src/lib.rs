@@ -1,4 +1,5 @@
 pub mod baseline;
+pub mod calendar;
 pub mod commit;
 pub mod history;
 pub mod store;
@@ -57,7 +58,11 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 Some("compare") => baseline::baseline(s, req),
                 Some("history") => {
                     commit::require_all(c)?;
-                    history::history(s, req)
+                    let data = history::history(s, req)?;
+                    for event in data["events"].as_array().ok_or_else(Fault::storage)? {
+                        commit::check_impact(c, &event["draft"])?;
+                    }
+                    Ok(data)
                 }
                 _ => {
                     let data = tree::tree(s, req)?;
@@ -65,6 +70,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                     Ok(data)
                 }
             }
+        }
+        Some("day" | "duration") => {
+            commit::authorize(s, c, req, "read")?;
+            calendar::calendar(s, req)
         }
         _ => commit::commit(s, c, req, &Value::Null),
     }
@@ -85,6 +94,8 @@ fn draft(s: &Store, req: &Value) -> Result<Value, Fault> {
         Some("undo" | "redo" | "history.clear") => history::history(s, req),
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
         Some("get" | "tree.list" | "compare" | "history" | "batch") => Err(Fault::invalid()),
+        Some("calendar.set" | "override") => calendar::calendar(s, req),
+        Some("day" | "duration") => Err(Fault::invalid()),
         _ => tree::tree(s, req),
     }
 }

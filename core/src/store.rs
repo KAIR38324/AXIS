@@ -20,6 +20,7 @@ impl Store {
             _ => return Err(Fault::new("SCHEMA", "无法打开此版本的工作区")),
         }
         crate::trash::migrate_cleanup(&tx)?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS calendar(slot TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
         tx.commit()?;
         let store = Self {
             db,

@@ -38,6 +38,11 @@ pub(crate) fn check_object(c: &Context, node: &Value) -> Result<(), Fault> {
 
 pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Result<(), Fault> {
     let op = req["op"].as_str().ok_or_else(Fault::invalid)?;
+    let scope = if matches!(op, "calendar.set" | "day" | "override") {
+        "calendar"
+    } else {
+        scope
+    };
     if c.actor.trim().is_empty()
         || c.workspace.trim().is_empty()
         || c.projects.is_empty()
@@ -76,6 +81,19 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
 }
 
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(delta) = changes.get("calendar")
+        && !permits(&c.scopes, "calendar")
+        && !permits(
+            &c.scopes,
+            if delta["slot"] == "pattern" {
+                "calendar.set"
+            } else {
+                "override"
+            },
+        )
+    {
+        return Err(forbidden());
+    }
     for key in ["before", "after", "snapshots"] {
         if let Some(nodes) = changes[key].as_array() {
             for node in nodes {
@@ -93,6 +111,9 @@ pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
 
 fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     check_impact(c, &change)?;
+    if let Some(delta) = change.get("calendar") {
+        crate::calendar::stage(s, delta)?;
+    }
     let rows = change["after"].as_array().ok_or_else(Fault::invalid)?;
     for node in rows {
         s.db.execute("INSERT INTO objects(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
