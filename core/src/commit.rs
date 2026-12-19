@@ -315,7 +315,7 @@ pub(crate) fn commit(
         }
         let mut steps = Vec::new();
         for sub in commands {
-            let mut step = stage(s, c, draft(s, &sub)?)?;
+            let mut step = stage(s, c, draft(s, c, &sub)?)?;
             step["op"] = sub["op"].clone();
             if let Some(reason) = sub["args"].get("reason") {
                 if reason.as_str().is_none_or(|r| r.trim().is_empty()) {
@@ -328,7 +328,7 @@ pub(crate) fn commit(
         combine(steps)?
     } else {
         let change = if changes.is_null() {
-            draft(s, req)?
+            draft(s, c, req)?
         } else {
             changes.clone()
         };

@@ -1,3 +1,4 @@
+pub mod allocation;
 pub mod baseline;
 pub mod calendar;
 pub mod commit;
@@ -71,6 +72,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
             }
         }
+        Some("allocation") => {
+            commit::authorize(s, c, req, "read")?;
+            allocation::allocation(s, &timed(c, req))
+        }
         Some("day" | "duration") => {
             commit::authorize(s, c, req, "read")?;
             calendar::calendar(s, req)
@@ -80,21 +85,27 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
 }
 
 // Resolve commands only after checking for a durable receipt.
-fn draft(s: &Store, req: &Value) -> Result<Value, Fault> {
+fn timed(c: &Context, req: &Value) -> Value {
+    let mut command = req.clone();
+    command["now"] = json!(c.now);
+    command
+}
+fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     if req["args"].get("reason").is_some() {
         let mut command = req.clone();
         command["args"]
             .as_object_mut()
             .ok_or_else(Fault::invalid)?
             .remove("reason");
-        return draft(s, &command);
+        return draft(s, c, &command);
     }
     match req["op"].as_str() {
         Some("archive" | "unarchive" | "trash" | "restore" | "purge") => trash::trash(s, req),
         Some("undo" | "redo" | "history.clear") => history::history(s, req),
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
         Some("get" | "tree.list" | "compare" | "history" | "batch") => Err(Fault::invalid()),
-        Some("calendar.set" | "override") => calendar::calendar(s, req),
+        Some("calendar.set" | "override") => calendar::calendar(s, &timed(c, req)),
+        Some("allocate" | "lock" | "unlock") => allocation::allocation(s, &timed(c, req)),
         Some("day" | "duration") => Err(Fault::invalid()),
         _ => tree::tree(s, req),
     }

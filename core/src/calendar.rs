@@ -181,9 +181,9 @@ pub fn calendar(s: &Store, req: &Value) -> Result<Value, Fault> {
         }
         _ => return Err(Fault::invalid()),
     };
-    Ok(
-        json!({"before":[],"after":[],"affected":[],"calendar":{"slot":slot,"before":before,"after":after},"result":result}),
-    )
+    let mut change = json!({"before":[],"after":[],"affected":[],"calendar":{"slot":slot,"before":before,"after":after},"result":result});
+    crate::allocation::calendar_change(s, &cal, crate::allocation::today(req)?, &mut change)?;
+    Ok(change)
 }
 
 // Called only within C4. Compare the same slot on undo to protect later edits.
