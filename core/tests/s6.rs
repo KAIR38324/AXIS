@@ -121,3 +121,127 @@ fn no_op_and_left_edge() {
         "INVALID"
     );
 }
+#[test]
+fn atomic_schedule() {
+    let mut h = Lab::demo();
+    let task = h.call("task.create", json!({"parent":"A","name":"new"}));
+    let id = &task["id"];
+    let q = json!({"id":id});
+    assert_eq!(
+        h.call("allocate", json!({"id":id,"min":61}))["unassigned"],
+        61
+    );
+    let old = h.call("get", q.clone());
+    assert_eq!(h.call("shift", json!({"ids":[id],"days":3}))["moved"], 0);
+    for bad in [
+        json!({"id":id,"start":"2026-12-21"}),
+        json!({"id":id,"start":"2026-12-22","end":"2026-12-21"}),
+        json!({"id":id,"edge":"end","date":"2026-12-22","start":"2026-12-21","end":"2026-12-22"}),
+    ] {
+        assert_eq!(h.call("resize", bad)["code"], "INVALID");
+    }
+    let args = json!({"id":id,"start":"2026-12-26","end":"2026-12-28"});
+    let mut preview = args.clone();
+    preview["action"] = json!("resize");
+    let p = h.call("preview", preview.clone());
+    assert_eq!(p["ends"][id.as_str().unwrap()], "2026-12-28", "{p}");
+    assert_eq!(h.call("get", q.clone()), old);
+    let r = h.call("resize", args.clone());
+    assert_eq!(r["ranges"], p["ranges"]);
+    assert_eq!(h.call("allocation", q.clone())["days"], json!([31, 0, 30]));
+    h.call("undo", json!({"opId":r["opId"]}));
+    assert_eq!(h.call("get", q.clone()), old);
+    h.call("resize", args.clone());
+    let base = json!({"id":id,"base":"B0"});
+    assert!(h.call("compare", base.clone())["baseline"].is_null());
+    assert_eq!(h.call("supplement", base.clone())["added"], true);
+    h.call("unschedule", q);
+    assert_eq!(
+        h.call(
+            "resize",
+            json!({"id":id,"start":"2026-12-29","end":"2026-12-29"})
+        )["moved"],
+        1
+    );
+    assert_eq!(h.call("compare", base)["delta"], 1);
+    h.context.projects = vec!["B".into()];
+    assert_eq!(h.call("preview", preview)["code"], "FORBIDDEN");
+    assert_eq!(h.call("resize", args)["code"], "FORBIDDEN");
+}
+#[test]
+fn milestone_only_leaf() {
+    let mut h = Lab::demo();
+    let n = h.call(
+        "node.create",
+        json!({"parent":"T2","name":"bound","date":"2026-12-12"}),
+    );
+    let node = json!({"id":n["id"]});
+    assert_eq!(
+        h.call(
+            "node.bind",
+            json!({"id":n["id"],"target":"T2","edge":"end"})
+        )["date"],
+        "2026-12-06"
+    );
+    let r = h.call(
+        "resize",
+        json!({"id":"T2","edge":"end","date":"2026-12-07"}),
+    );
+    assert_eq!(r["ends"]["T2"], "2026-12-07", "{r}");
+    assert_eq!(h.call("get", node.clone())["end"], "2026-12-07");
+    let u = h.call("unschedule", json!({"id":"T2"}));
+    assert_eq!(h.call("get", node.clone())["pending"], true);
+    assert_eq!(h.call("shift", json!({"ids":["T2"],"days":1}))["moved"], 0);
+    let restored = h.call(
+        "resize",
+        json!({"id":"T2","start":"2026-12-21","end":"2026-12-23"}),
+    );
+    let bound = h.call("get", node.clone());
+    assert_eq!(bound["end"], "2026-12-23");
+    assert_ne!(bound["pending"], true);
+    assert_eq!(
+        h.call("compare", json!({"id":"T2","base":"B0"}))["delta"],
+        18
+    );
+    h.call("undo", json!({"opId":restored["opId"]}));
+    assert_eq!(h.call("get", node.clone())["pending"], true);
+    h.call("undo", json!({"opId":u["opId"]}));
+    assert_eq!(h.call("get", node.clone())["end"], "2026-12-07");
+    assert_eq!(h.call("get", json!({"id":"T2"}))["end"], "2026-12-07");
+    assert_eq!(
+        h.call(
+            "resize",
+            json!({"id":"D2","start":"2026-12-21","end":"2026-12-23"})
+        )["code"],
+        "INVALID"
+    );
+}
+#[test]
+fn partial_date_keeps_manual_work() {
+    let mut h = Lab::demo();
+    let r = h.call("lock", json!({"id":"X","date":"2026-12-31","min":45}));
+    assert_eq!(r["total"], 45, "{r}");
+    h.call("shift", json!({"ids":["X"],"days":2}));
+    let x = h.call("get", json!({"id":"X"}));
+    assert!(x["start"].is_null());
+    assert_eq!(x["locks"], json!({"2027-01-02":45}));
+    assert_eq!(x["reserved"], x["locks"]);
+    assert_eq!(
+        h.call("daily", json!({"id":"X","date":"2027-01-02"}))["min"],
+        45
+    );
+}
+#[test]
+fn replacing_range_requires_confirmation() {
+    let mut h = Lab::demo();
+    h.call(
+        "block.set",
+        json!({"id":"E","date":"2026-12-22","slots":[["09:00","10:00"]]}),
+    );
+    let mut a = json!({"id":"E","start":"2026-12-23","end":"2026-12-23"});
+    assert_eq!(h.call("resize", a.clone())["code"], "CONFIRM_REQUIRED");
+    assert_eq!(h.call("get", json!({"id":"E"}))["start"], "2026-12-21");
+    a["confirm"] = json!(true);
+    assert_eq!(h.call("resize", a)["moved"], 1);
+    assert_eq!(h.call("get", json!({"id":"E"}))["blocks"], json!({}));
+}

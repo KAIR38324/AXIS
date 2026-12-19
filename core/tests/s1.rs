@@ -123,3 +123,20 @@ fn explicit_operation_grants_are_limited_to_that_operation() {
     );
     assert_eq!(h.call("calendar.set", json!({}))["code"], "FORBIDDEN");
 }
+#[test]
+fn partial_override_follows_template() {
+    let mut h = Lab::demo();
+    let q = json!({"date":"2026-12-21"});
+    h.call("override", json!({"date":"2026-12-21","available":0}));
+    let week = vec![json!({"work":false,"available":90}); 7];
+    assert_eq!(
+        h.call(
+            "calendar.set",
+            json!({"weekStart":1,"anchor":"2026-12-21","anchorWeek":"big","big":week,"small":week})
+        )["revision"],
+        3
+    );
+    let d = h.call("day", q);
+    assert_eq!(d["work"], false);
+    assert_eq!(d["available"], 0);
+}

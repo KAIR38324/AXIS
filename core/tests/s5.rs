@@ -97,3 +97,25 @@ fn restore_bound_node_rechecks_target_and_undo() {
     h.call("undo", json!({"opId":clear["opId"]}));
     assert_eq!(h.call("get", json!({"id":"MB"}))["end"], "2026-12-25");
 }
+#[test]
+fn dependency_persisted_and_removed() {
+    let mut h = Lab::demo();
+    for enabled in [true, false] {
+        assert_eq!(
+            h.call(
+                "dependency.set",
+                json!({"id":"T2","target":"B-task","enabled":enabled})
+            )["enabled"],
+            enabled
+        );
+        h.reopen();
+        assert_eq!(
+            h.call("get", json!({"id":"T2"}))["dependencies"],
+            if enabled {
+                json!(["B-task"])
+            } else {
+                json!([])
+            }
+        );
+    }
+}

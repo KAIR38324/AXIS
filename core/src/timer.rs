@@ -1,3 +1,6 @@
+//! Midnight splits use the workspace offset at timer start. Across DST changes,
+//! correct local dates require the D2 host to supply zone-aware day boundaries.
+
 use crate::{Context, Fault, Store, calendar, commit};
 use rusqlite::OptionalExtension;
 use serde_json::{Value, json};

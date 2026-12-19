@@ -138,12 +138,10 @@ pub fn summaries(rows: &[Value]) -> Result<BTreeMap<String, Value>, Fault> {
         }
         let progress = if !row["parentProgress"].is_null() {
             row["parentProgress"].clone()
-        } else if acc.count > 0 {
-            json!((acc.sum + acc.count / 2) / acc.count)
         } else {
-            Value::Null
+            json!((acc.sum + acc.count / 2).checked_div(acc.count))
         };
-        out.insert(id.to_owned(),json!({"id":id,"range":acc.range,"progress":progress,"direct":direct,"descendants":descendants,"total":acc.minutes,"hasChildren":children.contains_key(id)}));
+        out.insert(id.to_owned(),json!({"id":id,"range":acc.range,"progress":progress,"direct":direct,"descendants":descendants,"total":acc.minutes,"hasChildren":children.contains_key(id),"hasTaskChildren":has_tasks}));
         stats.insert(id, acc);
     }
     Ok(out)

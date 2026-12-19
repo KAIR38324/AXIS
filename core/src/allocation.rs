@@ -41,6 +41,11 @@ pub fn normalize_manual(row: &mut Value) -> Result<(), Fault> {
     Ok(())
 }
 
+pub(crate) fn in_bounds(row: &Value, day: Date) -> Result<bool, Fault> {
+    Ok((row["start"].is_null() || day >= date(&row["start"])?)
+        && (row["end"].is_null() || day <= date(&row["end"])?))
+}
+
 // A single entry per date prevents a past lock from being counted twice.
 pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fault> {
     normalize_manual(row)?;
@@ -56,7 +61,9 @@ pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fau
     }
     // Dated rows may have just been resized. Reclaim removed shares before
     // calculating the floor, including past or manually locked dates.
-    let span = if row["start"].is_null() && row["end"].is_null() {
+    // A legacy single boundary permits explicit work but has no finite
+    // interval over which to distribute automatic shares.
+    let span = if row["start"].is_null() || row["end"].is_null() {
         None
     } else {
         let start = date(&row["start"])?;
@@ -85,11 +92,11 @@ pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fau
         let mut d = start.max(today);
         while d <= end {
             let key = d.to_string();
-            if !days.contains_key(&key) {
+            if let std::collections::btree_map::Entry::Vacant(slot) = days.entry(key) {
                 if cal.day(d).work {
-                    auto.push(key)
+                    auto.push(slot.into_key())
                 } else {
-                    days.insert(key, 0);
+                    slot.insert(0);
                 }
             }
             if d == end {
@@ -126,7 +133,7 @@ pub fn allocation(s: &Store, req: &Value) -> Result<Value, Fault> {
             let d = date(&a["date"])?;
             let mut locks = plan(&row["locks"])?;
             if op == "lock" {
-                if !row["start"].is_null() && (d < date(&row["start"])? || d > date(&row["end"])?) {
+                if !in_bounds(&row, d)? {
                     return Err(Fault::invalid());
                 }
                 locks.insert(d.to_string(), minutes(&a["min"])?);

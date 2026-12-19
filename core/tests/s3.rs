@@ -20,10 +20,15 @@ fn s3() {
         h.call("daily", json!({"id":"E","date":"2026-12-21"}))["min"],
         60
     );
+    let day = json!({"date":"2026-12-22","project":"A"});
     for _ in 0..2 {
         h.call("reopen", json!({"id":"E"}));
         assert_eq!(h.call("daily", q.clone())["min"], 120);
+        let aggregate = h.call("daily", day.clone());
+        assert_eq!(aggregate["scheduled"], 120);
+        assert_eq!(aggregate["total"], 120);
     }
+    assert!(h.call("get", json!({"id":"E"}))["missed"].is_null());
 }
 #[test]
 fn missed() {

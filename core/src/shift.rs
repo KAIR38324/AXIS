@@ -49,12 +49,20 @@ fn bounds(row: &mut Value, a: &Value, unschedule: bool, removed: &mut Value) -> 
         row["locks"] = json!({});
         row["reserved"] = json!({});
     } else {
-        let edge = match name(&a["edge"])? {
-            "start" | "left" => "start",
-            "end" | "right" => "end",
-            _ => return Err(Fault::invalid()),
-        };
-        row[edge] = a["date"].clone();
+        if a.get("start").is_some() || a.get("end").is_some() {
+            if a.get("edge").is_some() || a.get("date").is_some() {
+                return Err(Fault::invalid());
+            }
+            row["start"] = a["start"].clone();
+            row["end"] = a["end"].clone();
+        } else {
+            let edge = match name(&a["edge"])? {
+                "start" | "left" => "start",
+                "end" | "right" => "end",
+                _ => return Err(Fault::invalid()),
+            };
+            row[edge] = a["date"].clone();
+        }
         if date(&row["start"])? > date(&row["end"])? {
             return Err(Fault::invalid());
         }
@@ -196,7 +204,7 @@ pub fn shift(s: &Store, req: &Value) -> Result<Value, Fault> {
             }
             translate(&mut next, days)?;
         } else {
-            if row["kind"] != "task" || old[&id]["hasChildren"] == true {
+            if row["kind"] != "task" || old[&id]["hasTaskChildren"] == true {
                 return Err(Fault::invalid());
             }
             bounds(&mut next, a, op == "unschedule", &mut removed)?;
@@ -204,9 +212,7 @@ pub fn shift(s: &Store, req: &Value) -> Result<Value, Fault> {
                 continue;
             }
         }
-        if next["start"].is_null() == next["end"].is_null() {
-            allocation::recompute(&mut next, &cal, today)?;
-        }
+        allocation::recompute(&mut next, &cal, today)?;
         if *row != next {
             before.push(std::mem::replace(row, next.clone()));
             after.push(next);

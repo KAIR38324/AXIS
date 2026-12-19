@@ -73,3 +73,17 @@ fn old_automatic_dates_do_not_reappear_after_last_child_leaves() {
     assert_eq!(h.call("rollup", json!({"id":"E"}))["range"], json!(null));
     assert_eq!(h.call("allocation", json!({"id":"E"}))["unassigned"], 240);
 }
+#[test]
+fn automatic_past_share_does_not_extend_manual_parent() {
+    let mut h = Lab::demo();
+    h.call("task.create", json!({"parent":"Y","name":"child"}));
+    h.call("lock", json!({"id":"Y","date":"2026-12-23","min":60}));
+    assert_eq!(
+        h.call("get", json!({"id":"Y"}))["reserved"]["2026-12-20"],
+        120
+    );
+    assert_eq!(
+        h.call("rollup", json!({"id":"Y"}))["range"],
+        json!(["2026-12-23", "2026-12-23"])
+    );
+}

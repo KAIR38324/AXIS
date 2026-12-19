@@ -151,7 +151,9 @@ pub fn daily(s: &Store, req: &Value) -> Result<Value, Fault> {
                 row["progress"] = json!(100);
                 row["status"] = json!("done");
             } else if row["completed"] == true || row["progress"] == 100 {
-                if let Some(start) = row["closedOn"].as_str().map(str::to_owned) {
+                if let Some(start) = row["closedOn"].as_str().map(str::to_owned)
+                    && (now - date(&json!(start))?).whole_days() > 1
+                {
                     if row["missed"].is_null() {
                         row["missed"] = json!([])
                     }
@@ -184,9 +186,7 @@ pub fn daily(s: &Store, req: &Value) -> Result<Value, Fault> {
                     })
                 }
                 "block.set" => {
-                    if !row["start"].is_null()
-                        && (day < date(&row["start"])? || day > date(&row["end"])?)
-                    {
+                    if !crate::allocation::in_bounds(&row, day)? {
                         return Err(Fault::invalid());
                     }
                     let n = duration(&a["slots"])?;
