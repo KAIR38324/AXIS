@@ -92,6 +92,17 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
 }
 
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(delta) = changes.get("fieldDelta") {
+        for d in [&delta["before"], &delta["after"]] {
+            if !d.is_null() {
+                if d["project"].is_null() {
+                    require_all(c)?;
+                } else {
+                    project(c, &d["project"])?;
+                }
+            }
+        }
+    }
     if let Some(delta) = changes.get("timer") {
         for active in [&delta["before"], &delta["after"]] {
             if !active.is_null() && active["workspace"] != c.workspace {
@@ -134,6 +145,9 @@ pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
 
 fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     check_impact(c, &change)?;
+    if let Some(delta) = change.get("fieldDelta") {
+        crate::fields::stage(s, delta)?;
+    }
     if let Some(delta) = change.get("calendar") {
         crate::calendar::stage(s, delta)?;
     }
@@ -359,6 +373,13 @@ pub(crate) fn commit(
         if change["skip"] == true {
             check_impact(c, &change)?;
             return Ok(change["result"].clone());
+        }
+        if req["op"] == "field.convert" {
+            check_impact(c, &change)?;
+            if let Some(preview) = crate::fields::preview(s, c, &req["args"], &change)? {
+                tx.commit()?;
+                return Ok(preview);
+            }
         }
         if purge && let Some(result) = crate::trash::confirm(s, c, req, &change)? {
             tx.commit()?;

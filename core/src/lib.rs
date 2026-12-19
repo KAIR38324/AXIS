@@ -3,6 +3,7 @@ pub mod baseline;
 pub mod calendar;
 pub mod commit;
 pub mod daily;
+pub mod fields;
 pub mod history;
 pub mod links;
 pub mod rollup;
@@ -58,6 +59,10 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
+        Some("field.list" | "value.get" | "color.resolve") => {
+            commit::authorize(s, c, req, "read")?;
+            fields::fields(s, req)
+        }
         Some("preview") => {
             commit::authorize(s, c, req, "read")?;
             let mut command = req.clone();
@@ -151,6 +156,9 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
+        Some("field.define" | "field.edit" | "field.archive" | "field.convert" | "value.set") => {
+            return fields::fields(s, req);
+        }
         Some("shift" | "resize" | "unschedule") => shift::shift(s, &timed(c, req)),
         Some("node.create" | "node.bind" | "node.detach" | "node.move" | "dependency.set") => {
             links::links(s, req)

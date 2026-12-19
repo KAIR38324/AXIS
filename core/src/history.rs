@@ -220,6 +220,13 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
             json!({"before":delta["after"],"after":delta["before"]})
         };
     }
+    if let Some(delta) = d.get("fieldDelta") {
+        change["fieldDelta"] = if redo {
+            delta.clone()
+        } else {
+            json!({"before":delta["after"],"after":delta["before"]})
+        };
+    }
     if let Some(delta) = d.get("calendar") {
         change["calendar"] = if redo {
             delta.clone()
@@ -232,11 +239,12 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
 
 // Check the final staged graph, including references added after a creation.
 pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
+    crate::fields::validate_history(s, d)?;
     for id in d["remove"].as_array().ok_or_else(Fault::storage)? {
         if s.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM objects WHERE parent=?1 OR data->>'project'=?1
         OR EXISTS(SELECT 1 FROM json_each(data,'$.projects') WHERE value=?1)
-        UNION ALL SELECT 1 FROM snapshots WHERE object_id=?1 OR data->>'project'=?1)",
+        UNION ALL SELECT 1 FROM field_defs WHERE data->>'project'=?1 UNION ALL SELECT 1 FROM snapshots WHERE object_id=?1 OR data->>'project'=?1)",
             [id.as_str().ok_or_else(Fault::storage)?],
             |r| r.get::<_, bool>(0),
         )? {
