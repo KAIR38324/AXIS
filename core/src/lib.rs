@@ -2,6 +2,7 @@ pub mod allocation;
 pub mod baseline;
 pub mod calendar;
 pub mod commit;
+pub mod daily;
 pub mod history;
 pub mod store;
 pub mod trash;
@@ -72,6 +73,12 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
             }
         }
+        Some("daily") => {
+            commit::authorize(s, c, req, "read")?;
+            let mut command = timed(c, req);
+            command["allowed"] = json!(c.projects);
+            daily::daily(s, &command)
+        }
         Some("allocation") => {
             commit::authorize(s, c, req, "read")?;
             allocation::allocation(s, &timed(c, req))
@@ -105,6 +112,9 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
         Some("get" | "tree.list" | "compare" | "history" | "batch") => Err(Fault::invalid()),
         Some("calendar.set" | "override") => calendar::calendar(s, &timed(c, req)),
+        Some("block.set" | "block.remove" | "daily.check" | "complete" | "reopen") => {
+            daily::daily(s, &timed(c, req))
+        }
         Some("allocate" | "lock" | "unlock") => allocation::allocation(s, &timed(c, req)),
         Some("day" | "duration") => Err(Fault::invalid()),
         _ => tree::tree(s, req),

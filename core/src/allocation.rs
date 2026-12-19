@@ -31,6 +31,14 @@ fn plan(v: &Value) -> Result<Plan, Fault> {
 pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fault> {
     let mut days = plan(&row["reserved"])?;
     let mut locks = plan(&row["locks"])?;
+    // A concrete block keeps the day locked even after a manual unlock.
+    if let Some(blocks) = row["blocks"].as_object() {
+        for (day, slots) in blocks {
+            let floor = crate::daily::duration(slots)?;
+            let amount = locks.entry(day.clone()).or_default();
+            *amount = (*amount).max(floor);
+        }
+    }
     // Dated rows may have just been resized. Reclaim removed shares before
     // calculating the floor, including past or manually locked dates.
     let span = if row["start"].is_null() && row["end"].is_null() {

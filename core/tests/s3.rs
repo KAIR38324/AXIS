@@ -1,0 +1,100 @@
+mod support;
+use serde_json::json;
+use support::Lab;
+
+#[test]
+fn s3() {
+    let mut h = Lab::demo();
+    let q = json!({"id":"E","date":"2026-12-22"});
+    h.call(
+        "block.set",
+        json!({"id":"E","date":"2026-12-22","slots":[["09:00","10:00"],["13:00","14:00"]]}),
+    );
+    h.call("daily.check", q.clone());
+    assert_eq!(h.call("daily", q.clone())["min"], 120);
+    assert_eq!(h.call("daily", q.clone())["checked"], true);
+    h.call("complete", json!({"id":"E"}));
+    assert_eq!(h.call("daily", q.clone())["min"], 0);
+    assert_eq!(h.call("daily", q.clone())["slots"], json!([]));
+    assert_eq!(
+        h.call("daily", json!({"id":"E","date":"2026-12-21"}))["min"],
+        60
+    );
+    for _ in 0..2 {
+        h.call("reopen", json!({"id":"E"}));
+        assert_eq!(h.call("daily", q.clone())["min"], 120);
+    }
+}
+#[test]
+fn missed() {
+    let mut h = Lab::demo();
+    h.call("allocate", json!({"id":"E","min":240}));
+    h.call("complete", json!({"id":"E"}));
+    assert_eq!(h.call("get", json!({"id":"E"}))["progress"], 100);
+    h.context.now = "2026-12-23T08:00:00+08:00".into();
+    h.call("reopen", json!({"id":"E"}));
+    for (d, n) in [(21, 80), (22, 0), (23, 80)] {
+        assert_eq!(
+            h.call("daily", json!({"id":"E","date":format!("2026-12-{d}")}))["min"],
+            n
+        );
+    }
+    assert_eq!(h.call("get", json!({"id":"E"}))["progress"], 0);
+}
+#[test]
+fn totals() {
+    let mut h = Lab::demo();
+    let q = json!({"date":"2026-12-22","project":"A"});
+    let k = json!({"date":"2026-12-22","id":"E"});
+    h.call(
+        "block.set",
+        json!({"id":"E","date":"2026-12-22","slots":[["09:00","10:00"]]}),
+    );
+    assert_eq!(h.call("daily", k.clone())["min"], 80);
+    let a = h.call("daily", q.clone());
+    assert_eq!(a["scheduled"], 60);
+    assert_eq!(a["remaining"], a["min"].as_i64().unwrap() - 60);
+    h.call("block.remove", k.clone());
+    assert_eq!(h.call("daily", k.clone())["min"], 80);
+    assert_eq!(h.call("daily", k)["slots"], json!([]));
+    h.context.projects = vec!["B".into()];
+    assert_eq!(h.call("daily", json!({"date":"2026-12-22"}))["min"], 0);
+}
+
+#[test]
+fn block_floor() {
+    let mut h = Lab::demo();
+    let q = json!({"id":"E","date":"2026-12-22","min":30});
+    h.call(
+        "block.set",
+        json!({"id":"E","date":"2026-12-22","slots":[["09:00","11:00"]]}),
+    );
+    for op in ["lock", "unlock"] {
+        h.call(op, q.clone());
+        assert_eq!(
+            h.call("allocation", json!({"id":"E"}))["locks"]["2026-12-22"],
+            120
+        );
+    }
+}
+#[test]
+fn optional_slots() {
+    let mut h = Lab::demo();
+    let q = json!({"id":"D2","date":"2026-12-22","checked":false});
+    h.call("daily.check", q.clone());
+    let a = h.call("daily", json!({"date":"2026-12-22"}));
+    assert!(
+        a["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"] == "D2" && i["min"].is_null())
+    );
+    assert!(
+        h.call(
+            "block.set",
+            json!({"id":"D2","date":"2026-12-22","slots":[["11:00","09:00"]]})
+        )["code"]
+            .is_string()
+    );
+}
