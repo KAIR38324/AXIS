@@ -238,8 +238,12 @@ fn validate(v: &Value) -> Result<(), Fault> {
             if k == "group" && items.len() > 16 {
                 return Err(Fault::invalid());
             }
+            let mut seen = BTreeSet::new();
             for item in items {
-                field(item)?;
+                let name = field(item)?;
+                if k == "group" && !seen.insert(name) {
+                    return Err(Fault::invalid());
+                }
             }
         }
     }
@@ -339,9 +343,22 @@ fn compare(a: &Value, b: &Value) -> std::cmp::Ordering {
         _ => a.to_string().cmp(&b.to_string()),
     }
 }
-fn groups(rows: &[&Value], keys: &[&str]) -> Vec<Value> {
+// A single budget covers all branches, including intermediate groups.
+struct GroupBudget {
+    groups: usize,
+    members: usize,
+}
+
+fn consume(remaining: &mut usize) -> Result<(), Fault> {
+    *remaining = remaining
+        .checked_sub(1)
+        .ok_or_else(|| Fault::new("LIMIT", "分组结果过大，请减少分组层级或缩小范围"))?;
+    Ok(())
+}
+
+fn groups(rows: &[&Value], keys: &[&str], budget: &mut GroupBudget) -> Result<Vec<Value>, Fault> {
     let Some((k, rest)) = keys.split_first() else {
-        return vec![];
+        return Ok(vec![]);
     };
     let mut buckets: Vec<(&Value, Vec<&Value>)> = vec![];
     let mut index = HashMap::new();
@@ -353,12 +370,17 @@ fn groups(rows: &[&Value], keys: &[&str]) -> Vec<Value> {
             None => std::slice::from_ref(val),
         };
         for key in keys {
-            let pos = *index.entry(key).or_insert_with(|| {
-                buckets.push((key, vec![]));
-                buckets.len() - 1
-            });
+            let pos = match index.entry(key) {
+                std::collections::hash_map::Entry::Occupied(e) => *e.get(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    consume(&mut budget.groups)?;
+                    buckets.push((key, vec![]));
+                    *e.insert(buckets.len() - 1)
+                }
+            };
             let members = &mut buckets[pos].1;
             if members.last().is_none_or(|last| last["id"] != row["id"]) {
+                consume(&mut budget.members)?;
                 members.push(row);
             }
         }
@@ -366,8 +388,8 @@ fn groups(rows: &[&Value], keys: &[&str]) -> Vec<Value> {
     buckets.into_iter().map(|(key,members)|{
         let ids:Vec<_>=members.iter().map(|r|&r["id"]).collect();
         let minutes=members.iter().map(|r|r["direct"].as_i64().unwrap_or(0)).sum::<i64>();
-        let children=groups(&members,rest);
-        json!({"field":k,"key":key,"ids":ids,"count":ids.len(),"minutes":minutes,"groups":children})
+        let children=groups(&members,rest,budget)?;
+        Ok(json!({"field":k,"key":key,"ids":ids,"count":ids.len(),"minutes":minutes,"groups":children}))
     }).collect()
 }
 
@@ -476,8 +498,38 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
         sum.checked_add(r["direct"].as_i64().unwrap_or(0))
             .ok_or_else(Fault::invalid)
     })?;
-    let grouped = groups(&rows.iter().collect::<Vec<_>>(), &group);
+    let grouped = groups(
+        &rows.iter().collect::<Vec<_>>(),
+        &group,
+        &mut GroupBudget {
+            groups: 4096,
+            members: 65536,
+        },
+    )?;
     Ok(
         json!({"projects":projects,"config":v,"range":range,"rows":rows,"count":rows.len(),"minutes":minutes,"groups":grouped,"selected":selected}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shared_group_budget() {
+        let row = json!({"id":"one","a":[1,2],"b":[3,4]});
+        let other = json!({"id":"two","a":[1,2],"b":[3,4]});
+        let run = |groups_left, members| {
+            groups(
+                &[&row, &other],
+                &["a", "b"],
+                &mut GroupBudget {
+                    groups: groups_left,
+                    members,
+                },
+            )
+        };
+        assert!(run(6, 12).is_ok());
+        assert_eq!(run(5, 12).unwrap_err().code, "LIMIT");
+        assert_eq!(run(6, 11).unwrap_err().code, "LIMIT");
+    }
 }

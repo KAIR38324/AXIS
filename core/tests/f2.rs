@@ -138,3 +138,17 @@ fn scoped_and_rollback() {
         "FORBIDDEN"
     );
 }
+#[test]
+fn duplicate_groups() {
+    let mut h = Lab::demo();
+    let invalid = json!({"id":"dup","group":["labels",{"field":"labels"}]});
+    assert_eq!(h.call("view.save", invalid)["code"], "INVALID");
+    assert_eq!(h.call("view.list", json!({}))["views"], json!([]));
+    assert_eq!(
+        h.call(
+            "view.read",
+            json!({"where":{"id":"E"},"group":["labels","labels"]})
+        )["code"],
+        "INVALID"
+    );
+}
