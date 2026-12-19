@@ -92,6 +92,13 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
 }
 
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(delta) = changes.get("timer") {
+        for active in [&delta["before"], &delta["after"]] {
+            if !active.is_null() && active["workspace"] != c.workspace {
+                return Err(forbidden());
+            }
+        }
+    }
     if let Some(delta) = changes.get("calendar")
         && !permits(&c.scopes, "calendar")
         && !permits(
@@ -158,6 +165,7 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
                 .collect::<Vec<_>>()
         );
     }
+    crate::timer::stage(s, &change)?;
     Ok(change)
 }
 

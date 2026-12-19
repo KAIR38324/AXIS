@@ -4,6 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 pub struct Store {
+    pub(crate) session: String,
     pub(crate) root: std::path::PathBuf,
     pub(crate) db: Connection,
 }
@@ -21,8 +22,11 @@ impl Store {
         }
         crate::trash::migrate_cleanup(&tx)?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS calendar(slot TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS active_timer(slot INTEGER PRIMARY KEY CHECK(slot=1), data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
+        let session = tx.query_row("SELECT hex(randomblob(16))", [], |r| r.get(0))?;
         tx.commit()?;
         let store = Self {
+            session,
             db,
             root: dir.canonicalize().map_err(|_| Fault::storage())?,
         };

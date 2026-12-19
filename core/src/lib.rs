@@ -8,6 +8,7 @@ pub mod links;
 pub mod rollup;
 pub mod shift;
 pub mod store;
+pub mod timer;
 pub mod trash;
 pub mod tree;
 use serde_json::{Value, json};
@@ -90,6 +91,14 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
             }
         }
+        Some("timer.resumeCheck") => {
+            commit::authorize(s, c, req, "read")?;
+            let tx = s.db.unchecked_transaction()?;
+            timer::authorize(s, c)?;
+            let state = timer::timer(s, &timed(c, req))?;
+            tx.commit()?;
+            Ok(state)
+        }
         Some("node.list") => {
             commit::authorize(s, c, req, "read")?;
             links::links(s, req)
@@ -119,6 +128,7 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
 // Resolve commands only after checking for a durable receipt.
 fn timed(c: &Context, req: &Value) -> Value {
     let mut command = req.clone();
+    command["workspace"] = json!(c.workspace);
     command["now"] = json!(c.now);
     command
 }
@@ -130,6 +140,15 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             .ok_or_else(Fault::invalid)?
             .remove("reason");
         return draft(s, c, &command);
+    }
+    if matches!(
+        req["op"].as_str(),
+        Some("timer.start" | "timer.stop" | "actual.add" | "actual.correct")
+    ) {
+        if matches!(req["op"].as_str(), Some("timer.start" | "timer.stop")) {
+            timer::authorize(s, c)?;
+        }
+        return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
         Some("shift" | "resize" | "unschedule") => shift::shift(s, &timed(c, req)),

@@ -213,6 +213,13 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
         }
     }
     let mut change = json!({"before":before,"after":after,"remove":remove,"affected":d["affected"],"target":id,"result":{"target":id}});
+    if let Some(delta) = d.get("timer") {
+        change["timer"] = if redo {
+            delta.clone()
+        } else {
+            json!({"before":delta["after"],"after":delta["before"]})
+        };
+    }
     if let Some(delta) = d.get("calendar") {
         change["calendar"] = if redo {
             delta.clone()
