@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430" role="img" aria-labelledby="title desc">
+<title id="title">方案 A 的运行边界</title>
+<desc id="desc">窗口和托盘可直接操作业务核心。外部 LifeOS 只经本机授权 MCP 通道访问。核心统一执行规则并保存本机数据。完全退出停止后台。</desc>
+<defs>
+ <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#777fa1" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></marker>
+ <style>
+ text{font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;fill:#20243a;font-size:18px;font-weight:600}
+ .desc{font-weight:400;fill:#555e7b;font-size:15px}
+ .bar{fill:#fff;stroke:#dce0f0}
+ .ink{stroke:#5b57e9;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+ .flow{stroke:#777fa1;stroke-width:1.8;fill:none;marker-start:url(#tip);marker-end:url(#tip)}
+ </style>
+</defs>
+<rect width="1040" height="430" fill="#fff"/>
+<rect x="202" y="20" width="819" height="388" rx="20" fill="#f6f7fb" stroke="#e4e7f0"/>
+<g transform="translate(228 37) scale(.74)"><path fill="#5149df" d="M2 32 16 6q2-4 5-2l4 8-12 22H4q-3 0-2-2"></path><path fill="#8e83ff" d="m17 5 1-1q3-2 5 1l15 27q1 2-2 2h-8L16 12q-2-3 1-7"></path><path fill="#3e38bb" d="m16 12 6 11-4 1-4-8z"></path><path fill="#6861f4" d="m15 34 7-12h10l-7 12z"></path></g>
+<text x="268" y="59">AXIS 桌面软件</text><text class="desc" x="994" y="58" text-anchor="end">同一台 Windows 电脑</text>
+<g text-anchor="middle">
+<rect class="bar" x="16" y="171" width="142" height="92" rx="14"/><text x="87" y="208">LifeOS</text><text class="desc" x="87" y="236">外部客户端</text>
+<path class="flow" d="M164 217H224"/>
+<rect class="bar" x="230" y="82" width="206" height="79" rx="12"/>
+<text x="333" y="114">主窗口</text><text class="desc" x="333" y="139">甘特图与每日清单</text>
+<rect class="bar" x="230" y="178" width="206" height="79" rx="12"/>
+<text x="333" y="210">本机 MCP</text><text class="desc" x="333" y="235">按客户端授权</text>
+<rect class="bar" x="230" y="274" width="206" height="79" rx="12"/>
+<text x="333" y="306">托盘后台</text><text class="desc" x="333" y="331">计时、日备份、唤起</text>
+<path class="flow" d="M442 121H465Q476 121 476 132V156Q476 166 486 166H503"/>
+<path class="flow" d="M442 217H503"/>
+<path class="flow" d="M442 313H465Q476 313 476 302V278Q476 268 486 268H503"/>
+<rect x="510" y="120" width="218" height="194" rx="16" fill="#ececff" stroke="#ceccfb"/>
+<g class="ink" transform="translate(602 142)"><path d="m17 1 16 8-16 8L1 9Z M1 16l16 8 16-8 M1 23l16 8 16-8"/></g>
+<text x="619" y="202" style="fill:#4842cf;font-size:20px">统一业务规则</text>
+<text x="619" y="234" class="desc">日期、工时、基线</text>
+<text x="619" y="259" class="desc">权限、校验、撤销</text>
+<text x="619" y="284" class="desc">一次变更，一份记录</text>
+<path class="flow" d="M735 217H783"/>
+<rect x="790" y="120" width="203" height="194" rx="16" fill="#e8f8f4" stroke="#bfebe0"/>
+<g class="ink" transform="translate(874 144)" style="stroke:#118567"><ellipse cx="17" cy="5" rx="14" ry="5"/><path d="M3 5v20c0 7 28 7 28 0V5M3 15c0 7 28 7 28 0"/></g>
+<text x="891" y="202" style="fill:#0a715e;font-size:20px">本机数据</text>
+<text x="891" y="234" class="desc">项目、任务与文档</text>
+<text x="891" y="259" class="desc">日历、附件与历史</text>
+<text x="891" y="284" class="desc">可恢复的备份</text>
+</g>
+<text class="desc" x="230" y="387">关闭窗口后可继续驻留托盘。完全退出时，窗口、计时、备份和 MCP 一同停止。</text>
+</svg>

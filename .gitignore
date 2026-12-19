@@ -1,0 +1,14 @@
+.superpowers/
+target/
+.tools/
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+node_modules/
+output/
+dist/
+playwright-report/
+test-results/

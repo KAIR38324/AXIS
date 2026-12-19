@@ -1,0 +1,2236 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="AXIS Windows 首版开发计划，按 9 份分卷浏览任务、接口和验收。">
+<title>AXIS 开发计划 · Windows 首版</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgYXJpYS1sYWJlbD0iQVhJUyI+PHBhdGggZmlsbD0iIzUxNDlkZiIgZD0iTTIgMzIgMTYgNnEyLTQgNS0ybDQgOC0xMiAyMkg0cS0zIDAtMi0yIj48L3BhdGg+PHBhdGggZmlsbD0iIzhlODNmZiIgZD0ibTE3IDUgMS0xcTMtMiA1IDFsMTUgMjdxMSAyLTIgMmgtOEwxNiAxMnEtMi0zIDEtNyI+PC9wYXRoPjxwYXRoIGZpbGw9IiMzZTM4YmIiIGQ9Im0xNiAxMiA2IDExLTQgMS00LTh6Ij48L3BhdGg+PHBhdGggZmlsbD0iIzY4NjFmNCIgZD0ibTE1IDM0IDctMTJoMTBsLTcgMTJ6Ij48L3BhdGg+PC9zdmc+">
+<style>
+:root{--ink:#20243a;--violet:#5b57e9;--violet-deep:#4842cf;--muted:#646b82;--body:#383d54;--rule:#e4e7f0;--nav:#f6f7fb;--paper:#fff;--ease:cubic-bezier(.2,.78,.22,1);color-scheme:light;font:15px/1.85 "Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--body);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html{scroll-padding-top:26px}body{margin:0}a,button{transition:background 135ms var(--ease),color 135ms var(--ease)}a{color:var(--violet-deep);text-underline-offset:4px;text-decoration-thickness:1px;text-decoration-color:#c1c0f7}a:hover{color:#352bb6;text-decoration-color:currentColor}a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.sidebar{background:var(--nav);position:fixed;left:0;top:0;bottom:0;width:255px;display:flex;flex-direction:column;padding:28px 15px 22px;border-right:1px solid var(--rule);overflow:auto}
+.brand{display:flex;align-items:center;gap:11px;margin:0 12px 22px;text-decoration:none;width:max-content}
+.brand img:first-child{width:34px}.brand img:last-child{width:62px}
+.navlabel{font-size:12px;letter-spacing:1px;font-weight:600;color:var(--muted);margin:8px 14px 10px}
+nav{display:grid;gap:4px;margin-bottom:16px}nav a{min-height:39px;display:flex;align-items:center;padding:7px 12px;border-radius:10px;color:#515971;gap:12px;font-size:13px;font-weight:500;text-decoration:none;line-height:1.55}
+nav a span{flex:none;color:var(--muted);font:500 12px "Segoe UI",sans-serif}nav a:hover{background:#ecedf6;color:var(--ink)}nav a[aria-current]{color:var(--violet-deep);background:#e8e8ff;font-weight:650}nav a[aria-current] span{color:inherit}
+.sidefoot{font-size:12px;line-height:1.85;color:var(--muted);margin:auto 9px 0;border-top:1px solid var(--rule);padding:14px 5px 0}.sidefoot b{font-size:13px;color:var(--ink)}
+main{margin-left:255px;padding:32px clamp(28px,5.1vw,95px) 68px}
+article,.meta,.endnote{max-width:1080px;margin:0 auto}
+.meta,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.meta{justify-content:space-between;color:var(--muted);font-size:13px}
+.edition{display:inline-flex;align-items:center;gap:10px}.edition b{color:var(--violet-deep);background:#efefff;padding:3px 9px;font-size:12px;border-radius:6px}
+.actions a,.actions button{border:1px solid var(--rule);color:var(--body);background:var(--paper);font:inherit;font-size:13px;font-weight:500;border-radius:8px;padding:0 11px;height:34px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px}
+.actions a:hover,.actions button:hover{background:#f6f7fb}.actions a.primary{background:var(--violet);color:white;border-color:var(--violet)}.actions a.primary:hover{background:#4f49dc}
+.actions svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+h1,h2,h3,strong{color:var(--ink)}h1{font-size:clamp(29px,3.1vw,44px);line-height:1.35;letter-spacing:-.7px;margin:32px 0 12px;font-weight:700}
+.status{margin:0 0 17px;font-size:14px;display:flex;align-items:center;gap:10px;color:var(--muted);flex-wrap:wrap}.status b{display:inline-flex;gap:7px;align-items:center;color:#097361;background:#e4f8f4;border-radius:7px;padding:3px 10px;font-size:13px;font-weight:600}.status b:before{content:'';display:inline-block;width:7px;height:7px;background:#118567;border-radius:50%}
+h2{border-top:1px solid var(--rule);margin:58px 0 22px;padding-top:32px;font-size:clamp(21px,2vw,27px);line-height:1.45;font-weight:680;display:flex;align-items:baseline;gap:14px;letter-spacing:-.2px}h2 span{font-size:.72em;color:var(--violet);font-weight:600;letter-spacing:.03em}
+h3{margin:30px 0 10px;font-size:18px;line-height:1.55}p,ol,ul{margin:12px 0 18px}li{padding-left:4px;margin:8px 0}li::marker{color:var(--violet-deep);font-weight:600}ul,ol{padding-left:23px}strong{font-weight:650}
+code{color:#4a4e71;background:#f1f3f9;overflow-wrap:anywhere;padding:2px 5px;border-radius:4px;font: .91em/1.6 Consolas,monospace}
+.grid{margin:14px 0 24px;border-radius:12px;border:1px solid var(--rule);overflow:auto;scrollbar-width:thin}
+table{width:100%;border-spacing:0;font-size:14px;line-height:1.75;text-align:left;min-width:565px}td,th{vertical-align:top;padding:11px 14px}th{background:#f6f7fb;color:#505773;font-size:13px;font-weight:600}td{border-top:1px solid #eaecf4}td:first-child{font-weight:550;color:var(--ink)}tr>:first-child{min-width:106px}table.normal tr>:first-child{width:22%}table.normal tr>:nth-child(2):not(:last-child){width:34%}
+tbody tr:hover{background:#fafaff}td+td,th+th{border-left:1px solid #eef0f5}
+.chip{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;font-family:"Segoe UI",sans-serif;font-size:.95em;letter-spacing:.01em}
+.chip i{width:14px;height:14px;border:1px solid #20243a18;border-radius:4px;display:inline-block}
+figure{margin:22px 0 28px;text-align:center}
+figure a,.brandart{display:flex;align-items:center;justify-content:center;gap:20px;border-radius:15px;background:var(--nav);padding:15px;border:1px solid var(--rule);overflow:hidden;cursor:zoom-in}
+figure a:hover{background:#eeeffa}figure img{display:block;max-width:100%;height:auto;border-radius:9px;width:auto}
+figcaption{font-size:13px;line-height:1.7;color:var(--muted);margin:10px 2px 0;text-align:left}
+figure.wide a{padding:0}figure.wide img{width:100%;border-radius:0}figure.medium img{max-height:565px}figure.narrow img{max-height:670px}
+.brandart{background:white;justify-content:flex-start;gap:22px;padding:24px 30px;cursor:default}
+.brandart img:first-child{width:64px}.brandart img:last-child{width:111px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0}.pair figure{margin:0;display:flex;flex-direction:column;min-width:0}.pair figure figcaption{min-height:3.4em}.pair figure a{align-items:flex-start;height:auto;flex:1 0 auto}.pair figure img{max-height:none;width:100%;height:auto;object-fit:contain;object-position:center top}
+.note{padding:14px 18px;border-left:3px solid var(--violet);background:#f6f6ff;border-radius:0 9px 9px 0;font-size:14px}.risk{background:#fff7ef;border-left-color:#bb4b24}
+.endnote{border-top:1px solid var(--rule);padding-top:22px;font-size:13px;display:flex;justify-content:space-between;gap:16px;margin-top:42px;color:var(--muted)}
+.mobile-nav{display:none}::selection{background:#e3e2ff}
+@media(min-width:1550px){.sidebar{width:274px}main{margin-left:274px}}
+@media(max-width:1120px){.sidebar{width:222px;padding-left:10px;padding-right:10px}main{margin-left:222px;padding:26px 29px 54px}nav a{padding:7px 9px;gap:9px}td,th{padding:9px 10px}}
+@media(max-width:880px){html{scroll-padding-top:60px}.sidebar{display:none}main{margin:0;padding:20px 5vw 45px}.mobile-nav{display:block;position:sticky;top:0;z-index:2;background:#f6f7fbfa;border-bottom:1px solid var(--rule)}.mobile-nav summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;padding:10px 5vw}.mobile-nav summary img{width:28px}.mobile-nav summary b{font-size:14px;color:var(--ink)}.mobile-nav summary span{margin-left:auto;color:var(--violet-deep);font-size:13px}.mobile-nav nav{max-height:70dvh;overflow:auto;margin:0 4vw 8px}h1{margin-top:20px}}
+@media(max-width:580px){:root{font-size:14px}.actions{gap:6px}.meta{gap:15px}.actions a,.actions button{padding:0 9px}.pair{display:block}.pair figure{margin:20px 0}.pair figure a{height:auto}h2{margin-top:37px;padding-top:23px}figure a{padding:9px}h3{font-size:16px}.grid:after{content:"";display:block;height:1px}.endnote{flex-wrap:wrap}td,th{font-size:13px}.status{font-size:13px}.grid{border-radius:9px}}
+@media screen and (max-width:670px){
+.grid{scrollbar-color:#c6cbe3 #f6f7fb;scrollbar-width:thin}
+.grid:has(.normal){border:none;overflow:visible}
+table.normal,table.normal tbody,table.normal tr,table.normal td{display:block;width:100%!important;min-width:0}
+table.normal thead{position:absolute;white-space:nowrap;clip-path:inset(50%);overflow:hidden;height:1px;width:1px}
+.normal tr{border:1px solid var(--rule);margin-bottom:10px;border-radius:10px;overflow:hidden}
+.normal td{padding:9px 12px;overflow-wrap:anywhere;border:0}
+.normal td:first-child{font-weight:650;background:#f6f7fb}
+.normal td:nth-child(3){padding-top:1px}
+.normal td.with-label:before{display:block;content:attr(data-label);color:#646b82;font-size:12px;font-weight:550;margin-bottom:3px}
+table:not(.normal) tr>:first-child{position:sticky;left:0;min-width:87px;background:#f6f7fb;border-right:1px solid var(--rule)}
+.grid:has(table:not(.normal)):before{content:'左右滑动查看各列';display:block;position:sticky;left:0;font-size:12px;padding:4px 10px;color:#646b82}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@page{size:A4;margin:16mm 13mm}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font-size:10pt;line-height:1.65}.sidebar,.actions,.mobile-nav,.endnote{display:none}main{padding:0;margin:0}h1{font-size:24pt}h2{font-size:17pt;margin:18pt 0 8pt;padding-top:10pt}h3{font-size:12pt;margin-top:14pt}h1,h2,h3,thead{break-after:avoid}figure,tr,.note,.pair{break-inside:avoid}figure{margin:12pt 0}figure a{padding:5pt}figure.medium img,figure.narrow img{max-height:285pt}#fig-columns img,#fig-baseline img{max-height:166pt}#fig-projects img{max-height:300pt}.pair figure{display:block}.pair figure img{max-height:352pt}#fig-milestone img,#fig-history img{max-height:132pt;width:auto;max-width:100%}.grid{overflow:visible;border-radius:0;margin-bottom:10pt}table{min-width:0;width:100%;font-size:9pt}th,td{font-size:9pt;padding:5pt;min-width:0!important;line-height:1.5}a{color:var(--body);text-decoration:none}figcaption,.meta,.status{font-size:9pt}.pair figure a{height:auto}code{font-size:8.5pt}.chip{font-size:8pt}.chip i{width:9pt;height:9pt}}
+
+.sidebar{padding-top:22px;scrollbar-width:thin}
+.sidebar nav{gap:3px}.sidebar nav a{min-height:37px;padding:7px 10px}
+.brand{margin-bottom:16px}
+.recommend{font-weight:650;color:#4842cf}
+#fig-desktop img{width:100%;height:auto}
+.note.risk{background:#f6f7fb;border-left-color:#9396bd}
+h2{letter-spacing:.1px}
+.navlabel{font-size:13px;font-weight:600;letter-spacing:.04em}
+@media(max-height:795px){.sidebar nav a{min-height:32px;padding-top:5px;padding-bottom:5px}.sidebar .brand{margin-bottom:11px}}
+@media print{#fig-workspace img{max-height:300pt;object-fit:contain}.note{margin:10pt 0}h3,li,figcaption{break-inside:avoid}p{widows:2;orphans:2}}
+
+nav a{overflow-wrap:anywhere}.sidebar nav a{min-height:34px;font-size:13px;gap:10px;padding:6px 10px}.secondary{margin:15px 12px 6px}.sidebar{padding-top:17px}.brand{margin-bottom:10px}.navlabel{margin-top:6px}.jump,.entry{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;margin:16px 0}.jump a{color:#4842cf;padding:6px 10px;background:#efefff;border-radius:7px;text-decoration:none;font-weight:600}.jump a:hover{background:#e1e0ff}.entry{justify-content:space-between;color:var(--muted);margin:-6px 0 16px}
+table{overflow-wrap:anywhere}article>.grid:first-of-type table tr>:first-child{width:35%}article>.grid:first-of-type table tr>:nth-child(2){width:21%}
+.part .grid tr>:first-child{width:10%;min-width:65px}.part .grid tr>:nth-child(2){width:60%}.part .grid tr>:last-child{width:30%}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7fb;padding:14px 16px;border:1px solid #e4e7f0;border-radius:10px;line-height:1.6}pre code{font-size:13px;background:none;color:#393967;padding:0}
+.task{margin:10px 0;border-radius:12px;border:1px solid var(--rule);overflow-wrap:anywhere}.task summary{list-style:none;display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px 18px;color:var(--ink);font-weight:600;border-radius:12px;line-height:1.6}.task summary b{color:var(--violet-deep);font-size:13px}.task summary:after{content:'＋';margin-left:auto;color:var(--muted)}.task[open] summary:after{content:'−'}.task summary:hover,.task[open] summary{background:#f6f7fb}.task:target{border-color:#aca8f4}.instructions{padding:6px 18px 4px;font-size:14px}.step{list-style-type:'□  '}.step::marker{color:var(--muted)}
+@media(max-width:670px){.part .grid tr>:nth-child(2),.part .grid tr>:last-child{width:100%}.task summary{padding:12px}.instructions{padding:6px 11px}pre code{font-size:12px}.jump{font-size:12px}.entry{margin:0}}
+@media print{.jump,.entry a{display:none}.part h2{break-before:page}.task{break-inside:auto;border:none}.task summary{break-after:avoid;padding:4pt}.instructions{font-size:9pt;line-height:1.45;padding:0}.instructions p,.instructions li,.instructions ul,pre{margin-top:4pt;margin-bottom:4pt}pre{padding:5pt;break-inside:avoid}pre code{font-size:8.2pt}.task summary:after{display:none}.part .grid tr>:first-child{min-width:28pt}table{overflow-wrap:anywhere}}
+
+@media(min-width:671px){.roadmap tr>:first-child{width:36%!important}.roadmap tr>:nth-child(2){width:21%!important}.part table code{word-break:break-word}}
+.roadmap td:first-child span{white-space:nowrap;display:inline-block;font-weight:500;font-size:.9em;color:var(--muted)}.roadmap td:first-child a{font-weight:600}
+@media print{.instructions>p:first-child code{white-space:normal;word-break:break-all;font-size:7.75pt}.instructions{padding-right:6pt}.step{break-inside:auto}}
+</style></head>
+<body id="top">
+<aside class="sidebar"><a class="brand" href="#top" aria-label="AXIS 回到页首"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgYXJpYS1sYWJlbD0iQVhJUyI+PHBhdGggZmlsbD0iIzUxNDlkZiIgZD0iTTIgMzIgMTYgNnEyLTQgNS0ybDQgOC0xMiAyMkg0cS0zIDAtMi0yIj48L3BhdGg+PHBhdGggZmlsbD0iIzhlODNmZiIgZD0ibTE3IDUgMS0xcTMtMiA1IDFsMTUgMjdxMSAyLTIgMmgtOEwxNiAxMnEtMi0zIDEtNyI+PC9wYXRoPjxwYXRoIGZpbGw9IiMzZTM4YmIiIGQ9Im0xNiAxMiA2IDExLTQgMS00LTh6Ij48L3BhdGg+PHBhdGggZmlsbD0iIzY4NjFmNCIgZD0ibTE1IDM0IDctMTJoMTBsLTcgMTJ6Ij48L3BhdGg+PC9zdmc+" alt=""><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNsYXNzPSJ3b3JkIiB2aWV3Qm94PSIwIDAgNzQgMjMiIGZpbGw9IiMyMDI0M2EiIGFyaWEtbGFiZWw9IkFYSVMiPjxwYXRoIGQ9Ik0wIDIyIDguNiAxaDUuN0wyMyAyMmgtNS40bC0xLjUtNC4zSDYuN0w1LjIgMjJabTguMy04LjZoNi4yTDExLjQgNXpNMjMuNSAxaDZsNC44IDcuMkwzOS4yIDFINDVsLTcuNiAxMC4yTDQ1LjMgMjJoLTZsLTUuMS03LjUtNSA3LjVoLTUuOGw4LTEwLjhaTTQ4IDFoNXYyMWgtNXpNNzIgMy4xbC0yLjIgMy43cS0zLjEtMi4xLTYtMi0zIC4xLTMgMi4xYzAgMy42IDEyIDEgMTIgOC45IDAgNC40LTMuOCA2LjctOC41IDYuN2ExNSAxNSAwIDAgMS05LjMtM2wyLjQtMy42YzQuNyAzLjYgMTAuNiAzLjMgMTAuNi4zIDAtMy40LTEyLTEuMy0xMi04LjlDNTYgLjQgNjUuMS0xLjggNzIgMy4xWiIgZmlsbC1ydWxlPSJldmVub2RkIj48L3BhdGg+PC9zdmc+" alt="AXIS"></a>
+<div class="navlabel">开发计划　/　总览</div><nav aria-label="章节目录"><a href="#s01"><span>01</span>交付顺序</a><a href="#s02"><span>02</span>授权与技术边界</a><a href="#s03"><span>03</span>未来文件边界与共用契约</a><a href="#s04"><span>04</span>固定样本与复现条件</a><a href="#s05"><span>05</span>验收追溯</a><a href="#s06"><span>06</span>执行与评审约定</a><div class="navlabel secondary">分卷计划　/　49 项任务</div><a href="#p00"><span>00</span>M0 本机可行性与选型</a><a href="#p01"><span>01</span>项目树、基线与变更记录</a><a href="#p02"><span>02</span>排期、个人工时与工作日历</a><a href="#p03"><span>03</span>字段、保存视图与任务内容</a><a href="#p04"><span>04</span>桌面宿主、离线运行与恢复</a><a href="#p05"><span>05</span>跨项目甘特图与界面基准</a><a href="#p06"><span>06</span>每日计划、任务页面与多视图</a><a href="#p07"><span>07</span>本机 MCP、权限与界面联动</a><a href="#p08"><span>08</span>安装包与端到端验收</a></nav>
+<div class="sidefoot"><b>AXIS · Windows</b><br>开发计划　/　2026-12-19<br>Superpowers · 制定计划</div></aside>
+<details class="mobile-nav"><summary><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgYXJpYS1sYWJlbD0iQVhJUyI+PHBhdGggZmlsbD0iIzUxNDlkZiIgZD0iTTIgMzIgMTYgNnEyLTQgNS0ybDQgOC0xMiAyMkg0cS0zIDAtMi0yIj48L3BhdGg+PHBhdGggZmlsbD0iIzhlODNmZiIgZD0ibTE3IDUgMS0xcTMtMiA1IDFsMTUgMjdxMSAyLTIgMmgtOEwxNiAxMnEtMi0zIDEtNyI+PC9wYXRoPjxwYXRoIGZpbGw9IiMzZTM4YmIiIGQ9Im0xNiAxMiA2IDExLTQgMS00LTh6Ij48L3BhdGg+PHBhdGggZmlsbD0iIzY4NjFmNCIgZD0ibTE1IDM0IDctMTJoMTBsLTcgMTJ6Ij48L3BhdGg+PC9zdmc+" alt=""><b>AXIS 开发计划</b><span>章节目录　⌄</span></summary><nav aria-label="章节目录"><a href="#s01"><span>01</span>交付顺序</a><a href="#s02"><span>02</span>授权与技术边界</a><a href="#s03"><span>03</span>未来文件边界与共用契约</a><a href="#s04"><span>04</span>固定样本与复现条件</a><a href="#s05"><span>05</span>验收追溯</a><a href="#s06"><span>06</span>执行与评审约定</a><div class="navlabel secondary">分卷计划　/　49 项任务</div><a href="#p00"><span>00</span>M0 本机可行性与选型</a><a href="#p01"><span>01</span>项目树、基线与变更记录</a><a href="#p02"><span>02</span>排期、个人工时与工作日历</a><a href="#p03"><span>03</span>字段、保存视图与任务内容</a><a href="#p04"><span>04</span>桌面宿主、离线运行与恢复</a><a href="#p05"><span>05</span>跨项目甘特图与界面基准</a><a href="#p06"><span>06</span>每日计划、任务页面与多视图</a><a href="#p07"><span>07</span>本机 MCP、权限与界面联动</a><a href="#p08"><span>08</span>安装包与端到端验收</a></nav></details>
+<main><div class="meta"><div class="edition"><b>计划</b>Windows 首版　/　2026-12-19</div>
+<div class="actions"><a href="2026-12-19-axis-windows.md">Markdown</a><button onclick="window.print()">打印全部</button><a href="../specs/2026-12-19-axis-product-design.html" class="primary" target="_blank" rel="noopener">产品设计规范<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div></div>
+<article><h1 id="axis-windows-首版开发计划总览">AXIS Windows 首版开发计划总览</h1>
+<div class="status"><b>产品设计已批准</b><span>计划待审阅　·　0 / 49 项已执行</span></div>
+<p>先用同一条「设备选型延后三天」贯通甘特图、本地存储、LifeOS 和撤销，再扩展项目树、每日计划和完整页面。<strong>当前只交付计划。</strong> 9 份可逐项评审的实施计划共 49 项任务。所有复选框均为空，任何验证结果都需要后续实测。</p><div class="jump"><a href="#p00">从 M0 开始阅读</a><a href="#s05">核对 18 个场景</a><a href="#p02">查看两项 A 的测试</a></div>
+<p><a href="../specs/2026-12-19-axis-product-design.html">产品规范</a> · <a href="../specs/2026-12-19-axis-ui-ux-design.html">UI/UX 规范</a> · <a href="../../r0/README.md">R0 依据</a> · <a href="../../r0/M0-checklist.md">M0 原清单</a></p>
+<h2 id="s01"><span>01</span>交付顺序</h2>
+<div aria-label="计划与任务对照表" class="grid roadmap" role="region" tabindex="0"><table class="normal" data-kind="roadmap">
+<thead>
+<tr>
+<th>计划与任务</th>
+<th>进入条件</th>
+<th>本卷交付及通过依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#p00">00 M0 本机可行性与选型</a> <span>V1–V5</span></td>
+<td class="with-label" data-label="进入条件">另行授权 M0</td>
+<td class="with-label" data-label="本卷交付及通过依据">候选资格、回滚、真实 LifeOS 往返与资源决策表</td>
+</tr>
+<tr>
+<td><a href="#p01">01 项目树、基线与变更记录</a> <span>C1–C6</span></td>
+<td class="with-label" data-label="进入条件">00 合格并获正式开发授权</td>
+<td class="with-label" data-label="本卷交付及通过依据">持久化树、可核对的原始基线及历史回退</td>
+</tr>
+<tr>
+<td><a href="#p02">02 排期、个人工时与工作日历</a> <span>S1–S7</span></td>
+<td class="with-label" data-label="进入条件">完成 01</td>
+<td class="with-label" data-label="本卷交付及通过依据">三天四小时、固定项、调休和个人安排可重算</td>
+</tr>
+<tr>
+<td><a href="#p03">03 字段、保存视图与任务内容</a> <span>F1–F5</span></td>
+<td class="with-label" data-label="进入条件">完成 02</td>
+<td class="with-label" data-label="本卷交付及通过依据">模板、属性、文档、多个视图读写同一份数据</td>
+</tr>
+<tr>
+<td><a href="#p04">04 桌面宿主、离线运行与恢复</a> <span>D1–D5</span></td>
+<td class="with-label" data-label="进入条件">完成 03</td>
+<td class="with-label" data-label="本卷交付及通过依据">断网启动、托盘和独立备份在本机完成闭环</td>
+</tr>
+<tr>
+<td><a href="#p05">05 跨项目甘特图与界面基准</a> <span>U1–U6</span></td>
+<td class="with-label" data-label="进入条件">完成 04</td>
+<td class="with-label" data-label="本卷交付及通过依据">拖动反馈、项目组合、批量改期对照冻结原型</td>
+</tr>
+<tr>
+<td><a href="#p06">06 每日计划、任务页面与多视图</a> <span>W1–W5</span></td>
+<td class="with-label" data-label="进入条件">完成 05</td>
+<td class="with-label" data-label="本卷交付及通过依据">能安排一天，编辑正文并回到原任务</td>
+</tr>
+<tr>
+<td><a href="#p07">07 本机 MCP、权限与界面联动</a> <span>M1–M5</span></td>
+<td class="with-label" data-label="进入条件">完成 06</td>
+<td class="with-label" data-label="本卷交付及通过依据">受控本机接口覆盖九类业务，回执可核对</td>
+</tr>
+<tr>
+<td><a href="#p08">08 安装包与端到端验收</a> <span>Q1–Q5</span></td>
+<td class="with-label" data-label="进入条件">完成 07</td>
+<td class="with-label" data-label="本卷交付及通过依据">Windows 安装、真实还原、性能与许可验收记录</td>
+</tr>
+</tbody>
+</table></div>
+<p>推荐按卷号顺序阅读和执行。依赖顺序为 00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08。每一卷先完成上游接口约定，再独立运行本卷的测试。若使用并行工作方式，避免多个任务同时修改同一分派入口、依赖锁或迁移文件。</p>
+<p><strong>业务验收主线</strong>　使用两个项目，在同一条时间轴把选型拖后三天，独立交付日不动。用户能看到更新后的日计划、依赖、历史，且一次撤销恢复整次操作。使用真实授权的本机 LifeOS 重做同一动作，日期、日分配及原始承诺必须得到相同结果。</p>
+<h2 id="s02"><span>02</span>授权与技术边界</h2>
+<ul>
+<li><strong>本次交付</strong>　已批准产品规范中的两条 A 均为必测。第 03 节的父项直接工时对应 S4、T17，第 06 节的提前完成对应 S3、W2、T18。当前未启动 M0、正式开发或安装打包。</li>
+<li><strong>获准验证后</strong>　只运行 00 中使用合成数据的 M0 比较。复核原 R0 的许可、真实样本和 Windows 适配。候选方案使用 Rust 与 SQLite 共享业务规则，Tauri 2 承载 React 和 TypeScript 界面，本机 MCP 由已验证的客户端通道接入。这里的选择用于把计划具体到文件和命令，尚未作为技术结论获批。</li>
+<li><strong>从验证转入产品实现</strong>　先提交 M0 的候选比较、原始测量与缺口。存在不可接受许可、核心能力需收费、无法保护冻结记录、权限与回滚不可靠、实际 LifeOS 未验证或资源超限时，列明未通过项。先处理缺口或调整候选与计划，不能用替代客户端或截图宣称通过。只有获得正式开发授权才执行 01 及后续卷。</li>
+<li><strong>边界变化</strong>　旧 PRD 的云端服务、内置 AI、双主题、Excel 与业务导出不沿用。软件形态固定为桌面方案 A。若候选组件改变，先同步本计划的清单、文件路径、接口及命令。无新增软件功能的默许授权。</li>
+<li><strong>最终交付</strong>　08 产出本机验收证据和结论。安装、迁移及覆盖恢复一律使用隔离样本，不能对真实项目做破坏性验证。验收通过不自动授权分发或发布。</li>
+</ul>
+<h2 id="s03"><span>03</span>未来文件边界与共用契约</h2>
+<p>下列路径均指未来经过授权的工作区。当前目录只有文档、调研与原型资料，没有 Git 仓库和产品工程。未初始化 Git。实施时先核对目标仓库与工作区，再使用各任务末尾的按路径提交命令。测试产物、凭据和本机数据不进仓库，禁止将整个原型目录或无关修改打包提交。</p>
+<div aria-label="位置对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>位置</th>
+<th>责任与入口</th>
+<th>禁止越界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lab/</code>、<code>docs/evidence/</code></td>
+<td class="with-label" data-label="责任与入口">隔离技术比较、去敏证据、选型理由</td>
+<td class="with-label" data-label="禁止越界">不把试验代码直接并入产品</td>
+</tr>
+<tr>
+<td><code>core/src/lib.rs</code>、<code>core/migrations/</code></td>
+<td class="with-label" data-label="责任与入口">项目、排期、绑定、权限检查、历史与持久化</td>
+<td class="with-label" data-label="禁止越界">所有外部写入经过同一版本及影响集检查</td>
+</tr>
+<tr>
+<td><code>desktop/src/</code></td>
+<td class="with-label" data-label="责任与入口">本机身份、窗口、托盘、计时、备份、文件选择、更新</td>
+<td class="with-label" data-label="禁止越界">负责本机授权与持有工作区，不另算业务结果</td>
+</tr>
+<tr>
+<td><code>ui/src/</code></td>
+<td class="with-label" data-label="责任与入口">页面与交互，<code>bridge.ts</code> 唯一命令适配</td>
+<td class="with-label" data-label="禁止越界">不直接操作数据库，拖动预览和撤销读取统一结果</td>
+</tr>
+<tr>
+<td><code>mcp/src/</code></td>
+<td class="with-label" data-label="责任与入口">能力声明、请求翻译、客户端校验、本地确认及界面定位</td>
+<td class="with-label" data-label="禁止越界">不监听外部地址，不绕过核心直接读文件或写库</td>
+</tr>
+<tr>
+<td><code>e2e/</code>、<code>qa/</code></td>
+<td class="with-label" data-label="责任与入口">浏览器、正式桌面包、硬件资源和恢复核验</td>
+<td class="with-label" data-label="禁止越界">隔离测试驱动不得随产品发布</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>命令与结果</strong></p>
+<ul>
+<li>C1 在 <code>core/src/lib.rs</code> 定义 <code>execute(s:&amp;mut Store,c:&amp;Context,req:Value)-&gt;Value</code>。<code>Value</code> 为 serde_json::Value，<code>Store::open</code> 加载版本化数据，<code>Context</code> 含 actor、workspace、scopes、projects、now、origin，来自宿主。<code>Fault</code> 具有 code 与可安全展示的 message。所有查询和写入依次按 op 分派。调用参数为 op、args、key、revision，写入使用唯一键与期望版本。测试助手从 args 提取显式 key、revision 覆盖默认值，缺省时用新键与当前版本。</li>
+<li><code>Store</code> 由 C1 定义。业务模块 <code>fn(&amp;Store,&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 返回查询数据或包含 before、after、affected、result 的变更草案。C4 在同一写入事务中再次校验版本和权限。后续动作以草案为输入计算所有连带变化，整批只提交一次。写入结果为 result 展开的业务字段和 opId、revision，错误返回 code 及允许披露的诊断。授权不足涉及隐含记录时只返回 code。</li>
+<li>D1 在 <code>ui/src/bridge.ts</code> 声明 <code>type Args=Record&lt;string,unknown&gt;</code>、<code>type Data=Record&lt;string,unknown&gt;</code>、<code>type Change={opId:string,revision:number,ids:string[]}</code>。<code>call(op:string,args:Args):Promise&lt;Data&gt;</code> 服务查询和修改。页面的操作者、权限、修订与幂等键由可信一侧提供或核对。收到 Change 才刷新受影响行，同一 opId 只处理一次。</li>
+<li>M1 在 <code>mcp/src/lib.rs</code> 定义 <code>LocalConfig</code>（本机通道、工作区、授权存储引用）、<code>Listener</code>（可停止句柄）、<code>Dispatch=Arc&lt;dyn Fn(&amp;Context,Value)-&gt;Value+Send+Sync&gt;</code>。<code>mcp/src/catalog.rs</code> 定义 <code>Tool</code> 的 name、inputSchema、scope、risk。授权来自本机设置。工具输入、查询、写入、撤销和界面操作都不能信任调用方自行声明的权限。</li>
+<li>计量统一使用 ISO 本地日期、整数分钟、整数百分比与稳定标识。日界按工作区日历。未排期、未知值和无基线保留空值。节点工期为零。冲突不覆盖，超出个人可用时长不报错。</li>
+</ul>
+<h2 id="s04"><span>04</span>固定样本与复现条件</h2>
+<p>C1 的 Lab 建立隔离目录、可控制时钟与版本。后续每卷只向本卷测试支持扩充必要样本。D1、U1 和 M1 复用这套数据。V1 为独立验证副本。样本日期统一在 2026 年 12 月，未标出年份时使用该年。固定本地时间为 12/21 08:00，UTC+8。各测试从新副本开始，初始修订 1，历史为空，初始日不计实际工时。</p>
+<div aria-label="标识对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>标识</th>
+<th>输入</th>
+<th>核验要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A、B、G1、G2</td>
+<td class="with-label" data-label="输入">G1 含 A 和 B，G2 含 A。项目 A 优先级高，B 含关键词「B独有」</td>
+<td class="with-label" data-label="核验要点">组合只含 A、B 两个项目。跨组汇总按对象标识去重</td>
+</tr>
+<tr>
+<td>P、T2、DONE、D2、D3、D4</td>
+<td class="with-label" data-label="输入">P 下有 T2、DONE、D2。D2 → D3 → D4 组成深链，三项均未排期。T2 进度 0，DONE 为 100，D4 为 50，末级平均 50</td>
+<td class="with-label" data-label="核验要点">P 为一级，D4 为四级。T2 名称「设备选型」、自身优先级中、父级可继承高</td>
+</tr>
+<tr>
+<td>B0、B1、MB、MF、M3</td>
+<td class="with-label" data-label="输入">T2 计划 12/04–06，B0 为 12/03–05，B1 为 12/04–06。DONE 基线结束 12/05，计划结束 12/09，实际 12/08。MB 属于 P 并绑定 T2 结束，MF 是 P 下固定 12/10，M3 为项目节点</td>
+<td class="with-label" data-label="核验要点">T2 由 +1 变 +4，DONE 实际 +3。shift 返回 ends 仅枚举实际移动的普通条与节点</td>
+</tr>
+<tr>
+<td>R、K</td>
+<td class="with-label" data-label="输入">R 的唯一已排期子项 K 在 12/22–23。R 自身在 12/21 手动 60 分钟</td>
+<td class="with-label" data-label="核验要点">移走 K 后 R 仍覆盖 12/21，整组撤销可恢复</td>
+</tr>
+<tr>
+<td>E、Y、OFF</td>
+<td class="with-label" data-label="输入">E 排 12/21–23 共 240 分钟、进度 0、两个标签。Y 昨天已保留 120 分钟、总量 240。OFF 仅在 12/27 周日</td>
+<td class="with-label" data-label="核验要点">第一周 12/21 起周一至周六可工作，第二周周一至周五。个人 12/21 可用 300 分钟</td>
+</tr>
+<tr>
+<td>X、ONE、N</td>
+<td class="with-label" data-label="输入">X 结束 12/31，ONE 是申请 17 px 日格的单日任务，N 在冻结后新增且有日期</td>
+<td class="with-label" data-label="核验要点">X 加 2 天至 2027/01/02，ONE 条宽 13 px，N 初始无 B0</td>
+</tr>
+<tr>
+<td>LONG、TRASH、B-task</td>
+<td class="with-label" data-label="输入">长标题以「尾部标识」结束的归档项、已回收项、项目 B 的 12/22 自动分配任务</td>
+<td class="with-label" data-label="核验要点">B-task 覆盖调休用例，B-file 是 B 的附件。E 与 K 共用 SHARED，恢复用例另加一个失效外链</td>
+</tr>
+<tr>
+<td>页面场景</td>
+<td class="with-label" data-label="输入">gantt、table、today 为标准视图。mixTree 选 G1 和 G2，month 采用 985 窗宽与月尺度，leap 聚焦 2028/02/29，editor-E 打开 E</td>
+<td class="with-label" data-label="核验要点">sixHours 单独设当日 120、180、60 分钟，合计 360，可用 300。reverse-cancel 先正反跨格再按 Esc</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>复现约定</strong>　Rust 工作区根注册 axis-core、axis-desktop、axis-mcp，按各卷加入。UI 驱动从源文件夹启动，桌面命令固定指向 desktop/tauri.conf.json。自动化命令采用 Windows PowerShell，路径相对仓库根目录。计划中所有测试支持类均为未来工作的一部分。首次引入时由相应任务一同创建。</p>
+<p><strong>测试写法</strong>　任务中的短代码是测试名对应的断言片段，避免在计划中预写产品实现。Rust 集成测试按小写任务编号命名，默认引入测试支持和 json!。TS 使用同名 test 块。PowerShell 验收使用同名 Pester It 块，断言先验证输入非空。用新临时样本独立复测，不能将前一个测试的残留作为输入。</p>
+<h2 id="s05"><span>05</span>验收追溯</h2>
+<div aria-label="产品验收对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>产品验收</th>
+<th>对应任务</th>
+<th>必须看到的结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T01 单机与退出</td>
+<td class="with-label" data-label="对应任务"><a href="#D1">D1</a>、<a href="#D2">D2</a>、<a href="#M1">M1</a>、<a href="#Q1">Q1</a></td>
+<td class="with-label" data-label="必须看到的结果">托盘仍可用，完全退出没有残留进程</td>
+</tr>
+<tr>
+<td>T02 项目集与深层任务</td>
+<td class="with-label" data-label="对应任务"><a href="#C2">C2</a>、<a href="#S4">S4</a>、<a href="#U2">U2</a></td>
+<td class="with-label" data-label="必须看到的结果">重叠集合去重，第四级可达</td>
+</tr>
+<tr>
+<td>T03 批量跨年改期</td>
+<td class="with-label" data-label="对应任务"><a href="#S5">S5</a>、<a href="#S6">S6</a>、<a href="#U6">U6</a>、<a href="#Q3">Q3</a></td>
+<td class="with-label" data-label="必须看到的结果">移动一次，独立节点和完成项不动</td>
+</tr>
+<tr>
+<td>T04 基线和追溯</td>
+<td class="with-label" data-label="对应任务"><a href="#C3">C3</a>、<a href="#S6">S6</a>、<a href="#U4">U4</a></td>
+<td class="with-label" data-label="必须看到的结果">缺失先留空，补录一次，原日期保留</td>
+</tr>
+<tr>
+<td>T05 大小周</td>
+<td class="with-label" data-label="对应任务"><a href="#S1">S1</a>、<a href="#W1">W1</a></td>
+<td class="with-label" data-label="必须看到的结果">锚点和例外跨年连续</td>
+</tr>
+<tr>
+<td>T06 工时守恒</td>
+<td class="with-label" data-label="对应任务"><a href="#S2">S2</a>、<a href="#S6">S6</a>、<a href="#W1">W1</a></td>
+<td class="with-label" data-label="必须看到的结果">已分配加余额等于预计，锁定值可为 0</td>
+</tr>
+<tr>
+<td>T07 我的一天</td>
+<td class="with-label" data-label="对应任务"><a href="#S3">S3</a>、<a href="#S7">S7</a>、<a href="#W1">W1</a>、<a href="#W2">W2</a></td>
+<td class="with-label" data-label="必须看到的结果">6 小时与 5 小时并列，任务进度独立</td>
+</tr>
+<tr>
+<td>T08 属性与视图</td>
+<td class="with-label" data-label="对应任务"><a href="#F1">F1</a>、<a href="#F2">F2</a>、<a href="#F3">F3</a>、<a href="#W4">W4</a></td>
+<td class="with-label" data-label="必须看到的结果">继承可恢复，多级分组不复制任务</td>
+</tr>
+<tr>
+<td>T09 全文与附件</td>
+<td class="with-label" data-label="对应任务"><a href="#F4">F4</a>、<a href="#F5">F5</a>、<a href="#W3">W3</a>、<a href="#W5">W5</a></td>
+<td class="with-label" data-label="必须看到的结果">自动保存到正确任务，反向引用可达</td>
+</tr>
+<tr>
+<td>T10 本机授权</td>
+<td class="with-label" data-label="对应任务"><a href="#M1">M1</a>、<a href="#M2">M2</a>、<a href="#M3">M3</a>、<a href="#M4">M4</a>、<a href="#M5">M5</a></td>
+<td class="with-label" data-label="必须看到的结果">只读拒绝、冲突与过期均不误提交</td>
+</tr>
+<tr>
+<td>T11 数据保护</td>
+<td class="with-label" data-label="对应任务"><a href="#C4">C4</a>、<a href="#C5">C5</a>、<a href="#C6">C6</a>、<a href="#D2">D2</a>、<a href="#Q3">Q3</a></td>
+<td class="with-label" data-label="必须看到的结果">整批回滚或撤销，历史可查</td>
+</tr>
+<tr>
+<td>T12 备份恢复</td>
+<td class="with-label" data-label="对应任务"><a href="#D3">D3</a>、<a href="#D4">D4</a>、<a href="#D5">D5</a>、<a href="#Q3">Q3</a></td>
+<td class="with-label" data-label="必须看到的结果">可换机恢复，损坏包不覆盖数据</td>
+</tr>
+<tr>
+<td>T13 视觉动效</td>
+<td class="with-label" data-label="对应任务"><a href="#U1">U1</a>、<a href="#U3">U3</a>、<a href="#U4">U4</a>、<a href="#U5">U5</a>、<a href="#Q2">Q2</a></td>
+<td class="with-label" data-label="必须看到的结果">无闪烁、标题完整、减弱动态可用</td>
+</tr>
+<tr>
+<td>T14 人工与 MCP 同效</td>
+<td class="with-label" data-label="对应任务"><a href="#V4">V4</a>、<a href="#M5">M5</a>、<a href="#Q3">Q3</a></td>
+<td class="with-label" data-label="必须看到的结果">前后值和撤销一致，来源各自可查</td>
+</tr>
+<tr>
+<td>T15 间接权限</td>
+<td class="with-label" data-label="对应任务"><a href="#M3">M3</a></td>
+<td class="with-label" data-label="必须看到的结果">个人日历变更不能越权重写 B</td>
+</tr>
+<tr>
+<td>T16 过去计划</td>
+<td class="with-label" data-label="对应任务"><a href="#S2">S2</a></td>
+<td class="with-label" data-label="必须看到的结果">昨日 120 加今日 180，合计 300 分钟</td>
+</tr>
+<tr>
+<td>T17 父项直接工时</td>
+<td class="with-label" data-label="对应任务"><a href="#S4">S4</a>、<a href="#S6">S6</a></td>
+<td class="with-label" data-label="必须看到的结果">移走唯一子项保留父项 60 分钟和所在日期</td>
+</tr>
+<tr>
+<td>T18 提前完成和重开</td>
+<td class="with-label" data-label="对应任务"><a href="#S3">S3</a>、<a href="#W2">W2</a></td>
+<td class="with-label" data-label="必须看到的结果">仅隐藏未来，再次打开只恢复一次</td>
+</tr>
+</tbody>
+</table></div>
+<p>UI 验收另按原规范映射。V01–V02 对应 U1、U3、Q2，V03 对应 U1、W4，V04–V05 对应 U4、U5，V06 对应 F1–F3、W4，V07–V08 对应 W2、W5、Q2，V09 对应 D2、D4、M4、Q3。旧 AI 提案场景只复用差异确认交互，验收替换为本机 MCP 高风险拒绝。原 R0 验证编号与 UI 编号分开记录。</p>
+<h2 id="s06"><span>06</span>执行与评审约定</h2>
+<ol>
+<li><strong>测试先行</strong>　先补该任务的测试、数据和最小测试支撑，运行指定命令。红灯应准确命中缺失的业务行为或接口。环境缺失、找不到文件、测试数为 0 和跳过不算红灯或绿灯。</li>
+<li><strong>最小改动</strong>　只实现当前任务约定的行为。上游接口不吻合时先同步计划及相应测试。每次通过后跑受影响的上游回归，提交前核对差异和暂存范围，仅提交本项文件。</li>
+<li><strong>验证与交接</strong>　测试名、命令、输入、实际结果和证据随任务保留。正式验收统计所有应用和渲染子进程。没有实测证据的能力不得标为完成。</li>
+<li><strong>执行模式待选</strong>　可按任务由独立执行者完成并逐项独立复核，或由当前会话连续执行后做一次整体验收。前者更适合批量改期、授权与备份恢复这类相互影响的变更。选择方式本身不启动任何操作。</li>
+</ol>
+<p><strong>自检范围</strong>　已逐项对照产品规范 14 章和 UI/UX 规范，补入 T15–T18、窄条命中、外链、重复回执和换机授权失效。自检只覆盖计划内容、接口衔接和文档可读性。没有运行计划中的产品测试。</p><section class="part"><h2 id="p00"><span>00</span>M0 本机可行性与选型</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-00-evidence.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 用同一批合成项目证明时间轴、事务、真实客户端与托盘预算是否可同时满足。</p>
+<p><strong>设计</strong>　 只在 lab 内做隔离验证，证据保存在 docs/evidence，任何样例都不直接作为产品代码。旧调研的技术方案字母与已选的桌面方案 A 无关。</p>
+<p><strong>候选工具</strong>　 候选为 Rust、SQLite、Tauri 2、React、TypeScript、Playwright、Vitest、MCP SDK。精确版本和许可待取证，不声明已安装。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>对应产品 §02、09、13 与 UI §06、08。仅在明确批准 M0 后执行。真实 LifeOS 只能使用可撤销的本机测试授权与合成数据。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · V1　依赖中隐藏收费能力或缺少许可证，停止该候选的推荐。</li>
+<li>R2 · V2　取消拖动或被宿主拒绝后仍显示新值，回读必须恢复。</li>
+<li>R3 · V3　写入回执前中断，重开不能只恢复一半。</li>
+<li>R4 · V4　旧客户端无法发现工具，替代客户端通过也不能认定 LifeOS 已验证。</li>
+<li>R5 · V5　托盘时仍持有渲染进程，内存统计必须覆盖整个进程树。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>先读 <a href="../../r0/README.md">R0</a> 和 <a href="../../r0/M0-checklist.md">旧清单</a>。V1 对照旧 V1、V4，V2 对照旧 V2–V3，V3 对照旧 V6，V4 对照旧 V5，V5 对照旧 V7。把旧的云端、内置 AI、导出、强制双主题验证移出本版。只比较桌面方案 A 下的技术选择。</p>
+<p>证据文件带版本、来源、采集时间、环境和复跑步骤。原始跟踪放在忽略目录 output/m0，文档仅留去敏摘要与相对路径。证据不足标记未验证，不能填入假数值。测试名与文件名一致，TS 用 Vitest 或 Playwright 的 test，Rust 用同名集成测试。</p>
+<p><code>Seed</code> 在 samples.ts 中由 tasks、events、milestones 和 snapshots 组成，milestones 为 20 条中节点的索引。V2 在 probe.ts 中定义 Probe 类型。V3–V4 的 Rust 宿主库仅为实验，可注入错误或替代客户端，不供产品使用。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#V1">V1</a></td>
+<td class="with-label" data-label="文件与职责">核对来源并建立可重复样本 · <code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>.gitignore</code>、<code>lab/samples.ts</code>、<code>lab/sources.json</code>、<code>docs/evidence/m0-sources.md</code></td>
+<td class="with-label" data-label="验证文件"><code>lab/v1.test.ts</code></td>
+</tr>
+<tr>
+<td><a href="#V2">V2</a></td>
+<td class="with-label" data-label="文件与职责">验证可控拖动与缩放 · <code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>lab/render/index.html</code>、<code>lab/render/blue.tsx</code>、<code>lab/render/kibo.tsx</code>、<code>lab/render/probe.ts</code>、<code>docs/evidence/m0-render.md</code>、<code>lab/render/playwright.config.ts</code></td>
+<td class="with-label" data-label="验证文件"><code>lab/render/v2.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#V3">V3</a></td>
+<td class="with-label" data-label="文件与职责">验证断电回退与回执一致性 · <code>lab/host/Cargo.toml</code>、<code>lab/host/Cargo.lock</code>、<code>lab/host/src/lib.rs</code>、<code>docs/evidence/m0-store.md</code></td>
+<td class="with-label" data-label="验证文件"><code>lab/host/tests/v3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#V4">V4</a></td>
+<td class="with-label" data-label="文件与职责">验证本机 LifeOS 实际调用 · <code>lab/host/Cargo.toml</code>、<code>lab/host/Cargo.lock</code>、<code>lab/host/src/lib.rs</code>、<code>lab/host/src/bin/probe.rs</code>、<code>docs/evidence/m0-client.md</code>、<code>lab/host/tests/double.json</code></td>
+<td class="with-label" data-label="验证文件"><code>lab/host/tests/v4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#V5">V5</a></td>
+<td class="with-label" data-label="文件与职责">比较桌面资源与选型证据 · <code>lab/desktop/Cargo.toml</code>、<code>lab/desktop/Cargo.lock</code>、<code>lab/desktop/src/main.rs</code>、<code>lab/desktop/build.rs</code>、<code>lab/desktop/tauri.conf.json</code>、<code>lab/measure.ps1</code>、<code>lab/score.ts</code>、<code>docs/evidence/m0-decision.md</code></td>
+<td class="with-label" data-label="验证文件"><code>lab/v5.test.ts</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="V1"><summary><b>V1</b> 核对来源并建立可重复样本</summary><div class="instructions"><p><strong>新增</strong>　<code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>.gitignore</code>、<code>lab/samples.ts</code>、<code>lab/sources.json</code>、<code>docs/evidence/m0-sources.md</code>　<strong>测试</strong>　<code>lab/v1.test.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　原 PRD 03D、03E 的候选来源与四份 R0 附录。</li>
+<li>
+<p>输出　<code>lab/samples.ts</code> 导出 <code>seed(n:20|10000): Seed</code> 及 <code>eligible(license:string,paid:boolean):boolean</code>，Seed 含 tasks、events、milestones、snapshots 四个数组。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　核实独立工作区、Git 与工具链，记录版本。在根 package.json 仅声明本验证所需隔离脚本、Vitest、Playwright、TS 与 pnpm 版本，生成锁文件，忽略构建结果和凭据。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>v1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-ts">expect(eligible("MIT",false)).toBe(true)
+expect([eligible("",false),eligible("MIT",true)]).toEqual([false,false])
+expect([seed(20).tasks.length,seed(20).milestones.length,seed(20).snapshots.length,seed(10000).events.length]).toEqual([20,3,2,100000])
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec vitest run lab/v1.test.ts</code>，预期 缺少 seed 或错误地接纳了无许可证样本。</li>
+<li class="step"><strong>最小实现</strong>　在 samples.ts 生成 20 条记录，含 3 个节点、未排期与无基线各 1 条，另有 2 份快照。记录 2 为第 05 节样例。大样本按固定种子扩至 10,000 条。收录来源与再分发许可，收费核心、缺证、冲突许可不得入选。</li>
+<li class="step"><strong>对照原 R0</strong>　登记 Vikunja、OpenCanvas 的隔离样例与缺口、Taskboard 的失败语义。源码不可核验的 Projex 维持排除。将结果写入 m0-sources.md，避免引入常驻对照服务。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec vitest run lab/v1.test.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "package.json pnpm-lock.yaml .gitignore lab/samples.ts lab/sources.json docs/evidence/m0-sources.md lab/v1.test.ts".Split(" ")
+git add -- $paths
+git commit --only -m "V1 核对来源并建立可重复样本" -- $paths
+</code></pre></div></details><details class="task" id="V2"><summary><b>V2</b> 验证可控拖动与缩放</summary><div class="instructions"><p><strong>新增</strong>　<code>lab/render/index.html</code>、<code>lab/render/blue.tsx</code>、<code>lab/render/kibo.tsx</code>、<code>lab/render/probe.ts</code>、<code>docs/evidence/m0-render.md</code>、<code>lab/render/playwright.config.ts</code>　<strong>修改</strong>　<code>package.json</code>、<code>pnpm-lock.yaml</code>　<strong>测试</strong>　<code>lab/render/v2.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　<code>seed(n:20|10000):Seed</code>，固定 12/04–12/06，基线 12/03–12/05。</li>
+<li>
+<p>输出　<code>lab/render/probe.ts</code> 提供 <code>probe(page:Page,engine:string):Promise&lt;Probe&gt;</code>，<code>Probe.drag(days:number,result:string):Promise&lt;[number,string,number]&gt;</code> 返回提交次数、回读结束日、提示节点数。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　为两个候选分别固定依赖并配置测试自启 lab/render 本地样例，禁用对公网的监听。 probe 通过页内实际事件记录节点创建数和写入尝试，日期从重新打开后的页面读取。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>v2</code>，在上列测试文件覆盖 R2。</li>
+</ul>
+<pre><code class="language-ts">for (const id of ["blue","kibo"]) {
+  const ui = await probe(page,id)
+  expect(await ui.drag(3,"cancel")).toEqual([0,"12/06",1])
+  expect(await ui.drag(3,"reject")).toEqual([1,"12/06",1])
+  expect(await ui.drag(3,"commit")).toEqual([1,"12/09",1])
+}
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test -c lab/render/playwright.config.ts v2.spec.ts</code>，预期 FAIL，一次回滚后界面仍为 12/09 或提示计数大于 1。</li>
+<li class="step"><strong>最小实现</strong>　分别接入 Blue Mill 和 Kibo 的最小受控适配器，隔离日期依赖，使用真实指针、宿主存储与重载读取。每次拖动重置样本。拒绝只计一次提交尝试。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test -c lab/render/playwright.config.ts v2.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　在 m0-render.md 逐一记录左右手柄、灰框、双菱形、缩放锚点、键盘、减弱动态和 10k 行错位。两者均失败时同一测试对 Frappe 或自绘层重跑，不能改低断言。未通过者单列失败证据。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "package.json pnpm-lock.yaml lab/render/index.html lab/render/blue.tsx lab/render/kibo.tsx lab/render/probe.ts docs/evidence/m0-render.md lab/render/playwright.config.ts lab/render/v2.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "V2 验证可控拖动与缩放" -- $paths
+</code></pre></div></details><details class="task" id="V3"><summary><b>V3</b> 验证断电回退与回执一致性</summary><div class="instructions"><p><strong>新增</strong>　<code>lab/host/Cargo.toml</code>、<code>lab/host/Cargo.lock</code>、<code>lab/host/src/lib.rs</code>、<code>docs/evidence/m0-store.md</code>　<strong>测试</strong>　<code>lab/host/tests/v3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V1 设备选型样本与隔离数据库。</li>
+<li>
+<p>输出　<code>lab/host/src/lib.rs</code> 提供 <code>reopen_after(fault:&amp;str)-&gt;(u8,u8,u8,u8)</code>，依次为当前结束日、基线结束日、事件数、回执数。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　准备独立 lab/host 清单与空库入口，工具链缺失单列为环境问题。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>v3</code>，在上列测试文件覆盖 R3。</li>
+</ul>
+<pre><code class="language-rust">for fault in ["event","receipt"] {
+    assert_eq!(reopen_after(fault), (6,5,0,0));
+}
+assert_eq!(reopen_after("none"), (9,5,1,1));
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test --manifest-path lab/host/Cargo.toml --test v3</code>，预期 FAIL，注入回执失败后重开库仍有日期变化。</li>
+<li class="step"><strong>最小实现</strong>　在 lab/host 的临时 SQLite 库中写任务、事件和回执。注入失败后关闭并重新打开数据库，查询四项实际值，证明同一写入边界。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test --manifest-path lab/host/Cargo.toml --test v3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　m0-store.md 给出两条一批中第二项非法、同键重试、旧版本被拒及一次备份恢复的实测结果。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "lab/host/Cargo.toml lab/host/Cargo.lock lab/host/src/lib.rs docs/evidence/m0-store.md lab/host/tests/v3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "V3 验证断电回退与回执一致性" -- $paths
+</code></pre></div></details><details class="task" id="V4"><summary><b>V4</b> 验证本机 LifeOS 实际调用</summary><div class="instructions"><p><strong>新增</strong>　<code>lab/host/src/bin/probe.rs</code>、<code>docs/evidence/m0-client.md</code>、<code>lab/host/tests/double.json</code>　<strong>修改</strong>　<code>lab/host/Cargo.toml</code>、<code>lab/host/Cargo.lock</code>、<code>lab/host/src/lib.rs</code>　<strong>测试</strong>　<code>lab/host/tests/v4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V3 的隔离写入逻辑与 V1 中的预设任务。</li>
+<li>
+<p>输出　<code>probe.rs</code> 启动一次性本机测试端点，<code>lab/host/src/lib.rs</code> 导出 <code>verify_trace(path:&amp;str)-&gt;Result&lt;(bool,u8,u8,u8),String&gt;</code>，返回真实来源、改期日、重复提交新增事件数、撤销日。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　保存带有替代客户端标记的 double.json 测试输入。若没有真实客户端，继续做隔离测试并标记联调未验证。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>v4</code>，在上列测试文件覆盖 R4。</li>
+</ul>
+<pre><code class="language-rust">assert!(verify_trace("missing-trace.json").is_err());
+assert!(verify_trace("tests/double.json").is_err());
+let log = std::env::var("AXIS_TEST_TRACE").unwrap();
+assert_eq!(verify_trace(&amp;log).unwrap(), (true,9,0,6));
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test --manifest-path lab/host/Cargo.toml --test v4</code>，预期 会话检查器尚未定义，或错误接受替代客户端的记录。</li>
+<li class="step"><strong>最小实现</strong>　验证可用本机传输和授权，提供受限的发现、读取、改期、撤销探针。解析测试客户端与端点的同次去敏记录，核对请求关联及来源。</li>
+<li class="step"><strong>采证</strong>　运行 <code>cargo run --manifest-path lab/host/Cargo.toml --bin probe</code>，用临时授权在真实客户端发现工具、回读、延后 3 天、重复同键、撤销、撤销授权再读。保存本次记录并终止探针。把 AXIS_TEST_TRACE 指向本次记录的绝对路径。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test --manifest-path lab/host/Cargo.toml --test v4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　m0-client.md 记录客户端版本、允许与拒绝结果和传输方式。通过人工核对真实操作，日志不含密钥。不通过不放宽到局域网。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "lab/host/Cargo.toml lab/host/Cargo.lock lab/host/src/lib.rs lab/host/src/bin/probe.rs docs/evidence/m0-client.md lab/host/tests/double.json lab/host/tests/v4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "V4 验证本机 LifeOS 实际调用" -- $paths
+</code></pre></div></details><details class="task" id="V5"><summary><b>V5</b> 比较桌面资源与选型证据</summary><div class="instructions"><p><strong>新增</strong>　<code>lab/desktop/Cargo.toml</code>、<code>lab/desktop/Cargo.lock</code>、<code>lab/desktop/src/main.rs</code>、<code>lab/desktop/build.rs</code>、<code>lab/desktop/tauri.conf.json</code>、<code>lab/measure.ps1</code>、<code>lab/score.ts</code>、<code>docs/evidence/m0-decision.md</code>　<strong>测试</strong>　<code>lab/v5.test.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V1–V4 的许可、读写一致性、实际握手记录与 10k 样本。</li>
+<li>
+<p>输出　<code>lab/score.ts</code> 导出 <code>totalMb(samples:number[]):number</code>、<code>rank(scores:number[],eligible:boolean):number|null</code>，<code>lab/measure.ps1 -Exe &lt;path&gt;</code> 输出进程树与耗时原始记录。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>v5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-ts">expect(totalMb([40,30,20])).toBe(90)
+expect(rank([5,5,5,5],false)).toBeNull()
+expect(rank([5,4,3,2],true)).toBeCloseTo(3.80)
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec vitest run lab/v5.test.ts</code>，预期 FAIL，进程内存漏算或将硬条件失败的候选纳入评分。</li>
+<li class="step"><strong>最小实现</strong>　最小桌面宿主承载同一基准，计入全部渲染子进程。硬条件通过后才按 35%、25%、25%、15% 比较体验、维护性、轻量性能和集成成本。 将包名固定为 axis-probe，配置桌面资源路径、最小托盘和真实进程树采集。</li>
+<li class="step"><strong>测量样本</strong>　从仓库根运行 <code>cargo build --release --manifest-path lab/desktop/Cargo.toml</code>，确认生成 axis-probe.exe。</li>
+<li class="step"><strong>采集证据</strong>　运行 <code>./lab/measure.ps1 -Exe lab/desktop/target/release/axis-probe.exe</code>，核对窗口与托盘时各子进程的资源记录。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec vitest run lab/v5.test.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　决策表列出版本、实测预算、许可、备选与否决理由。缺证据不得作通过结论。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "lab/desktop/Cargo.toml lab/desktop/Cargo.lock lab/desktop/src/main.rs lab/desktop/build.rs lab/desktop/tauri.conf.json lab/measure.ps1 lab/score.ts docs/evidence/m0-decision.md lab/v5.test.ts".Split(" ")
+git add -- $paths
+git commit --only -m "V5 比较桌面资源与选型证据" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p01"><span>01</span>项目树、基线与变更记录</h2><div class="entry"><span>待执行　·　6 项任务</span><a href="2026-12-19-axis-01-records.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 在本地库中往返保存项目、任务、承诺、历史，证明重复提交和中途失败不会破坏数据。</p>
+<p><strong>设计</strong>　 所有读写进入同一命令入口，写入先算完整影响集，再校验、提交。日期计算、覆盖授权与外部适配分卷接入。</p>
+<p><strong>候选工具</strong>　 M0 通过后的候选 Rust 工作区、SQLite、serde_json、cargo test。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 00 的选型结论。产品 §03、05、11，覆盖 T02、T04、T11，所有数据只使用临时工作区。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · C1　路径含空格及中文，重开仍能读同一库。</li>
+<li>R2 · C2　交叠项目集和循环拖放不能让同一对象复制或成为自身祖先。</li>
+<li>R3 · C3　补录重试不得变成二次改写原承诺。</li>
+<li>R4 · C4　同键不同内容、批量中途失败与重启不能重复提交。</li>
+<li>R5 · C5　撤销旧操作不能擦掉用户随后的编辑。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>所有集成测试使用 core/tests/support/mod.rs 的 <code>Lab::demo()-&gt;Lab</code>。每个测试以 <code>let mut h=Lab::demo();</code> 开始，<code>h.call(op:&amp;str,args:Value)-&gt;Value</code> 使用真实临时库、固定时钟和自动版本。下列代码为同名测试函数内的断言，<code>json!</code> 来自 serde_json。成功返回操作数据，失败返回含 code 的对象。字段名与样本标识见总览。</p>
+<p>C1 建立固定的模块注册与分派入口。后续任务在所列模块内添加业务操作，并在所属库根导出命名模块。测试使用真实入口，禁止用独立测试逻辑重算答案。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#C1">C1</a></td>
+<td class="with-label" data-label="文件与职责">重开本地库与稳定标识 · <code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>core/Cargo.toml</code>、<code>core/src/lib.rs</code>、<code>core/src/store.rs</code>、<code>core/migrations/001.sql</code>、<code>core/tests/support/mod.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c1.rs</code></td>
+</tr>
+<tr>
+<td><a href="#C2">C2</a></td>
+<td class="with-label" data-label="文件与职责">项目集与任意深度任务树 · <code>core/src/tree.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c2.rs</code></td>
+</tr>
+<tr>
+<td><a href="#C3">C3</a></td>
+<td class="with-label" data-label="文件与职责">冻结快照与增量补录 · <code>core/src/baseline.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#C4">C4</a></td>
+<td class="with-label" data-label="文件与职责">整批校验与原子提交 · <code>core/src/commit.rs</code>、<code>core/src/lib.rs</code>、<code>core/tests/support/mod.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#C5">C5</a></td>
+<td class="with-label" data-label="文件与职责">历史与整组撤销重做 · <code>core/src/history.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c5.rs</code></td>
+</tr>
+<tr>
+<td><a href="#C6">C6</a></td>
+<td class="with-label" data-label="文件与职责">归档与回收站恢复 · <code>core/src/trash.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/c6.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="C1"><summary><b>C1</b> 重开本地库与稳定标识</summary><div class="instructions"><p><strong>新增</strong>　<code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>core/Cargo.toml</code>、<code>core/src/lib.rs</code>、<code>core/src/store.rs</code>、<code>core/migrations/001.sql</code>、<code>core/tests/support/mod.rs</code>　<strong>测试</strong>　<code>core/tests/c1.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V5 确认的本地存储方案和总览样本。</li>
+<li>
+<p>输出　<code>store.rs</code> 定义 <code>Store::open(dir:&amp;Path)-&gt;Result&lt;Store,Fault&gt;</code>，<code>lib.rs</code> 导出 <code>execute(s:&amp;mut Store,c:&amp;Context,req:Value)-&gt;Value</code>、Context、Fault。测试提供 <code>Lab::at(dir:&amp;str)-&gt;Lab</code>、<code>reopen(&amp;mut self)</code> 和本卷 Lab 契约。 Lab 同时提供 <code>file(&amp;self,name:&amp;str)-&gt;PathBuf</code>，在隔离目录创建合成附件。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　获准实施且 M0 通过后才建立根 Cargo 工作区、axis-core 及测试支持。运行 <code>cargo metadata --no-deps</code> 确认工作区。 根工作区排除 lab 下的隔离工程。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>c1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-rust">let mut db=Lab::at("研发 甲");
+let a=db.call("project.create",json!({"name":"甲"}));
+db.reopen();
+assert_eq!(db.call("get",json!({"id":a["id"]}))["name"],"甲");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c1</code>，预期 尚无 project.create 或重开后找不到项目。</li>
+<li class="step"><strong>最小实现</strong>　在 store.rs 使用工作区内版本化迁移，001.sql 定义对象、修订、父路径、事件、回执和快照约束。lib.rs 先支持项目创建及 get。测试库隔离于真实用户目录。 Lab::demo 通过预置快照加载总览样本，无须依赖后续创建操作。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c1</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "Cargo.toml Cargo.lock core/Cargo.toml core/src/lib.rs core/src/store.rs core/migrations/001.sql core/tests/support/mod.rs core/tests/c1.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C1 重开本地库与稳定标识" -- $paths
+</code></pre></div></details><details class="task" id="C2"><summary><b>C2</b> 项目集与任意深度任务树</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/tree.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/c2.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C1 的 execute、Store、Context 与全局唯一对象标识。</li>
+<li>
+<p>输出　<code>tree.rs</code> 的 <code>tree(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 生成查询或变更草案。提供 project、set、stage、task 的创建与编辑、rename以及 tree.move、tree.list。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>c2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-rust">assert_eq!(h.call("tree.list",json!({"sets":["G1","G2"]}))["projects"],json!(["A","B"]));
+assert_eq!(h.call("tree.move",json!({"id":"P","parent":"D4"}))["code"],"CYCLE");
+assert_eq!(h.call("get",json!({"id":"D4"}))["depth"],4);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c2</code>，预期 FAIL，A 在集合中重复，或将 P 移入 D4 未被拒绝。</li>
+<li class="step"><strong>最小实现</strong>　按项目标识去重。阶段可空可嵌套，任务层数只数任务祖先。使用迭代遍历，保持手工顺序。跨项目迁移直至 F3 完成前关闭入口，集合移除只删成员关系。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c2</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/tree.rs core/src/lib.rs core/tests/c2.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C2 项目集与任意深度任务树" -- $paths
+</code></pre></div></details><details class="task" id="C3"><summary><b>C3</b> 冻结快照与增量补录</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/baseline.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/c3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 的 tree 与标识，时间均用 ISO 日期。</li>
+<li>
+<p>输出　<code>baseline.rs</code> 的 <code>baseline(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 提供 freeze、supplement、compare、snapshot。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>c3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"id":"N","base":"B0"});
+assert!(h.call("compare",q.clone())["delta"].is_null());
+assert_eq!(h.call("supplement",q.clone())["added"],true);
+assert_eq!(h.call("supplement",q)["code"],"ALREADY_FROZEN");
+assert_eq!(h.call("compare",json!({"id":"T2","base":"B0"}))["delta"],1);
+assert_eq!(h.call("compare",json!({"id":"DONE","base":"B0"}))["actualDelta"],3);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c3</code>，预期 FAIL，N 缺失偏差被当作零，或同项补录可覆盖。</li>
+<li class="step"><strong>最小实现</strong>　冻结保存成员、类型和日期，补录只可追加已排期缺项。不同项目独立选快照，不能按名称匹配。原计划、当前与实际结束偏差分别计算，节点按单日。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/baseline.rs core/src/lib.rs core/tests/c3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C3 冻结快照与增量补录" -- $paths
+</code></pre></div></details><details class="task" id="C4"><summary><b>C4</b> 整批校验与原子提交</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/commit.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>、<code>core/tests/support/mod.rs</code>　<strong>测试</strong>　<code>core/tests/c4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C1 execute，C2、C3 草案。</li>
+<li>
+<p>输出　<code>commit.rs</code> 的 <code>commit(s:&amp;mut Store,c:&amp;Context,req:&amp;Value,changes:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>。Lab 提供 <code>fail_next(point:&amp;str)</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>c4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"key":"k","ops":[{"op":"rename","id":"T2","name":"甲"}]});
+h.fail_next("receipt");
+assert_eq!(h.call("batch",q.clone())["code"],"WRITE_FAILED");
+h.reopen();
+assert_eq!(h.call("history",json!({}))["count"],0);
+let a=h.call("batch",q.clone());
+assert!(a["opId"].is_string());
+assert_eq!(h.call("batch",q),a);
+assert_eq!(h.call("batch",json!({"key":"k","ops":[]}))["code"],"KEY_REUSE");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c4</code>，预期 FAIL，写回执失败已留下历史或同键产生第二次写入。</li>
+<li class="step"><strong>最小实现</strong>　将全部写操作迁至 commit。按授权主体、工作区和唯一键定位回执，先校验访问权及同键内容，再核版本。以同一事务写全部差异、一个事件组及回执，错误完整回滚。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/commit.rs core/src/lib.rs core/tests/support/mod.rs core/tests/c4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C4 整批校验与原子提交" -- $paths
+</code></pre></div></details><details class="task" id="C5"><summary><b>C5</b> 历史与整组撤销重做</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/history.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/c5.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C4 commit 与事件前后值。</li>
+<li>
+<p>输出　<code>history.rs</code> 的 <code>history(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 提供 history、undo、redo、history.clear。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>c5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let a=h.call("rename",json!({"id":"T2","name":"甲"}));
+h.call("rename",json!({"id":"T2","name":"乙"}));
+assert_eq!(h.call("undo",json!({"opId":a["opId"]}))["code"],"CONFLICT");
+assert_eq!(h.call("get",json!({"id":"T2"}))["name"],"乙");
+assert_eq!(h.call("history",json!({}))["count"],2);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c5</code>，预期 FAIL，撤销甲覆盖了后写入的乙。</li>
+<li class="step"><strong>最小实现</strong>　按实际受影响字段核对当前值，撤销和重做追加补偿事件。新写入关闭旧重做分支。永久保留历史，主动清理先列不可恢复范围并确认。保存来源、原因、时间与影响对象。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c5</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/history.rs core/src/lib.rs core/tests/c5.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C5 历史与整组撤销重做" -- $paths
+</code></pre></div></details><details class="task" id="C6"><summary><b>C6</b> 归档与回收站恢复</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/trash.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/c6.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree、C4 commit、C5 history。</li>
+<li>
+<p>输出　<code>trash.rs</code> 的 <code>trash(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 提供 archive、unarchive、trash、restore、purge。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>c6</code>，在上列测试文件验证主路径。</p>
+</li>
+</ul>
+<pre><code class="language-rust">h.call("trash",json!({"id":"P"}));
+assert_eq!(h.call("purge",json!({"id":"P"}))["code"],"CONFIRM_REQUIRED");
+h.call("restore",json!({"id":"P"}));
+assert_eq!(h.call("get",json!({"id":"D4"}))["depth"],4);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test c6</code>，预期 FAIL，未确认永久删除没有返回 CONFIRM_REQUIRED。</li>
+<li class="step"><strong>最小实现</strong>　归档离开活动视图。回收站处理实际子树，恢复缺失父级时要求重选。永久删除须本机确认，清除可恢复正文与无引用托管附件并保留必要冻结事实。不删除外部原文件。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test c6</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>cargo test -p axis-core</code>，重启后历史、回执与树结构断言均通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/trash.rs core/src/lib.rs core/tests/c6.rs".Split(" ")
+git add -- $paths
+git commit --only -m "C6 归档与回收站恢复" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p02"><span>02</span>排期、个人工时与工作日历</h2><div class="entry"><span>待执行　·　7 项任务</span><a href="2026-12-19-axis-02-schedule.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 可重现整组改期、大小周分配、提前完成与父项直接工时的全部边界。</p>
+<p><strong>设计</strong>　 统一业务入口计算变更草案，预览和正式提交使用同一运算。输入输出按自然日、整数分钟和稳定标识保存。</p>
+<p><strong>候选工具</strong>　 Rust、SQLite、日期库与可注入本地时钟，依赖 01。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>产品 §03–06、08，覆盖 T03–T07、T16–T18。无超额预警或自动顺延。保留手动值，工作量只计一次。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · S1　跨年与锚点前一周的负数余数仍保持两周循环。</li>
+<li>R2 · S2　只有休息日、手动锁零或总量不能整除时分钟守恒。</li>
+<li>R3 · S3　同一任务分段及提前完成后反复重开，合计不能翻倍。</li>
+<li>R4 · S4　最后一个已排期子项移走，父项自己的手动工作仍占原日期。</li>
+<li>R5 · S6　父子多选和固定节点同时存在时不会重复移动。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>所有集成测试使用 core/tests/support/mod.rs 的 <code>Lab::demo()-&gt;Lab</code>。每个测试以 <code>let mut h=Lab::demo();</code> 开始，<code>h.call(op:&amp;str,args:Value)-&gt;Value</code> 使用真实临时库、固定时钟和自动版本。下列代码为同名测试函数内的断言，<code>json!</code> 来自 serde_json。成功返回操作数据，失败返回含 code 的对象。字段名与样本标识见总览。 各模块接收 C1 入口的同一请求，返回查询结果或待提交差异。互相依赖的批量变更均在内存草案中演算，最终只调用一次 C4。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#S1">S1</a></td>
+<td class="with-label" data-label="文件与职责">双周日历与日期边界 · <code>core/src/calendar.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s1.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S2">S2</a></td>
+<td class="with-label" data-label="文件与职责">预计工时均分与锁定 · <code>core/src/allocation.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s2.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S3">S3</a></td>
+<td class="with-label" data-label="文件与职责">时间块与完成状态 · <code>core/src/daily.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S4">S4</a></td>
+<td class="with-label" data-label="文件与职责">父级跨度和进度 · <code>core/src/rollup.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S5">S5</a></td>
+<td class="with-label" data-label="文件与职责">节点绑定与依赖 · <code>core/src/links.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s5.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S6">S6</a></td>
+<td class="with-label" data-label="文件与职责">整体平移、边界调整与撤销 · <code>core/src/shift.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s6.rs</code></td>
+</tr>
+<tr>
+<td><a href="#S7">S7</a></td>
+<td class="with-label" data-label="文件与职责">手工实耗与计时 · <code>core/src/timer.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/s7.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="S1"><summary><b>S1</b> 双周日历与日期边界</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/calendar.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s1.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C1 的工作区时钟。</li>
+<li>
+<p>输出　<code>core/src/calendar.rs</code> 的 <code>calendar(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 calendar.set、day、override、duration。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s1</code>，在上列测试文件覆盖 R1。</p>
+</li>
+</ul>
+<pre><code class="language-rust">for (d,on) in [("2026-12-19",false),("2026-12-26",true),("2027-01-02",false)] {
+    assert_eq!(h.call("day",json!({"date":d}))["work"],on);
+}
+assert_eq!(h.call("duration",json!({"start":"2028-02-28","end":"2028-03-01"}))["days"],3);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s1</code>，预期 FAIL，跨锚点时工作日判断或闰日跨度不符。</li>
+<li class="step"><strong>最小实现</strong>　按本地日期差对 14 取欧几里得余数，单日例外优先。周起点与单双周可设，可用分钟缺值和 0 分开。纯日期不经 UTC 移日。普通任务含首尾，节点 0 天。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s1</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/calendar.rs core/src/lib.rs core/tests/s1.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S1 双周日历与日期边界" -- $paths
+</code></pre></div></details><details class="task" id="S2"><summary><b>S2</b> 预计工时均分与锁定</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/allocation.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s2.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　S1 day 与工作区当前日。</li>
+<li>
+<p>输出　<code>core/src/allocation.rs</code> 的 <code>allocation(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 allocate、lock、unlock、allocation。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-rust">assert_eq!(h.call("allocate",json!({"id":"E","min":5}))["days"],json!([2,2,1]));
+h.call("allocate",json!({"id":"E","min":240}));
+assert_eq!(h.call("lock",json!({"id":"E","date":"2026-12-21","min":120}))["days"],json!([120,60,60]));
+assert_eq!(h.call("allocate",json!({"id":"OFF","min":90}))["unassigned"],90);
+assert_eq!(h.call("lock",json!({"id":"E","date":"2026-12-23","min":0}))["days"],json!([120,120,0]));
+</code></pre>
+<ul>
+<li class="step"><strong>补测 T16</strong>　同一文件另测 <code>assert_eq!(h.call("lock",json!({"id":"Y","date":"2026-12-21","min":180}))["total"],300);</code> 昨日 120 分钟保留。加测 E 周三锁零后分配为 [120,120,0]。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s2</code>，预期 FAIL，余数分配偏离 [2,2,1] 或全休息日余额丢失。</li>
+<li class="step"><strong>最小实现</strong>　锁定与过去分配按日期去重，保留量超额则上调总量。差额用整分钟在未锁工作日均分，余数按最早工作日分配。工期缩短回收越界份额，延长保留锁值。修改日历只重算今天及以后自动日。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s2</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/allocation.rs core/src/lib.rs core/tests/s2.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S2 预计工时均分与锁定" -- $paths
+</code></pre></div></details><details class="task" id="S3"><summary><b>S3</b> 时间块与完成状态</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/daily.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　S2 allocation，C4 原子写入。</li>
+<li>
+<p>输出　<code>core/src/daily.rs</code> 的 <code>daily(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 block.set、block.remove、daily、daily.check、complete、reopen。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"id":"E","date":"2026-12-22"});
+h.call("block.set",json!({"id":"E","date":"2026-12-22","slots":[["09:00","10:00"],["13:00","14:00"]]}));
+h.call("daily.check",q.clone());
+assert_eq!(h.call("daily",q.clone())["min"],120);
+h.call("complete",json!({"id":"E"}));
+assert_eq!(h.call("daily",q.clone())["min"],0);
+h.call("reopen",json!({"id":"E"}));
+assert_eq!(h.call("daily",q)["min"],120);
+</code></pre>
+<ul>
+<li class="step"><strong>补测重入</strong>　对同一记录重复重开，断言 <code>assert_eq!(h.call("daily",json!({"id":"E","date":"2026-12-22"}))["min"],120);</code> 只还原一次。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s3</code>，预期 FAIL，完成后仍有明日工时，或重开时重复计入。</li>
+<li class="step"><strong>最小实现</strong>　时间块锁定日值，超出时只补差额，删除块保留预计。区分正文、单日、整项完成。整项完成次日起隐藏未来工时和块，保留原计划、当日、过去及实际。重开只恢复尚有效的安排。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/daily.rs core/src/lib.rs core/tests/s3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S3 时间块与完成状态" -- $paths
+</code></pre></div></details><details class="task" id="S4"><summary><b>S4</b> 父级跨度和进度</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/rollup.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree、S2 allocation、S3 daily。</li>
+<li>
+<p>输出　<code>core/src/rollup.rs</code> 的 <code>rollup(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 rollup、override.parent、clear.parent。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-rust">h.call("tree.move",json!({"id":"K","parent":"A"}));
+let a=h.call("rollup",json!({"id":"R"}));
+assert_eq!(a["range"],json!(["2026-12-21","2026-12-21"]));
+assert_eq!(a["direct"],60);
+assert_eq!(h.call("rollup",json!({"id":"P"}))["progress"],50);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s4</code>，预期 FAIL，移走 K 后 R 丢失 12/21 的 60 分钟。</li>
+<li class="step"><strong>最小实现</strong>　自底向上合并子项区间与父项正值手动工作日、时间块。自动份额及锁零不撑开范围。无日期则退至未排期。末级任务等权，排除节点，直接工时只加一次。日期与进度允许分开覆盖和恢复默认。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/rollup.rs core/src/lib.rs core/tests/s4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S4 父级跨度和进度" -- $paths
+</code></pre></div></details><details class="task" id="S5"><summary><b>S5</b> 节点绑定与依赖</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/links.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s5.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree、C3 compare，S4 rollup。</li>
+<li>
+<p>输出　<code>core/src/links.rs</code> 的 <code>links(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 node.create、node.bind、node.detach、node.move、dependency.set、node.list。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s5</code>，在上列测试文件验证主路径。</p>
+</li>
+</ul>
+<pre><code class="language-rust">assert_eq!(h.call("node.move",json!({"id":"MB","date":"2026-12-10"}))["code"],"DETACH_REQUIRED");
+assert_eq!(h.call("node.detach",json!({"id":"MB"}))["date"],"2026-12-06");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s5</code>，预期 FAIL，拖动绑定节点没有请求解除绑定。</li>
+<li class="step"><strong>最小实现</strong>　每个容器可挂多个独立零工期节点。绑定起止日，解除时保留日期，目标未排期则待定。目标移入回收站保留最后日期及失效标记。依赖可跨项目，只建关系。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s5</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/links.rs core/src/lib.rs core/tests/s5.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S5 节点绑定与依赖" -- $paths
+</code></pre></div></details><details class="task" id="S6"><summary><b>S6</b> 整体平移、边界调整与撤销</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/shift.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s6.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C4 commit、C5 history、S1–S5。</li>
+<li>
+<p>输出　<code>core/src/shift.rs</code> 的 <code>shift(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 preview、shift、resize、unschedule。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s6</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let r=h.call("shift",json!({"ids":["P","T2"],"days":3}));
+assert_eq!(r["ends"],json!({"T2":"2026-12-09","MB":"2026-12-09"}));
+assert_eq!(h.call("get",json!({"id":"MF"}))["date"],"2026-12-10");
+assert_eq!(h.call("get",json!({"id":"DONE"}))["end"],"2026-12-09");
+h.call("undo",json!({"opId":r["opId"]}));
+assert_eq!(h.call("get",json!({"id":"T2"}))["end"],"2026-12-06");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s6</code>，预期 FAIL，选型被重复移动或固定节点随动。</li>
+<li class="step"><strong>最小实现</strong>　展开选中范围并去重，跳过完成项、未排期、独立节点。先移手动范围和日分配，含休息日及时间块，再重算父级与绑定日。移动整个父项与子项间接改期有别。左右端仅改对应边，移出具体时段先确认。</li>
+<li class="step"><strong>跨年复测</strong>　对 X 平移两日，断言 <code>assert_eq!(h.call("shift",json!({"ids":["X"],"days":2}))["ends"]["X"],"2027-01-02");</code> 基线和实际记录不变。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s6</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/shift.rs core/src/lib.rs core/tests/s6.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S6 整体平移、边界调整与撤销" -- $paths
+</code></pre></div></details><details class="task" id="S7"><summary><b>S7</b> 手工实耗与计时</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/timer.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/s7.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　S1 个人日界、C4 commit 与 S3 完成动作。</li>
+<li>
+<p>输出　<code>core/src/timer.rs</code> 的 <code>timer(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 actual.add、timer.start、timer.stop、timer.resumeCheck。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>s7</code>，在上列测试文件验证主路径。</p>
+</li>
+</ul>
+<pre><code class="language-rust">h.call("timer.start",json!({"id":"E","at":"2026-12-21T23:50:00+08:00"}));
+let t=h.call("timer.stop",json!({"at":"2026-12-22T00:10:00+08:00"}));
+assert_eq!(t["minutes"],json!([10,10]));
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test s7</code>，预期 FAIL，跨午夜未拆为两段各 10 分钟。</li>
+<li class="step"><strong>最小实现</strong>　只运行一个计时器，切换时结清前段。实际投入不反写预计、进度或日勾选。按个人日历拆分跨日记录，异常中断留待核对。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test s7</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>cargo test -p axis-core</code>，T03–T07、T16–T18 的业务用例全部通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/timer.rs core/src/lib.rs core/tests/s7.rs".Split(" ")
+git add -- $paths
+git commit --only -m "S7 手工实耗与计时" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p03"><span>03</span>字段、保存视图与任务内容</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-03-workspace.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 证明同一任务在各个视图中的内容、颜色、模板和引用始终一致。</p>
+<p><strong>设计</strong>　 数据定义与记录值分开，视图保存配置及稳定标识。正文、附件与引用随工作区保存，通过同一业务入口检索。</p>
+<p><strong>候选工具</strong>　 沿用 01 的 Rust 与 SQLite。正文使用带版本的结构化块，附件存托管内容或外部引用。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 01、02。覆盖产品 §07–08、10 及 T08、T09。无通用公式、独立文档树或多标签页。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · F1　显式清空与恢复继承必须可区分。</li>
+<li>R2 · F2　多选跨组和项目集重叠不能使合计翻倍。</li>
+<li>R3 · F3　相同模板应用两次后相互独立，不能泄漏原实例历史。</li>
+<li>R4 · F4　重命名或移入回收站不应让引用指向同名新对象。</li>
+<li>R5 · F5　删除外链或共享引用时不应删除用户文件。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>所有集成测试使用 core/tests/support/mod.rs 的 <code>Lab::demo()-&gt;Lab</code>。每个测试以 <code>let mut h=Lab::demo();</code> 开始，<code>h.call(op:&amp;str,args:Value)-&gt;Value</code> 使用真实临时库、固定时钟和自动版本。下列代码为同名测试函数内的断言，<code>json!</code> 来自 serde_json。成功返回操作数据，失败返回含 code 的对象。字段名与样本标识见总览。 F1–F5 统一接入 C4 的事务。涉及本地文件的测试以 Lab 独立临时目录为边界。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#F1">F1</a></td>
+<td class="with-label" data-label="文件与职责">字段、继承与颜色 · <code>core/src/fields.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/f1.rs</code></td>
+</tr>
+<tr>
+<td><a href="#F2">F2</a></td>
+<td class="with-label" data-label="文件与职责">五类入口与独立保存配置 · <code>core/src/views.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/f2.rs</code></td>
+</tr>
+<tr>
+<td><a href="#F3">F3</a></td>
+<td class="with-label" data-label="文件与职责">复制模板和跨项目迁移 · <code>core/src/templates.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/f3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#F4">F4</a></td>
+<td class="with-label" data-label="文件与职责">正文块、进展与全局搜索 · <code>core/src/content.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/f4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#F5">F5</a></td>
+<td class="with-label" data-label="文件与职责">托管文件与外部引用 · <code>core/src/attachments.rs</code>、<code>core/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>core/tests/f5.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="F1"><summary><b>F1</b> 字段、继承与颜色</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/fields.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/f1.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree、S4 rollup。</li>
+<li>
+<p>输出　<code>core/src/fields.rs</code> 的 <code>fields(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 field.define、field.edit、field.convert、field.archive、value.set、value.get、color.resolve。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>f1</code>，在上列测试文件覆盖 R1。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"id":"T2","field":"priority"});
+h.call("value.set",json!({"id":"T2","field":"priority","value":null}));
+assert!(h.call("value.get",q.clone())["value"].is_null());
+h.call("value.set",json!({"id":"T2","field":"priority","inherit":true}));
+assert_eq!(h.call("value.get",q)["value"],"高");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test f1</code>，预期 FAIL，显式清空被父值覆盖或恢复继承后仍为空。</li>
+<li class="step"><strong>最小实现</strong>　区分全局与项目定义，支持产品 §07 所列字段。显式值优先，其次最近父级、项目、空。转换先预览，停用软归档。先取手动颜色再按视图字段着色。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test f1</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/fields.rs core/src/lib.rs core/tests/f1.rs".Split(" ")
+git add -- $paths
+git commit --only -m "F1 字段、继承与颜色" -- $paths
+</code></pre></div></details><details class="task" id="F2"><summary><b>F2</b> 五类入口与独立保存配置</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/views.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/f2.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree、S3 daily、S5 node.list、F1 字段。</li>
+<li>
+<p>输出　<code>core/src/views.rs</code> 的 <code>views(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 view.save、view.list、view.copy、view.delete、view.read。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>f2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"id":"mix","sets":["G1","G2"],"group":["labels","project"],"where":{"id":"E"}});
+h.call("view.save",q);h.reopen();
+let v=h.call("view.read",json!({"id":"mix"}));
+assert_eq!((v["count"].as_u64(),v["minutes"].as_u64()),(Some(1),Some(240)));
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test f2</code>，预期 FAIL，跨组后重复累计超过 240 分钟。</li>
+<li class="step"><strong>最小实现</strong>　按标识去重后再聚合，按属性分组不重写层级。保存范围、相对日期、列序与冻结、筛选、排序、分组、着色、基线、尺度、密度和折叠。解析本周用当前日历。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test f2</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/views.rs core/src/lib.rs core/tests/f2.rs".Split(" ")
+git add -- $paths
+git commit --only -m "F2 五类入口与独立保存配置" -- $paths
+</code></pre></div></details><details class="task" id="F3"><summary><b>F3</b> 复制模板和跨项目迁移</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/templates.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/f3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C2 tree.move、C3 基线、S5 links、F1 字段。</li>
+<li>
+<p>输出　<code>core/src/templates.rs</code> 的 <code>templates(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 template.save、template.apply、move.preview、move.commit。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>f3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let q=json!({"id":"tpl","target":"B"});
+let x=h.call("template.apply",q.clone());
+let y=h.call("template.apply",q);
+assert!(x["newId"].is_string() &amp;&amp; y["newId"].is_string());
+assert_ne!(x["newId"],y["newId"]);
+assert_eq!(x["copiedActualMin"],0);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test f3</code>，预期 FAIL，模板副本共用标识或带入实际工时。</li>
+<li class="step"><strong>最小实现</strong>　四类模板复制结构、定义、正文骨架与相对排期，内部引用重新关联，外链和附件显式选择。跨项目移动保留原标识，预览字段映射、双端权限及原基线归属，未映射旧值可找回。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test f3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/templates.rs core/src/lib.rs core/tests/f3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "F3 复制模板和跨项目迁移" -- $paths
+</code></pre></div></details><details class="task" id="F4"><summary><b>F4</b> 正文块、进展与全局搜索</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/content.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/f4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C4 commit、C5 history 和 F1 字段。</li>
+<li>
+<p>输出　<code>core/src/content.rs</code> 的 <code>content(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 document.save、document.get、reference.list、log.append、search。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>f4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-rust">h.call("document.save",json!({"id":"P","blocks":[{"type":"mention","target":"T2"}]}));
+h.call("rename",json!({"id":"T2","name":"新选型"}));
+assert_eq!(h.call("reference.list",json!({"id":"T2"}))["from"],json!(["P"]));
+assert_eq!(h.call("search",json!({"text":"新选型"}))["first"],"T2");
+</code></pre>
+<ul>
+<li class="step"><strong>补测失效引用</strong>　回收 T2，创建同名新任务，断言 <code>assert_eq!(h.call("document.get",json!({"id":"P"}))["blocks"][0]["target"],"T2");</code></li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test f4</code>，预期 FAIL，改名后找不到引用或命中旧名称。</li>
+<li class="step"><strong>最小实现</strong>　持久化 §08 全部块类型、反向引用、工作日志及备注。搜索项目、任务、正文、备注、字段，区分归档和回收站。引用只跟随标识，目标失效保留可重连提示。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test f4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/content.rs core/src/lib.rs core/tests/f4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "F4 正文块、进展与全局搜索" -- $paths
+</code></pre></div></details><details class="task" id="F5"><summary><b>F5</b> 托管文件与外部引用</summary><div class="instructions"><p><strong>新增</strong>　<code>core/src/attachments.rs</code>　<strong>修改</strong>　<code>core/src/lib.rs</code>　<strong>测试</strong>　<code>core/tests/f5.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C6 purge 和 F4 正文。</li>
+<li>
+<p>输出　<code>core/src/attachments.rs</code> 的 <code>attachments(s:&amp;Store,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code>，操作 attachment.add、attachment.list、attachment.remove、attachment.relink。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>f5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let p=h.file("样机 01.png");
+let a=h.call("attachment.add",json!({"id":"E","mode":"link","path":p}));
+h.call("attachment.remove",json!({"id":"E","ref":a["ref"]}));
+assert!(p.is_file());
+</code></pre>
+<ul>
+<li class="step"><strong>补测共享</strong>　样本 E 和 K 共用托管附件 SHARED，调用 <code>h.call("attachment.remove",json!({"id":"K","ref":"SHARED"}));</code> 后断言 <code>assert_eq!(h.call("attachment.list",json!({"id":"E"}))["available"],1);</code></li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-core --test f5</code>，预期 FAIL，解除引用后临时源文件消失。</li>
+<li class="step"><strong>最小实现</strong>　用户选取路径仅适用于桌面授权上下文。托管内容按共享标识管理，验证写入后再关联，清理最后一个引用前核对存活记录。绝不移除外链源。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-core --test f5</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "core/src/attachments.rs core/src/lib.rs core/tests/f5.rs".Split(" ")
+git add -- $paths
+git commit --only -m "F5 托管文件与外部引用" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p04"><span>04</span>桌面宿主、离线运行与恢复</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-04-windows-host.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 交付可离线唤起、驻留和明确退出的 Windows 外壳，并可从独立备份恢复。</p>
+<p><strong>设计</strong>　 一个安装单元持有唯一工作区与命令通道，界面与托盘共享它。备份一致性与恢复切换分开测试。</p>
+<p><strong>候选工具</strong>　 候选 Tauri 2、Rust、WebView2、SQLite、React、TypeScript、Vite。版本由 V5 的实测锁定。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 01–03。产品 §02、10、11 的 T01、T12。关闭主窗口继续计时，完全退出停止所有相关进程。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · D1　同一目录第二次启动聚焦原会话，不创建另一个写库者。</li>
+<li>R2 · D2　保存失败时退出不能静默丢输入。</li>
+<li>R3 · D3　休眠数日后唤醒补一份，保留手工备份。</li>
+<li>R4 · D4　损坏包与丢失外链不会破坏现库。</li>
+<li>R5 · D5　迁移中目标断开，旧目录仍是可信数据源。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>使用 <code>desktop/tests/support/mod.rs</code> 的 <code>Rig::demo()-&gt;Rig</code>，在独立临时目录装入总览样本。每个 Rust 用例以 <code>let mut r=Rig::demo();</code> 开始。<code>r.call(op:&amp;str,args:Value)-&gt;Value</code> 通过真实宿主命令路径操作隔离库，仅替换系统时钟、启动注册与更新源。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#D1">D1</a></td>
+<td class="with-label" data-label="文件与职责">本机窗口与单一写入入口 · <code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>desktop/Cargo.toml</code>、<code>desktop/build.rs</code>、<code>desktop/tauri.conf.json</code>、<code>desktop/src/lib.rs</code>、<code>desktop/src/main.rs</code>、<code>desktop/tests/support/mod.rs</code>、<code>ui/index.html</code>、<code>ui/src/main.tsx</code>、<code>ui/src/bridge.ts</code>、<code>ui/vite.config.ts</code>、<code>ui/tsconfig.json</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/d1.rs</code></td>
+</tr>
+<tr>
+<td><a href="#D2">D2</a></td>
+<td class="with-label" data-label="文件与职责">托盘、计时与安全退出 · <code>desktop/src/lifecycle.rs</code>、<code>desktop/src/lib.rs</code>、<code>desktop/src/tray.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/d2.rs</code></td>
+</tr>
+<tr>
+<td><a href="#D3">D3</a></td>
+<td class="with-label" data-label="文件与职责">每日与手动一致性备份 · <code>desktop/src/backup.rs</code>、<code>desktop/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/d3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#D4">D4</a></td>
+<td class="with-label" data-label="文件与职责">隔离校验与整库恢复 · <code>desktop/src/restore.rs</code>、<code>desktop/src/lib.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/d4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#D5">D5</a></td>
+<td class="with-label" data-label="文件与职责">存储迁移与本地设置 · <code>desktop/src/preferences.rs</code>、<code>desktop/src/lib.rs</code>、<code>ui/src/Preferences.tsx</code>、<code>ui/src/main.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/d5.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="D1"><summary><b>D1</b> 本机窗口与单一写入入口</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/Cargo.toml</code>、<code>desktop/build.rs</code>、<code>desktop/tauri.conf.json</code>、<code>desktop/src/lib.rs</code>、<code>desktop/src/main.rs</code>、<code>desktop/tests/support/mod.rs</code>、<code>ui/index.html</code>、<code>ui/src/main.tsx</code>、<code>ui/src/bridge.ts</code>、<code>ui/vite.config.ts</code>、<code>ui/tsconfig.json</code>　<strong>修改</strong>　<code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>package.json</code>、<code>pnpm-lock.yaml</code>　<strong>测试</strong>　<code>desktop/tests/d1.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C1 execute、S7 timer、F2 view.read。</li>
+<li>
+<p>输出　<code>desktop/src/lib.rs</code> 定义 <code>Host::open(path:&amp;Path)-&gt;Result&lt;Host,Fault&gt;</code> 和 <code>Host::dispatch(&amp;mut self,req:Value)-&gt;Value</code>。<code>bridge.ts</code> 导出 <code>call(op:string,args:Args):Promise&lt;Data&gt;</code> 与 <code>subscribe(fn:(event:Change)=&gt;void):()=&gt;void</code>，类型见总览。 Rig 提供 <code>fail(&amp;mut self,point:&amp;str)</code>、<code>advance_days(&amp;mut self,n:u32)</code>。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　在现有 C1 工作区注册 axis-desktop，创建候选最小清单和本地资源配置，注册根 pnpm dev、build、typecheck、desktop 命令及受版本控制的锁文件。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>d1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-rust">let a=r.call("host.launch",json!({}));
+let b=r.call("host.launch",json!({}));
+assert_eq!(a["workspace"],b["workspace"]);
+assert_eq!(b["writers"],1);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test d1</code>，预期 FAIL，第二个启动请求创建第二个写入实例。</li>
+<li class="step"><strong>最小实现</strong>　同一用户再次启动聚焦原窗口。仅本机窗口向宿主发受控调用，绑定本地身份，业务变更提交后发布 Change。首次打开可离线查看空项目并创建记录。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test d1</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>pnpm desktop dev</code> 两次，只出现一个可操作工作区。断网重新打开，刚创建的项目仍在。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "Cargo.toml Cargo.lock package.json pnpm-lock.yaml desktop/Cargo.toml desktop/build.rs desktop/tauri.conf.json desktop/src/lib.rs desktop/src/main.rs desktop/tests/support/mod.rs ui/index.html ui/src/main.tsx ui/src/bridge.ts ui/vite.config.ts ui/tsconfig.json desktop/tests/d1.rs".Split(" ")
+git add -- $paths
+git commit --only -m "D1 本机窗口与单一写入入口" -- $paths
+</code></pre></div></details><details class="task" id="D2"><summary><b>D2</b> 托盘、计时与安全退出</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/src/lifecycle.rs</code>、<code>desktop/src/tray.rs</code>　<strong>修改</strong>　<code>desktop/src/lib.rs</code>　<strong>测试</strong>　<code>desktop/tests/d2.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D1 Host，S7 timer.stop，F4 document.save。</li>
+<li>
+<p>输出　<code>lifecycle.rs</code> 提供 <code>transition(host:&amp;mut Host,action:&amp;str)-&gt;Result&lt;Value,Fault&gt;</code>，支持 hide、reopen、login、quit、status。tray.rs 接入原生事件。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>d2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-rust">r.call("timer.start",json!({"id":"E"}));
+assert_eq!(r.call("hide",json!({}))["timer"],"running");
+r.fail("flush");
+assert_eq!(r.call("quit",json!({}))["code"],"UNSAVED");
+assert_eq!(r.call("status",json!({}))["alive"],true);
+</code></pre>
+<ul>
+<li class="step"><strong>补测正常退出</strong>　另建独立测试 quit_ok，先启动计时再断言 <code>assert_eq!(r.call("quit",json!({}))["activeServices"],0);</code> 计时段只结清一次。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test d2</code>，预期 FAIL，写入失败时窗口与服务仍退出。</li>
+<li class="step"><strong>最小实现</strong>　关闭先提交编辑再释放界面，显式退出先阻止新写入，再处理未决写入、计时和服务。失败允许重试。登录启动可选且默认关闭。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test d2</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>cargo test -p axis-desktop --test d2 quit_ok</code> 至少一个通过，关闭主窗口后重开未重复计时。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "desktop/src/lifecycle.rs desktop/src/lib.rs desktop/src/tray.rs desktop/tests/d2.rs".Split(" ")
+git add -- $paths
+git commit --only -m "D2 托盘、计时与安全退出" -- $paths
+</code></pre></div></details><details class="task" id="D3"><summary><b>D3</b> 每日与手动一致性备份</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/src/backup.rs</code>　<strong>修改</strong>　<code>desktop/src/lib.rs</code>　<strong>测试</strong>　<code>desktop/tests/d3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D1 Host 与 F5 托管附件索引。</li>
+<li>
+<p>输出　<code>backup.rs</code> 定义 <code>backup(host:&amp;mut Host,kind:&amp;str)-&gt;Result&lt;Value,Fault&gt;</code>，kind 为 manual 或 daily。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>d3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">r.call("backup",json!({"kind":"manual"}));
+r.advance_days(33);\nlet b=r.call("backup",json!({"kind":"daily"}));\nassert_eq!(b["created"],1);\nassert_eq!(r.call("backup",json!({"kind":"daily"}))["created"],0);
+assert_eq!(r.call("backup.list",json!({}))["manual"],1);
+</code></pre>
+<ul>
+<li class="step"><strong>补测失败回退</strong>　独立用例先生成日备份，时钟推进 33 日，注入 <code>r.fail("backup.verify");</code> 后触发备份。断言 <code>assert_eq!(r.call("backup.list",json!({}))["daily"],1);</code>，成功重试后仅保留新副本。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test d3</code>，预期 FAIL，补跑多次、重复生成日备份或误清手工副本。</li>
+<li class="step"><strong>最小实现</strong>　同一修订取得数据库与附件快照。清单含格式版本、对象计数、文件校验和外链说明。排除凭据、临时状态和其他备份。核验成功后按可调 30 天策略清理自动副本，失败保留最后可用版本。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test d3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "desktop/src/backup.rs desktop/src/lib.rs desktop/tests/d3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "D3 每日与手动一致性备份" -- $paths
+</code></pre></div></details><details class="task" id="D4"><summary><b>D4</b> 隔离校验与整库恢复</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/src/restore.rs</code>　<strong>修改</strong>　<code>desktop/src/lib.rs</code>　<strong>测试</strong>　<code>desktop/tests/d4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D3 backup、D2 transition，C4 回执。</li>
+<li>
+<p>输出　<code>restore.rs</code> 定义 <code>restore(host:&amp;mut Host,path:&amp;Path,confirmed:bool)-&gt;Result&lt;Value,Fault&gt;</code>。确认只来自本机授权流程。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>d4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let before=r.call("status",json!({}))["workspace"].clone();
+assert_eq!(r.call("restore.preview",json!({"fixture":"broken"}))["code"],"INVALID_BACKUP");
+assert_eq!(r.call("status",json!({}))["workspace"],before);
+</code></pre>
+<ul>
+<li class="step"><strong>补测有效包</strong>　测试夹具建立托管文件和一条已失效外链，恢复有效包后断言 <code>assert_eq!(r.call("attachment.list",json!({"id":"E"}))["missing"],1);</code> 托管文件仍能打开。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test d4</code>，预期 FAIL，损坏包未被拒绝或原工作区发生变化。</li>
+<li class="step"><strong>最小实现</strong>　校验格式、清单、空间及目标路径，拒绝目录外成员。先展示覆盖影响和失联引用，本机确认后保留回退副本，暂停写入和计时，独立目录核验后切换。旧会话、旧授权和撤销栈失效。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test d4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "desktop/src/restore.rs desktop/src/lib.rs desktop/tests/d4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "D4 隔离校验与整库恢复" -- $paths
+</code></pre></div></details><details class="task" id="D5"><summary><b>D5</b> 存储迁移与本地设置</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/src/preferences.rs</code>、<code>ui/src/Preferences.tsx</code>　<strong>修改</strong>　<code>desktop/src/lib.rs</code>、<code>ui/src/main.tsx</code>　<strong>测试</strong>　<code>desktop/tests/d5.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D1 call，D3 backup，D4 restore。</li>
+<li>
+<p>输出　<code>preferences.rs</code> 的 <code>preferences(host:&amp;mut Host,req:&amp;Value)-&gt;Result&lt;Value,Fault&gt;</code> 提供 storage.move、settings、update.check。<code>Preferences.tsx</code> 导出 <code>Preferences():ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>d5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let old=r.call("settings",json!({}))["root"].clone();
+r.fail("copy");
+assert_eq!(r.call("storage.move",json!({"to":"second"}))["code"],"MOVE_FAILED");
+assert_eq!(r.call("settings",json!({}))["root"],old);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test d5</code>，预期 FAIL，迁移失败后工作目录已指向新位置。</li>
+<li class="step"><strong>最小实现</strong>　设置页面提供数据目录、备份保留天数、手动备份、恢复预览、开机启动和更新检查。核验通过才切换路径。旧目录不可达时提示重新定位。断网不阻塞，安装需用户选择。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test d5</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>pnpm typecheck</code> 及 <code>cargo test -p axis-desktop</code>，类型无误且所有桌面测试通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "desktop/src/preferences.rs desktop/src/lib.rs ui/src/Preferences.tsx ui/src/main.tsx desktop/tests/d5.rs".Split(" ")
+git add -- $paths
+git commit --only -m "D5 存储迁移与本地设置" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p05"><span>05</span>跨项目甘特图与界面基准</h2><div class="entry"><span>待执行　·　6 项任务</span><a href="2026-12-19-axis-05-timeline.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 从项目选择到拖动、预览、撤销，交付可交互的单项目和跨项目工作区。</p>
+<p><strong>设计</strong>　 以稳定对象标识共用冻结列和时间网格，预览只存在于当前手势。外观和动作沿用 D0.1，删除原型中的内置 AI 入口。</p>
+<p><strong>候选工具</strong>　 D1 的桌面桥、React、TypeScript、Playwright 和 V2 验证通过的渲染路线。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 04。产品 §03–05、07、12，UI §02–09，T02–T04、T13。浅色、标准行 41 px、条 21 px、框 25 px，允许减弱动态。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · U1　985 px 下收放侧栏，偏差和负责人标题不能丢字。</li>
+<li>R2 · U2　重叠项目集及深层折叠后仍能定位节点。</li>
+<li>R3 · U3　闰日、跨年、改变冻结列宽度后缩放锚点不漂移。</li>
+<li>R4 · U4　极短条手柄相互覆盖，必须留出整体移动入口。</li>
+<li>R5 · U5　反向跨格和 Esc 后不可遗留提示或历史。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>每个断言片段放入同名 Playwright 测试 <code>test("编号",async ({page,w})=&gt;{…})</code>。共用 e2e/fixtures.ts 的 <code>w.open(view:string):Promise&lt;void&gt;</code>、<code>w.call(op:string,args:Args):Promise&lt;Data&gt;</code>、<code>w.drag(id:string,days:number,mode:string):Promise&lt;Data&gt;</code> 与固定样本。每测打开独立库。测试页面经 Playwright 绑定调用同一 Rust 入口，绝不将测试通道打入正式包。真实窗口另按 08 验证。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#U1">U1</a></td>
+<td class="with-label" data-label="文件与职责">工作区外壳与品牌 · <code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>playwright.config.ts</code>、<code>e2e/fixtures.ts</code>、<code>desktop/examples/ui_driver.rs</code>、<code>ui/src/main.tsx</code>、<code>ui/src/Shell.tsx</code>、<code>ui/src/base.css</code>、<code>ui/src/Marks.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u1.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#U2">U2</a></td>
+<td class="with-label" data-label="文件与职责">项目组合、树与固定列 · <code>ui/src/Portfolio.tsx</code>、<code>ui/src/TaskTree.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u2.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#U3">U3</a></td>
+<td class="with-label" data-label="文件与职责">日历与连续尺度 · <code>ui/src/Timeline.tsx</code>、<code>ui/src/axis.ts</code>、<code>ui/src/Portfolio.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u3.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#U4">U4</a></td>
+<td class="with-label" data-label="文件与职责">绘制进度和冻结日期 · <code>ui/src/PlanBar.tsx</code>、<code>ui/src/Baselines.tsx</code>、<code>ui/src/Timeline.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u4.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#U5">U5</a></td>
+<td class="with-label" data-label="文件与职责">指针、键盘与撤销闭环 · <code>ui/src/drag.ts</code>、<code>ui/src/PlanBar.tsx</code>、<code>ui/src/Timeline.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u5.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#U6">U6</a></td>
+<td class="with-label" data-label="文件与职责">快捷创建、拖层级和批量动作 · <code>ui/src/Selection.tsx</code>、<code>ui/src/TaskTree.tsx</code>、<code>ui/src/Timeline.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/u6.spec.ts</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="U1"><summary><b>U1</b> 工作区外壳与品牌</summary><div class="instructions"><p><strong>新增</strong>　<code>playwright.config.ts</code>、<code>e2e/fixtures.ts</code>、<code>desktop/examples/ui_driver.rs</code>、<code>ui/src/Shell.tsx</code>、<code>ui/src/base.css</code>、<code>ui/src/Marks.tsx</code>　<strong>修改</strong>　<code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>ui/src/main.tsx</code>　<strong>测试</strong>　<code>e2e/u1.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D1 call、subscribe，D5 Preferences，界面规范 §02–04。</li>
+<li>
+<p>输出　<code>Shell.tsx</code> 的 <code>Shell():ReactElement</code>，<code>Marks.tsx</code> 的 <code>Mark({id,size}:{id:string,size:number}):ReactElement</code>。fixtures.ts 提供本卷 w 方法。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　挂载 D1 页面和隔离测试驱动，Playwright 按次通过标准输入输出连接 desktop/examples/ui_driver.rs。安装测试依赖时同步锁文件，先验证能加载不含新布局的页面。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>u1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-ts">await page.setViewportSize({width:985,height:889}); await w.open("gantt")
+await expect(page.getByRole("columnheader",{name:"负责人"})).toBeVisible()
+expect(await page.getByRole("columnheader",{name:"偏差"}).evaluate(e=&gt;e.scrollWidth&lt;=e.clientWidth)).toBe(true)
+await expect(page.getByRole("button",{name:"AXIS AI"})).toHaveCount(0)
+</code></pre>
+<ul>
+<li class="step"><strong>补测缩放</strong>　985 宽来回拖动分隔线再双击复位，断言 <code>expect(await page.getByTestId("side").evaluate(e=&gt;e.getBoundingClientRect().width)).toBe(205)</code>。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u1.spec.ts</code>，预期 FAIL，985 窗宽表头缺失或裁字。</li>
+<li class="step"><strong>最小实现</strong>　复用母版与图标，建立 68/205 双导航、64/55 顶部、三档密度与 900 px 折叠断点。985 宽默认冻结区 322，1440 宽 358，列过多仅固定名称。保留 F 专注与底栏任务聚焦。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u1.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "package.json pnpm-lock.yaml playwright.config.ts e2e/fixtures.ts desktop/examples/ui_driver.rs ui/src/main.tsx ui/src/Shell.tsx ui/src/base.css ui/src/Marks.tsx e2e/u1.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U1 工作区外壳与品牌" -- $paths
+</code></pre></div></details><details class="task" id="U2"><summary><b>U2</b> 项目组合、树与固定列</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Portfolio.tsx</code>、<code>ui/src/TaskTree.tsx</code>　<strong>修改</strong>　<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/u2.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　F2 view.read、S4 rollup、S5 node.list、C2 tree.list。</li>
+<li>
+<p>输出　<code>Portfolio.tsx</code> 的 <code>Portfolio({view}:{view:Data}):ReactElement</code>，<code>TaskTree.tsx</code> 的 <code>visibleRows(view:Data,open:Set&lt;string&gt;):Data[]</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>u2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("mixTree")
+await expect(page.getByTestId("project-A")).toHaveCount(1)
+await expect(page.getByTestId("row-D4")).toHaveCount(0)
+await page.getByTestId("fold-D3").click()
+await expect(page.getByTestId("row-D4")).toBeVisible()
+</code></pre>
+<ul>
+<li class="step"><strong>补测节点</strong>　折叠 P 后点击其节点标记，断言 <code>await expect(page.getByTestId("node-MF")).toBeVisible()</code>。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u2.spec.ts</code>，预期 FAIL，A 重复出现或第四级无法展开。</li>
+<li class="step"><strong>最小实现</strong>　按项目分区。初次展示三级任务，阶段另算。行虚拟化共用纵坐标，折叠时保留跨度、进度和节点。同日节点聚合计数可展开，恢复时读视图偏好。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u2.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Portfolio.tsx ui/src/TaskTree.tsx ui/src/Shell.tsx e2e/u2.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U2 项目组合、树与固定列" -- $paths
+</code></pre></div></details><details class="task" id="U3"><summary><b>U3</b> 日历与连续尺度</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Timeline.tsx</code>、<code>ui/src/axis.ts</code>　<strong>修改</strong>　<code>ui/src/Portfolio.tsx</code>　<strong>测试</strong>　<code>e2e/u3.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　U2 visibleRows、S1 工作日和个人日历。</li>
+<li>
+<p>输出　<code>axis.ts</code> 的 <code>dayAt(x:number):string</code>、<code>zoomAt(x:number,ratio:number):void</code>，<code>Timeline.tsx</code> 的 <code>Timeline({view}:{view:Data}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>u3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("leap")
+const grid=page.getByTestId("axis")
+await grid.hover(); await page.keyboard.down("Control")
+await page.mouse.wheel(0,-120); await page.keyboard.up("Control")
+await expect(grid).toHaveAttribute("data-anchor","2028-02-29")
+</code></pre>
+<ul>
+<li class="step"><strong>补测跨年</strong>　另开含 X 的 gantt 视图，改变冻结列宽并缩放后断言 <code>await expect(page.getByTestId("bar-X")).toHaveAttribute("data-end","2026-12-31")</code>。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u3.spec.ts</code>，预期 FAIL，缩放后关注日偏离 2028/02/29。</li>
+<li class="step"><strong>最小实现</strong>　日、周、月、季度、年及Ctrl 加滚轮连续缩放共享自然日坐标。用实际列宽和滚动位置反查日期。渲染跨年区间、今日日期与竖虚线，保持键盘和减少动态模式可用。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u3.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Timeline.tsx ui/src/axis.ts ui/src/Portfolio.tsx e2e/u3.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U3 日历与连续尺度" -- $paths
+</code></pre></div></details><details class="task" id="U4"><summary><b>U4</b> 绘制进度和冻结日期</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/PlanBar.tsx</code>、<code>ui/src/Baselines.tsx</code>　<strong>修改</strong>　<code>ui/src/Timeline.tsx</code>　<strong>测试</strong>　<code>e2e/u4.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　U3 dayAt、C3 compare、F1 color.resolve。</li>
+<li>
+<p>输出　<code>PlanBar.tsx</code> 的 <code>PlanBar({item}:{item:Data}):ReactElement</code> 和 <code>Baselines.tsx</code> 的 <code>Baselines({project}:{project:string}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>u4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("month")
+await expect(page.getByTestId("bar-ONE").locator("[data-edge]")).toHaveCount(0)
+await expect(page.getByTestId("baseline-T2").locator("rect")).toHaveCSS("stroke-dasharray","3px, 4px")
+</code></pre>
+<ul>
+<li class="step"><strong>补测偏好</strong>　在设置切换实线框后重新打开，断言 <code>await expect(page.getByTestId("baseline-T2").locator("rect")).toHaveCSS("stroke-dasharray","none")</code>。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u4.spec.ts</code>，预期 FAIL，13 px 条仍有命中手柄或灰框间距不符。</li>
+<li class="step"><strong>最小实现</strong>　实现无基线、重合、部分覆盖、分离、节点双菱形与灰色边界。默认 1 px 描边线 3 空 4，实线与下方 3 px 灰条共享偏好。宽不足 24 px 禁用手柄。完成度位置和手动颜色按 UI §06。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u4.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/PlanBar.tsx ui/src/Baselines.tsx ui/src/Timeline.tsx e2e/u4.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U4 绘制进度和冻结日期" -- $paths
+</code></pre></div></details><details class="task" id="U5"><summary><b>U5</b> 指针、键盘与撤销闭环</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/drag.ts</code>　<strong>修改</strong>　<code>ui/src/PlanBar.tsx</code>、<code>ui/src/Timeline.tsx</code>　<strong>测试</strong>　<code>e2e/u5.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　S6 preview、shift、resize，C5 undo 与 D1 call。</li>
+<li>
+<p>输出　<code>drag.ts</code> 的 <code>beginDrag(e:PointerEvent,id:string,edge:"body"|"start"|"end"):void</code>。w.drag 通过真实事件返回提示实例数、日期、偏差和提交次数。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>u5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("gantt")
+expect(await w.drag("T2",3,"reverse-cancel")).toMatchObject({tips:1,writes:0})
+expect(await w.drag("T2",3,"drop")).toMatchObject({tips:1,writes:1,delta:4,end:"2026-12-09"})
+await page.keyboard.press("Control+z")
+expect(await w.call("get",{id:"T2"})).toMatchObject({end:"2026-12-06"})
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u5.spec.ts</code>，预期 FAIL，取消仍有写入、提示重建或偏差未变为 +4。</li>
+<li class="step"><strong>最小实现</strong>　0.16 日阈值，保持指针捕获与唯一提示节点，连续位移、整日吸附、跨格更新文字。手柄各 7 px，Esc、pointercancel、写失败全部回退。松手防误点 150 ms。聚焦左右键改期，Shift 调结束日。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u5.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　按 UI §06–09 检查拖动帧、减弱动态、焦点和回读，快照对比 1440 与 985 宽，误差说明随评审提供。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/drag.ts ui/src/PlanBar.tsx ui/src/Timeline.tsx e2e/u5.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U5 指针、键盘与撤销闭环" -- $paths
+</code></pre></div></details><details class="task" id="U6"><summary><b>U6</b> 快捷创建、拖层级和批量动作</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Selection.tsx</code>　<strong>修改</strong>　<code>ui/src/TaskTree.tsx</code>、<code>ui/src/Timeline.tsx</code>　<strong>测试</strong>　<code>e2e/u6.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　U2 visibleRows、U5 beginDrag、F3 move.preview、C4 batch。</li>
+<li>
+<p>输出　<code>Selection.tsx</code> 的 <code>selection(ids:string[],anchor:string,action:string):string[]</code> 与 <code>BatchBar({ids}:{ids:string[]}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>u6</code>，在上列测试文件验证主路径。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("gantt")
+await page.getByTestId("select-P").click()
+await page.getByTestId("select-T2").click({modifiers:["Control"]})
+await w.drag("P",3,"drop")
+expect(await w.call("get",{id:"T2"})).toMatchObject({end:"2026-12-09"})
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/u6.spec.ts</code>，预期 FAIL，多选父子导致结束日超出 12/09。</li>
+<li class="step"><strong>最小实现</strong>　名称区拖动排序、换父级、跨项目操作先列影响。Ctrl 多选、Shift 连选、批量属性与整体改期交给核心去重。空行双击、拖空白日期、N、主按钮均可创建。 使用独立行选择区域，点击名称保留详情入口。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/u6.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>pnpm exec playwright test e2e/u1.spec.ts e2e/u6.spec.ts</code>，树变更和快捷新建后仍保持列对齐。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Selection.tsx ui/src/TaskTree.tsx ui/src/Timeline.tsx e2e/u6.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "U6 快捷创建、拖层级和批量动作" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p06"><span>06</span>每日计划、任务页面与多视图</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-06-personal-ui.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 用户能在同一工作区安排工时、记录工作、编辑属性、搜索并核对历史。</p>
+<p><strong>设计</strong>　 清单读取每日分配，任务页与抽屉读取同一份正文。所有更新使用桌面命令与回读，关闭单页时恢复原位置。</p>
+<p><strong>候选工具</strong>　 沿用 05 的 React、Playwright 与本地编辑器候选，编辑器选择须核对许可证与体积。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 05。产品 §06–08、11–12，T05–T09、T11、T13。仅单页面，录入时段始终可选。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · W1　预计 6 小时而可用 5 小时，保存不弹警报。</li>
+<li>R2 · W2　单日勾选、正文清单、整项完成是三件事。</li>
+<li>R3 · W3　快速切换任务时自动保存不能写到后一个对象。</li>
+<li>R4 · W4　切换分组、增列及还原默认不应删除属性值。</li>
+<li>R5 · W5　长名称、已归档和空结果不能使搜索失去返回路径。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>每个断言片段放入同名 Playwright 测试 <code>test("编号",async ({page,w})=&gt;{…})</code>。共用 e2e/fixtures.ts 的 <code>w.open(view:string):Promise&lt;void&gt;</code>、<code>w.call(op:string,args:Args):Promise&lt;Data&gt;</code>、<code>w.drag(id:string,days:number,mode:string):Promise&lt;Data&gt;</code> 与固定样本。每测打开独立库。测试页面经 Playwright 绑定调用同一 Rust 入口，绝不将测试通道打入正式包。真实窗口另按 08 验证。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#W1">W1</a></td>
+<td class="with-label" data-label="文件与职责">个人日历与每日清单 · <code>ui/src/Calendar.tsx</code>、<code>ui/src/Today.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/w1.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#W2">W2</a></td>
+<td class="with-label" data-label="文件与职责">抽屉、工作日志和整项完成 · <code>ui/src/Details.tsx</code>、<code>ui/src/Today.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/w2.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#W3">W3</a></td>
+<td class="with-label" data-label="文件与职责">单页正文与附件 · <code>ui/src/Editor.tsx</code>、<code>ui/src/SaveQueue.ts</code>、<code>ui/src/Details.tsx</code>、<code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/w3.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#W4">W4</a></td>
+<td class="with-label" data-label="文件与职责">属性管理与可保存视图 · <code>ui/src/Table.tsx</code>、<code>ui/src/ViewMenu.tsx</code>、<code>ui/src/Properties.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/w4.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#W5">W5</a></td>
+<td class="with-label" data-label="文件与职责">搜索、回收站与历史回看 · <code>ui/src/Find.tsx</code>、<code>ui/src/History.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/w5.spec.ts</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="W1"><summary><b>W1</b> 个人日历与每日清单</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Calendar.tsx</code>、<code>ui/src/Today.tsx</code>　<strong>修改</strong>　<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/w1.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　S1 calendar.set、S2 lock、S3 daily、S7 计时。</li>
+<li>
+<p>输出　<code>Calendar.tsx</code> 的 <code>Calendar():ReactElement</code> 及 <code>Today.tsx</code> 的 <code>Today({day}:{day:string}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>w1</code>，在上列测试文件覆盖 R1。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("sixHours")
+await expect(page.getByTestId("planned")).toHaveText("6 小时")
+await expect(page.getByTestId("available")).toHaveText("5 小时")
+await expect(page.getByRole("alert")).toHaveCount(0)
+</code></pre>
+<ul>
+<li class="step"><strong>补测中性反馈</strong>　编辑后保存相同总量并重新打开清单，断言 <code>await expect(page.getByRole("alert")).toHaveCount(0)</code>。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/w1.spec.ts</code>，预期 FAIL，6 小时与 5 小时未并列显示或错误报警。</li>
+<li class="step"><strong>最小实现</strong>　两周锚点、单日调休、每日可用时长、分配锁与解除、时间块、计时与手工实际投入共用日历。默认清单不要求具体时段，按范围显示未分配余额。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/w1.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Calendar.tsx ui/src/Today.tsx ui/src/Shell.tsx e2e/w1.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "W1 个人日历与每日清单" -- $paths
+</code></pre></div></details><details class="task" id="W2"><summary><b>W2</b> 抽屉、工作日志和整项完成</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Details.tsx</code>　<strong>修改</strong>　<code>ui/src/Today.tsx</code>、<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/w2.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　W1 Today，S3 daily.check、complete、reopen，F4 log.append。</li>
+<li>
+<p>输出　<code>Details.tsx</code> 的 <code>Details({id}:{id:string}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>w2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("today")
+await page.getByTestId("daily-E").click()
+expect(await w.call("get",{id:"E"})).toMatchObject({progress:0})
+await page.getByTestId("complete-E").click()
+expect(await w.call("daily",{id:"E",date:"2026-12-22"})).toMatchObject({min:0})
+await page.getByTestId("reopen-E").click()
+expect(await w.call("daily",{id:"E",date:"2026-12-22"})).toMatchObject({min:80})
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/w2.spec.ts</code>，预期 FAIL，当日勾选误改进度或整项完成后次日仍有安排。</li>
+<li class="step"><strong>最小实现</strong>　450 px 右抽屉承载路径、属性、进度、实际日、基线对照和工作日志。列出影响当前与未来安排的区别。详情支持重开任务。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/w2.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Details.tsx ui/src/Today.tsx ui/src/Shell.tsx e2e/w2.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "W2 抽屉、工作日志和整项完成" -- $paths
+</code></pre></div></details><details class="task" id="W3"><summary><b>W3</b> 单页正文与附件</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Editor.tsx</code>、<code>ui/src/SaveQueue.ts</code>　<strong>修改</strong>　<code>ui/src/Details.tsx</code>、<code>package.json</code>、<code>pnpm-lock.yaml</code>、<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/w3.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　F4 document.save、reference.list，F5 attachment.add，D1 call。</li>
+<li>
+<p>输出　<code>Editor.tsx</code> 的 <code>Editor({id}:{id:string}):ReactElement</code> 与 <code>SaveQueue.ts</code> 的 <code>flush(id:string):Promise&lt;void&gt;</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>w3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("editor-E")
+await page.getByTestId("body").fill("检查图纸")
+await page.getByTestId("open-T2").click()
+expect(await w.call("document.get",{id:"E"})).toMatchObject({text:"检查图纸"})
+expect((await w.call("document.get",{id:"T2"})).text).not.toBe("检查图纸")
+</code></pre>
+<ul>
+<li class="step"><strong>补测正文清单</strong>　另开独立的 editor-E 场景，点击 E 的正文勾选框后断言 <code>expect(await w.call("get",{id:"E"})).toMatchObject({progress:0})</code>，每日未勾选。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/w3.spec.ts</code>，预期 FAIL，切换任务将 E 的输入写入 T2。</li>
+<li class="step"><strong>最小实现</strong>　支持 §08 的富文本与 Markdown 快捷、清单、表格、@、拖入、粘贴及两种附件模式。队列按任务标识合并，失焦、导航和退出时冲刷。失败保留输入。单页返回到原行。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/w3.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Editor.tsx ui/src/SaveQueue.ts ui/src/Details.tsx package.json pnpm-lock.yaml ui/src/Shell.tsx e2e/w3.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "W3 单页正文与附件" -- $paths
+</code></pre></div></details><details class="task" id="W4"><summary><b>W4</b> 属性管理与可保存视图</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Table.tsx</code>、<code>ui/src/ViewMenu.tsx</code>、<code>ui/src/Properties.tsx</code>　<strong>修改</strong>　<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/w4.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　F1 fields、F2 view.save、F3 template.apply、C3 compare。</li>
+<li>
+<p>输出　<code>Table.tsx</code> 的 <code>Table({view}:{view:Data}):ReactElement</code>，<code>ViewMenu.tsx</code> 的 <code>ViewMenu():ReactElement</code> 和 <code>Properties.tsx</code> 的 <code>Properties({id}:{id:string}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>w4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("table")
+await page.getByTestId("hide-priority").click()
+await page.getByTestId("reset-columns").click()
+expect(await w.call("value.get",{id:"T2",field:"priority"})).toMatchObject({value:"中"})
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/w4.spec.ts</code>，预期 FAIL，隐藏列重置后原优先级丢失。</li>
+<li class="step"><strong>最小实现</strong>　实现表格与节点视图，管理选项、继承、优先级、手动颜色、固定列、多级分组、筛选、条件保存、模板及项目属性。复用项目预设、图片裁切与恢复默认。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/w4.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　逐项复核 UI §04 的 12 个预设、PNG/JPG/WebP、100%–300% 裁切、取消及跨位置一致性。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Table.tsx ui/src/ViewMenu.tsx ui/src/Properties.tsx ui/src/Shell.tsx e2e/w4.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "W4 属性管理与可保存视图" -- $paths
+</code></pre></div></details><details class="task" id="W5"><summary><b>W5</b> 搜索、回收站与历史回看</summary><div class="instructions"><p><strong>新增</strong>　<code>ui/src/Find.tsx</code>、<code>ui/src/History.tsx</code>　<strong>修改</strong>　<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>e2e/w5.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　F4 search、C6 restore、C5 history、U2 visibleRows。</li>
+<li>
+<p>输出　<code>Find.tsx</code> 的 <code>Find():ReactElement</code> 与 <code>History.tsx</code> 的 <code>History():ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>w5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await w.open("gantt")
+await page.keyboard.press("Control+k")
+await page.getByRole("searchbox").fill("没有这条记录")
+await page.keyboard.press("Escape")
+await expect(page.getByTestId("row-T2")).toBeVisible()
+</code></pre>
+<ul>
+<li class="step"><strong>补测已归档长标题</strong>　打开归档检索，断言 <code>await expect(page.getByTestId("search-LONG")).toHaveAccessibleName(/尾部标识/)</code>，跳转返回仍在原视图。</li>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/w5.spec.ts</code>，预期 FAIL，取消搜索后原行不可达或归档结果无完整名称。</li>
+<li class="step"><strong>最小实现</strong>　从搜索结果展开祖先并定位正文、备注或字段。历史支持来源与差异、撤销重做，归档和回收站单独检索、恢复及本机高风险确认。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/w5.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>pnpm typecheck</code> 和 <code>pnpm exec playwright test e2e</code>。通过键盘、无权限、未保存、空数据和减少动态检查。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "ui/src/Find.tsx ui/src/History.tsx ui/src/Shell.tsx e2e/w5.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "W5 搜索、回收站与历史回看" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p07"><span>07</span>本机 MCP、权限与界面联动</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-07-mcp.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 使 LifeOS 可从本机按授权读取并操作全部已约定领域，普通操作直达，高风险由用户确认。</p>
+<p><strong>设计</strong>　 外部工具只翻译请求，读写复用桌面业务入口。先确定直接和间接影响集再检查权限，所有回执和界面事件对应同一次提交。</p>
+<p><strong>候选工具</strong>　 V4 锁定的本机 MCP 通道和 SDK，Rust、SQLite、桌面宿主。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖 04、06。产品 §09、11 的 T10、T14、T15。不得对外网或局域网开放，不保存模型密钥，不允许客户端批准自己的高风险请求。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · M1　撤销授权后现有连接也失去访问能力。</li>
+<li>R2 · M2　未授权项目不能透过搜索、计数或附件出现。</li>
+<li>R3 · M3　调整个人日历可能间接越权改写其他项目。</li>
+<li>R4 · M4　批准期间当前记录已改变，旧提案失效。</li>
+<li>R5 · M5　断线重试重复同键，不能再次写入或重复弹窗。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>在 mcp/tests/support/mod.rs 定义 <code>Client::demo()-&gt;Client</code>，每测令 <code>let mut c=Client::demo();</code>。<code>c.ask(tool:&amp;str,args:Value)-&gt;Value</code> 使用 V4 通道连接独立样本，<code>c.local(op:&amp;str,args:Value)-&gt;Value</code> 从本机可信测试入口控制同一实例。默认只授 A 项目普通读写与个人日历，能力外的测试只配专用临时凭据。生产无测试入口。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#M1">M1</a></td>
+<td class="with-label" data-label="文件与职责">本机接入、授权与撤销 · <code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>mcp/Cargo.toml</code>、<code>mcp/src/lib.rs</code>、<code>mcp/src/grants.rs</code>、<code>mcp/tests/support/mod.rs</code>、<code>desktop/Cargo.toml</code>、<code>desktop/src/lib.rs</code>、<code>ui/src/Access.tsx</code>、<code>ui/src/Preferences.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>mcp/tests/m1.rs</code></td>
+</tr>
+<tr>
+<td><a href="#M2">M2</a></td>
+<td class="with-label" data-label="文件与职责">能力目录与授权读取 · <code>mcp/src/catalog.rs</code>、<code>mcp/src/query.rs</code>、<code>mcp/src/lib.rs</code>、<code>docs/evidence/mcp-coverage.md</code></td>
+<td class="with-label" data-label="验证文件"><code>mcp/tests/m2.rs</code></td>
+</tr>
+<tr>
+<td><a href="#M3">M3</a></td>
+<td class="with-label" data-label="文件与职责">普通写入与间接权限 · <code>mcp/src/write.rs</code>、<code>mcp/src/lib.rs</code>、<code>core/src/commit.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>mcp/tests/m3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#M4">M4</a></td>
+<td class="with-label" data-label="文件与职责">高风险确认与到期 · <code>mcp/src/approval.rs</code>、<code>mcp/src/lib.rs</code>、<code>ui/src/Approval.tsx</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>mcp/tests/m4.rs</code></td>
+</tr>
+<tr>
+<td><a href="#M5">M5</a></td>
+<td class="with-label" data-label="文件与职责">界面控制与真实客户端往返 · <code>mcp/src/window.rs</code>、<code>mcp/src/lib.rs</code>、<code>ui/src/bridge.ts</code>、<code>docs/evidence/mcp-coverage.md</code>、<code>docs/evidence/lifeos.md</code>、<code>ui/src/Shell.tsx</code></td>
+<td class="with-label" data-label="验证文件"><code>mcp/tests/m5.rs</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="M1"><summary><b>M1</b> 本机接入、授权与撤销</summary><div class="instructions"><p><strong>新增</strong>　<code>mcp/Cargo.toml</code>、<code>mcp/src/lib.rs</code>、<code>mcp/src/grants.rs</code>、<code>mcp/tests/support/mod.rs</code>、<code>ui/src/Access.tsx</code>　<strong>修改</strong>　<code>Cargo.toml</code>、<code>Cargo.lock</code>、<code>desktop/Cargo.toml</code>、<code>desktop/src/lib.rs</code>、<code>ui/src/Preferences.tsx</code>　<strong>测试</strong>　<code>mcp/tests/m1.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V4 本地传输、D1 Host、D2 lifecycle 与 C1 Context。</li>
+<li>
+<p>输出　<code>mcp/src/lib.rs</code> 的 <code>serve(config:LocalConfig,dispatch:Dispatch)-&gt;Result&lt;Listener,Fault&gt;</code>。<code>grants.rs</code> 的 <code>authorize(client:&amp;str,scope:&amp;str)-&gt;Result&lt;Context,Fault&gt;</code>。<code>Access.tsx</code> 的 <code>Access():ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　将 axis-mcp 注册为独立库。测试运行真实业务核心，构造测试分发器，不让 mcp 库反向依赖 desktop。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>m1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-rust">assert_eq!(c.ask("get_project",json!({"id":"A"}))["id"],"A");
+c.local("revoke",json!({"client":"test"}));
+assert_eq!(c.ask("get_project",json!({"id":"A"}))["code"],"UNAUTHORIZED");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-mcp --test m1</code>，预期 FAIL，撤权后旧连接仍可读。</li>
+<li class="step"><strong>最小实现</strong>　只接受本机授权来源，持久凭据与业务备份分离。每次请求核验当前权限。设置可查看、授予和撤销，随托盘运行、完全退出关闭。用宿主回调隔离 mcp 与 desktop 依赖方向。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-mcp --test m1</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "Cargo.toml Cargo.lock mcp/Cargo.toml mcp/src/lib.rs mcp/src/grants.rs mcp/tests/support/mod.rs desktop/Cargo.toml desktop/src/lib.rs ui/src/Access.tsx ui/src/Preferences.tsx mcp/tests/m1.rs".Split(" ")
+git add -- $paths
+git commit --only -m "M1 本机接入、授权与撤销" -- $paths
+</code></pre></div></details><details class="task" id="M2"><summary><b>M2</b> 能力目录与授权读取</summary><div class="instructions"><p><strong>新增</strong>　<code>mcp/src/catalog.rs</code>、<code>mcp/src/query.rs</code>、<code>docs/evidence/mcp-coverage.md</code>　<strong>修改</strong>　<code>mcp/src/lib.rs</code>　<strong>测试</strong>　<code>mcp/tests/m2.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　M1 authorize 与 C1 execute，F4 search、F5 attachment.list。</li>
+<li>
+<p>输出　<code>catalog.rs</code> 的 <code>catalog(ctx:&amp;Context)-&gt;Vec&lt;Tool&gt;</code> 和 <code>query.rs</code> 的 <code>query(ctx:&amp;Context,req:Value)-&gt;Result&lt;Value,Fault&gt;</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>m2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-rust">assert_eq!(c.ask("search",json!({"text":"B独有"}))["count"],0);
+assert_eq!(c.ask("get_attachment",json!({"id":"B-file"}))["code"],"FORBIDDEN");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-mcp --test m2</code>，预期 FAIL，查询返回 B 的计数或附件。</li>
+<li class="step"><strong>最小实现</strong>　注册产品 §09 九个领域的查询与动作描述，分页及统计之前过滤权限。只返回授权对象和字段，附件内容需独立范围。按工具登记输入、权限、对应命令、影响范围、确认及撤销方式。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-mcp --test m2</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　将目录快照与产品 §09 的九行逐行比对，无权限时不能从建议、总数或历史旁路得知 B 信息。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "mcp/src/catalog.rs mcp/src/query.rs mcp/src/lib.rs docs/evidence/mcp-coverage.md mcp/tests/m2.rs".Split(" ")
+git add -- $paths
+git commit --only -m "M2 能力目录与授权读取" -- $paths
+</code></pre></div></details><details class="task" id="M3"><summary><b>M3</b> 普通写入与间接权限</summary><div class="instructions"><p><strong>新增</strong>　<code>mcp/src/write.rs</code>　<strong>修改</strong>　<code>mcp/src/lib.rs</code>、<code>core/src/commit.rs</code>　<strong>测试</strong>　<code>mcp/tests/m3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C4 commit 的完整 changes、S2 allocation、S6 preview、M1 authorize。</li>
+<li>
+<p>输出　<code>write.rs</code> 的 <code>write(ctx:&amp;Context,req:Value)-&gt;Result&lt;Value,Fault&gt;</code>，调用宿主回调。<code>commit.rs</code> 增加 <code>check_impact(c:&amp;Context,changes:&amp;Value)-&gt;Result&lt;(),Fault&gt;</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>m3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let before=c.local("day",json!({"date":"2026-12-22"}));
+let v=c.ask("calendar_override",json!({"date":"2026-12-22","work":false}));
+assert_eq!(v["code"],"FORBIDDEN");
+assert!(v.get("affected").is_none());
+assert_eq!(c.local("day",json!({"date":"2026-12-22"})),before);
+assert_eq!(v.as_object().unwrap().len(),1);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-mcp --test m3</code>，预期 FAIL，调休日部分落库或越权响应泄漏项目详情。</li>
+<li class="step"><strong>最小实现</strong>　完成全部目录写操作映射，普通写入直接执行。预览、批量写入、撤销、跨项目移动与调休都核验连带影响。权限不足整笔拒绝，不能返回隐藏项目名、数量或部分回执。 由核心在受控事务中同时校验预期版本与写入范围，不能依据客户端传入的对象清单省略间接目标。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-mcp --test m3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "mcp/src/write.rs mcp/src/lib.rs core/src/commit.rs mcp/tests/m3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "M3 普通写入与间接权限" -- $paths
+</code></pre></div></details><details class="task" id="M4"><summary><b>M4</b> 高风险确认与到期</summary><div class="instructions"><p><strong>新增</strong>　<code>mcp/src/approval.rs</code>、<code>ui/src/Approval.tsx</code>　<strong>修改</strong>　<code>mcp/src/lib.rs</code>、<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>mcp/tests/m4.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　C6 purge、D4 restore、M3 check_impact。</li>
+<li>
+<p>输出　<code>approval.rs</code> 的 <code>decide(ctx:&amp;Context,ticket:&amp;str,allow:bool)-&gt;Result&lt;Value,Fault&gt;</code>。<code>Approval.tsx</code> 的 <code>Approval({ticket}:{ticket:string}):ReactElement</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>m4</code>，在上列测试文件覆盖 R4。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let p=c.ask("purge",json!({"id":"TRASH"}));
+assert_eq!(p["code"],"CONFIRM_REQUIRED");
+c.local("restore",json!({"id":"TRASH"}));
+assert_eq!(c.local("approve",json!({"ticket":p["ticket"]}))["code"],"CONFLICT");
+</code></pre>
+<ul>
+<li class="step"><strong>补测过期</strong>　用固定时钟推进到回执 expiresAt 之后，断言 <code>assert_eq!(c.local("approve",json!({"ticket":p["ticket"]}))["code"],"EXPIRED");</code> 与冲突测试分开建库。</li>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-mcp --test m4</code>，预期 FAIL，旧版本的确认仍能永久删除。</li>
+<li class="step"><strong>最小实现</strong>　本机用户核对差异、数量及不可恢复部分。将确认与主体、版本、请求内容、授权、一次性有效期绑定，客户端无批准能力。拒绝、超时、撤权、版本变化均禁止旧请求生效。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-mcp --test m4</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "mcp/src/approval.rs mcp/src/lib.rs ui/src/Approval.tsx ui/src/Shell.tsx mcp/tests/m4.rs".Split(" ")
+git add -- $paths
+git commit --only -m "M4 高风险确认与到期" -- $paths
+</code></pre></div></details><details class="task" id="M5"><summary><b>M5</b> 界面控制与真实客户端往返</summary><div class="instructions"><p><strong>新增</strong>　<code>mcp/src/window.rs</code>、<code>docs/evidence/lifeos.md</code>　<strong>修改</strong>　<code>mcp/src/lib.rs</code>、<code>ui/src/bridge.ts</code>、<code>docs/evidence/mcp-coverage.md</code>、<code>ui/src/Shell.tsx</code>　<strong>测试</strong>　<code>mcp/tests/m5.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　M2 catalog、M3 write、D2 transition、D1 subscribe、W5 Find。</li>
+<li>
+<p>输出　<code>window.rs</code> 的 <code>navigate(ctx:&amp;Context,target:Value)-&gt;Result&lt;Value,Fault&gt;</code>。桥提供 <code>onNavigate(fn:(target:Data)=&gt;void):()=&gt;void</code>。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>m5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-rust">c.local("hide",json!({}));
+let q=json!({"id":"T2","days":3,"key":"once","revision":1});
+let a=c.ask("shift",q.clone());
+assert_eq!(a["ends"]["T2"],"2026-12-09");
+assert_eq!(c.ask("shift",q),a);
+assert_eq!(c.local("status",json!({}))["wakeCount"],0);
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-mcp --test m5</code>，预期 FAIL，同键重复改期或后台写入唤起窗口。</li>
+<li class="step"><strong>最小实现</strong>　支持显式唤起、打开项目、选视图、展开定位任务及日期。普通改期不唤醒，重放同键不再写入。记录通信来源和操作标识，日志去除授权与附件内容。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-mcp --test m5</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　运行 <code>cargo test -p axis-mcp</code> 后按 T14 在真实 LifeOS 操作 T2，读取、重试、撤销并显式打开日期。完全退出后调用失败。把版本和结果写入 lifeos.md，未实测不能签通过。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "mcp/src/window.rs mcp/src/lib.rs ui/src/bridge.ts docs/evidence/mcp-coverage.md docs/evidence/lifeos.md ui/src/Shell.tsx mcp/tests/m5.rs".Split(" ")
+git add -- $paths
+git commit --only -m "M5 界面控制与真实客户端往返" -- $paths
+</code></pre></div></details></section><section class="part"><h2 id="p08"><span>08</span>安装包与端到端验收</h2><div class="entry"><span>待执行　·　5 项任务</span><a href="2026-12-19-axis-08-acceptance.md">本卷 Markdown ↗</a></div><p><strong>目标</strong>　 用隔离的 Windows 正式构建和完整样本核对首版 18 项验收，不发布任何软件。</p>
+<p><strong>设计</strong>　 用正式包验证平台行为，用浏览器测试复查已批准的视觉语义，用同一份验收表连接证据。不能把样例验证替代真实产品实测。</p>
+<p><strong>候选工具</strong>　 Windows 隔离用户、候选安装工具、Rust、Playwright、PowerShell 与本机 LifeOS。</p>
+<h3>执行约束</h3>
+<ul>
+<li>Windows 优先、单人单机、本地数据、离线可用，关闭窗口可驻留托盘，完全退出停止全部服务。</li>
+<li>只允许本机 MCP，无内置 AI、云同步或自动负荷预警。原始基线不可覆盖，人工与 MCP 共用变更规则。</li>
+<li>依赖全部前卷。产品 §13，UI §10。10,000 条任务、100,000 条变更、无大附件。任何缺失证据都标为未验证。</li>
+<li>计划待执行。获准后从仓库根目录逐项运行。每项先验证失败原因，再做最小改动，按路径提交。</li>
+</ul>
+<h3>重点复核</h3>
+<ul>
+<li>R1 · Q1　干净 Windows 用户断网首启、中文目录和重复启动，不能漏装运行依赖。</li>
+<li>R2 · Q2　窄窗叠加高缩放与减弱动态，标题、焦点和短条仍可达。</li>
+<li>R3 · Q3　换机还原，附件缺失及旧客户端授权不得污染新工作区。</li>
+<li>R4 · Q4　窗口隐藏后渲染子进程仍占内存，不能仅统计主进程。</li>
+<li>R5 · Q5　缺真实客户端记录、无许可说明或缺验收项时，不给出可发布结论。</li>
+</ul>
+<h3>文件与依赖</h3>
+<p>复用 D1 的 Rig 与 U1 的 w。PowerShell 仅在隔离测试用户中操作合成数据。测量记录放在 output/acceptance，原始备份、可执行文件、用户资料与凭据不提交。验收文档包含环境、构建来源、预期、观察值与可重复路径。</p>
+<div aria-label="任务对照表" class="grid" role="region" tabindex="0"><table class="normal">
+<thead>
+<tr>
+<th>任务</th>
+<th>文件与职责</th>
+<th>验证文件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#Q1">Q1</a></td>
+<td class="with-label" data-label="文件与职责">验证离线安装与生命周期 · <code>desktop/tauri.conf.json</code>、<code>desktop/src/update.rs</code>、<code>desktop/src/lib.rs</code>、<code>qa/offline.ps1</code>、<code>docs/evidence/windows.md</code></td>
+<td class="with-label" data-label="验证文件"><code>qa/offline.Tests.ps1</code></td>
+</tr>
+<tr>
+<td><a href="#Q2">Q2</a></td>
+<td class="with-label" data-label="文件与职责">键盘与多尺寸回归 · <code>docs/evidence/visual.md</code>、<code>ui/src/base.css</code></td>
+<td class="with-label" data-label="验证文件"><code>e2e/q2.spec.ts</code></td>
+</tr>
+<tr>
+<td><a href="#Q3">Q3</a></td>
+<td class="with-label" data-label="文件与职责">换机恢复与同效改期 · <code>docs/evidence/restore.md</code>、<code>desktop/tests/support/roundtrip.rs</code></td>
+<td class="with-label" data-label="验证文件"><code>desktop/tests/q3.rs</code></td>
+</tr>
+<tr>
+<td><a href="#Q4">Q4</a></td>
+<td class="with-label" data-label="文件与职责">性能预算与资源采集 · <code>qa/perf.ps1</code>、<code>docs/evidence/performance.md</code></td>
+<td class="with-label" data-label="验证文件"><code>qa/perf.Tests.ps1</code></td>
+</tr>
+<tr>
+<td><a href="#Q5">Q5</a></td>
+<td class="with-label" data-label="文件与职责">汇总许可与首版证据 · <code>qa/review.ts</code>、<code>docs/evidence/acceptance.md</code>、<code>docs/evidence/notice.md</code></td>
+<td class="with-label" data-label="验证文件"><code>qa/review.test.ts</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>逐项执行与验收</h3><details class="task" id="Q1"><summary><b>Q1</b> 验证离线安装与生命周期</summary><div class="instructions"><p><strong>新增</strong>　<code>desktop/src/update.rs</code>、<code>qa/offline.ps1</code>、<code>docs/evidence/windows.md</code>　<strong>修改</strong>　<code>desktop/tauri.conf.json</code>、<code>desktop/src/lib.rs</code>　<strong>测试</strong>　<code>qa/offline.Tests.ps1</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D1 Host、D2 transition、D5 update.check。</li>
+<li>
+<p>输出　<code>update.rs</code> 的 <code>check_update()-&gt;Result&lt;Value,Fault&gt;</code> 与 <code>qa/offline.ps1 -Installer &lt;path&gt;</code>，生成 offline.json。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　在授权的隔离用户下准备 Pester。先以零写入者负样本验证断言。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>q1</code>，在上列测试文件覆盖 R1。</li>
+</ul>
+<pre><code class="language-powershell">$r = Get-Content -LiteralPath 'output/acceptance/offline.json' -Raw | ConvertFrom-Json
+$r.offlineLaunch | Should -BeTrue
+$r.writers | Should -Be 1
+$r.afterQuit | Should -Be 0
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>Invoke-Pester -Path qa/offline.Tests.ps1</code>，预期 Tests Failed 大于 0，负样本的写入者数量不等于 1。</li>
+<li class="step"><strong>最小实现</strong>　在隔离 Windows 环境补全安装、离线运行依赖检查及由用户确认的更新入口。首次启动无账号，登录启动默认关，更新源不可用不阻塞。</li>
+<li class="step"><strong>构建</strong>　运行 <code>pnpm build</code> 和 <code>pnpm desktop build</code>，产物包含可运行的 Windows 安装包。</li>
+<li class="step"><strong>实机复测</strong>　运行 <code>./qa/offline.ps1 -Installer $env:AXIS_INSTALLER</code>，变量指向本轮构建的安装包。记录中文目录、断网首启、托盘计时、重复启动、完整退出、重新启动和更新取消。</li>
+<li class="step"><strong>绿灯</strong>　<code>Invoke-Pester -Path qa/offline.Tests.ps1</code>，预期 Tests Failed: 0，三项断言均被执行。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "desktop/tauri.conf.json desktop/src/update.rs desktop/src/lib.rs qa/offline.ps1 docs/evidence/windows.md qa/offline.Tests.ps1".Split(" ")
+git add -- $paths
+git commit --only -m "Q1 验证离线安装与生命周期" -- $paths
+</code></pre></div></details><details class="task" id="Q2"><summary><b>Q2</b> 键盘与多尺寸回归</summary><div class="instructions"><p><strong>新增</strong>　<code>docs/evidence/visual.md</code>　<strong>修改</strong>　<code>ui/src/base.css</code>　<strong>测试</strong>　<code>e2e/q2.spec.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　U1–U6、W1–W5 共用 w 和 UI §10。</li>
+<li>
+<p>输出　<code>e2e/q2.spec.ts</code> 是 T13 的可重复断言，visual.md 记录 Windows 原生窗口对照。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>q2</code>，在上列测试文件覆盖 R2。</p>
+</li>
+</ul>
+<pre><code class="language-ts">await page.setViewportSize({width:985,height:889})
+await page.emulateMedia({reducedMotion:"reduce"}); await w.open("month")
+await page.getByTestId("bar-ONE").focus()
+await page.keyboard.press("ArrowRight")
+await expect(page.getByTestId("bar-ONE")).toBeFocused()
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec playwright test e2e/q2.spec.ts</code>，预期 FAIL，关闭动效后键盘改期导致焦点丢失。</li>
+<li class="step"><strong>最小实现</strong>　按 UI V01–V09 补充实测覆盖，修正能够复现的布局和焦点偏差。通过的项只记录证据，不能为获得红灯故意破坏布局。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec playwright test e2e/q2.spec.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　实机复核 1440、1280、985、390 宽，80%、100%、125%、150%、200% 放大，正文 4.5∶1、控件与焦点 3∶1。拖动来回跨日、取消与高对比度标签均留证据。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "docs/evidence/visual.md ui/src/base.css e2e/q2.spec.ts".Split(" ")
+git add -- $paths
+git commit --only -m "Q2 键盘与多尺寸回归" -- $paths
+</code></pre></div></details><details class="task" id="Q3"><summary><b>Q3</b> 换机恢复与同效改期</summary><div class="instructions"><p><strong>新增</strong>　<code>docs/evidence/restore.md</code>、<code>desktop/tests/support/roundtrip.rs</code>　<strong>测试</strong>　<code>desktop/tests/q3.rs</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　D4 restore、F5 attachment.list、M5 navigate、C5 undo。</li>
+<li>
+<p>输出　<code>roundtrip.rs</code> 的 <code>roundtrip(missing_link:bool)-&gt;Value</code>，隔离两份本机目录并重走 T03、T11、T12、T14。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>q3</code>，在上列测试文件覆盖 R3。</p>
+</li>
+</ul>
+<pre><code class="language-rust">let result=roundtrip(true);
+assert_eq!(result["missingLinks"],1);
+assert_eq!(result["oldClientAllowed"],false);
+assert!(result["manualDiff"].is_object());
+assert_eq!(result["manualDiff"],result["mcpDiff"]);
+assert_eq!(result["afterUndoEnd"],"2026-12-06");
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>cargo test -p axis-desktop --test q3</code>，预期 FAIL，换机恢复后旧客户端仍有效或两种入口改期结果不等。</li>
+<li class="step"><strong>最小实现</strong>　用真实托管附件和一条失联外链恢复至第二目录。核对快照、正文、逐日投入、失效授权和旧回执。比较两入口归一化后的实际业务差异，忽略时间与来源。</li>
+<li class="step"><strong>绿灯</strong>　<code>cargo test -p axis-desktop --test q3</code>，预期 test result: ok，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　新 Windows 用户恢复完整备份，记录外部文件未被删除、损坏包未覆盖当前库、旧凭据不可用。用真实 LifeOS 再验重复请求和撤销。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "docs/evidence/restore.md desktop/tests/support/roundtrip.rs desktop/tests/q3.rs".Split(" ")
+git add -- $paths
+git commit --only -m "Q3 换机恢复与同效改期" -- $paths
+</code></pre></div></details><details class="task" id="Q4"><summary><b>Q4</b> 性能预算与资源采集</summary><div class="instructions"><p><strong>新增</strong>　<code>qa/perf.ps1</code>、<code>docs/evidence/performance.md</code>　<strong>测试</strong>　<code>qa/perf.Tests.ps1</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V5 采样口径及 Q1 正式包。</li>
+<li>
+<p>输出　<code>qa/perf.ps1 -Exe &lt;path&gt; -Seed 10000</code> 生成 perf.json，时间单位 ms，内存 MB，含进程明细。</p>
+</li>
+<li class="step">
+<p><strong>准备</strong>　以漏记渲染子进程的负样本验证脚本判定，使用隔离的 output/acceptance/perf.json。</p>
+</li>
+<li class="step"><strong>写失败测试</strong>　<code>q4</code>，在上列测试文件覆盖 R4。</li>
+</ul>
+<pre><code class="language-powershell">$m = Get-Content -LiteralPath 'output/acceptance/perf.json' -Raw | ConvertFrom-Json
+$m.allProcesses | Should -BeTrue
+$m.queryP95 | Should -BeLessOrEqual 50
+$m.mcpP95 | Should -BeLessOrEqual 100
+$m.windowMb | Should -BeLessOrEqual 250
+$m.trayMb | Should -BeLessOrEqual 80
+$m.mcpP95 | Should -BeGreaterThan 0
+$m.queryP95 | Should -BeGreaterThan 0
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>Invoke-Pester -Path qa/perf.Tests.ps1</code>，预期 Tests Failed 大于 0，allProcesses 为 false。</li>
+<li class="step"><strong>最小实现</strong>　区分冷启动、常规查询、批量、窗口和托盘阶段。记录进程树、共享页口径、长帧与原始采样。预算未达时保留结果，重测或提交取舍。</li>
+<li class="step"><strong>采集</strong>　运行 <code>./qa/perf.ps1 -Exe $env:AXIS_EXE -Seed 10000</code>，使用 V1 的 100,000 条变更。预热 5 分钟，正常交互 10 分钟，峰值另测。</li>
+<li class="step"><strong>绿灯</strong>　<code>Invoke-Pester -Path qa/perf.Tests.ps1</code>，预期 Tests Failed: 0 且读取本轮正式包数据。</li>
+<li class="step"><strong>核对交付物</strong>　登记安装包 ≤15 MB、后台就绪 ≤1 秒、可操作 ≤2 秒、窗口 ≤250 MB、托盘 ≤80 MB、拖动与滚动 60 FPS 参考值和实测差异。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "qa/perf.ps1 docs/evidence/performance.md qa/perf.Tests.ps1".Split(" ")
+git add -- $paths
+git commit --only -m "Q4 性能预算与资源采集" -- $paths
+</code></pre></div></details><details class="task" id="Q5"><summary><b>Q5</b> 汇总许可与首版证据</summary><div class="instructions"><p><strong>新增</strong>　<code>qa/review.ts</code>、<code>docs/evidence/acceptance.md</code>、<code>docs/evidence/notice.md</code>　<strong>测试</strong>　<code>qa/review.test.ts</code></p>
+<p><strong>接口</strong></p>
+<ul>
+<li>输入　V5 决策表和前卷实际验收记录。</li>
+<li>
+<p>输出　<code>qa/review.ts</code> 导出 <code>ready(ids:string[],client:boolean,licenses:boolean):boolean</code>，三者均完整才可建议验收。</p>
+</li>
+<li class="step">
+<p><strong>写失败测试</strong>　<code>q5</code>，在上列测试文件覆盖 R5。</p>
+</li>
+</ul>
+<pre><code class="language-ts">const ids=Array.from({length:18},(_,i)=&gt;"T"+String(i+1).padStart(2,"0"))
+expect(ready(ids.slice(1),true,true)).toBe(false)
+expect(ready(ids,false,true)||ready(ids,true,false)).toBe(false)
+expect(ready(ids,true,true)).toBe(true)
+</code></pre>
+<ul>
+<li class="step"><strong>红灯</strong>　<code>pnpm exec vitest run qa/review.test.ts</code>，预期 FAIL，缺失一个必测编号时仍允许给出可验收结论。</li>
+<li class="step"><strong>最小实现</strong>　验收表只收录实测通过的唯一编号。逐条检查直接与传递依赖、再分发说明及真实 LifeOS 结果。任何缺口列出复现与影响，禁止用样例填充通过项。</li>
+<li class="step"><strong>绿灯</strong>　<code>pnpm exec vitest run qa/review.test.ts</code>，预期 passed，0 failed，本项全部断言通过。</li>
+<li class="step"><strong>核对交付物</strong>　从根运行 <code>cargo test --workspace</code>、<code>pnpm typecheck</code>、<code>pnpm exec playwright test e2e</code> 和前卷实机检查。acceptance.md 对照 T01–T18、UI V01–V09、性能预算、回退与未解决问题。验收不自动发布。</li>
+<li class="step"><strong>提交</strong></li>
+</ul>
+<pre><code class="language-powershell">$paths = "qa/review.ts docs/evidence/acceptance.md docs/evidence/notice.md qa/review.test.ts".Split(" ")
+git add -- $paths
+git commit --only -m "Q5 汇总许可与首版证据" -- $paths
+</code></pre></div></details></section></article>
+<div class="endnote"><span>AXIS　/　Windows 首版　·　开发计划　·　待审阅</span><a href="#top">回到页首 ↑</a></div></main><script>
+const hs=Array.from(document.querySelectorAll("h2")), menu=document.querySelector(".mobile-nav"), links=Array.from(document.querySelectorAll("nav a"));
+let last,queued=false;
+function mark(){
+ queued=false;
+ const current=window.scrollY+window.innerHeight>=document.body.offsetHeight-4?hs.at(-1):hs.filter(h=>h.getBoundingClientRect().top<140).at(-1);
+ if(last===current)return;
+ last=current;
+ links.forEach(link=>{if(current&&link.hash==="#"+current.id)link.setAttribute("aria-current","location");else link.removeAttribute("aria-current")});
+ const active=document.querySelector(".sidebar [aria-current]"),side=document.querySelector(".sidebar");if(active&&side.offsetWidth){const r=active.getBoundingClientRect();if(r.top<8)side.scrollTop+=r.top-12;else if(r.bottom>innerHeight-8)side.scrollTop+=r.bottom-innerHeight+12;}
+}
+window.addEventListener("scroll",()=>{if(!queued){queued=true;requestAnimationFrame(mark)}},{passive:true});
+menu.addEventListener("click",event=>{if(event.target.closest("a"))menu.open=false});
+document.addEventListener("keydown",event=>{if(menu.open&&event.key==="Escape"){menu.open=false;menu.querySelector("summary").focus()}});
+function jumpTo(){const t=document.getElementById(location.hash.slice(1));if(t?.classList.contains('task')){t.open=true;t.scrollIntoView({block:"start"});}mark()}
+window.addEventListener("hashchange",jumpTo);
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a?.hash&&a.hash===location.hash)jumpTo()})
+window.addEventListener("load",jumpTo);mark();
+let closed=[];window.addEventListener("beforeprint",()=>{closed=Array.from(document.querySelectorAll('.task:not([open])'));closed.forEach(d=>d.open=true)});
+window.addEventListener("afterprint",()=>{closed.forEach(d=>d.open=false);closed=[]});
+</script></body></html>
