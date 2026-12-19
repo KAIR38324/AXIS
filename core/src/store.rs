@@ -21,6 +21,11 @@ impl Store {
             _ => return Err(Fault::new("SCHEMA", "无法打开此版本的工作区")),
         }
         crate::trash::migrate_cleanup(&tx)?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS link_locations(
+            token TEXT PRIMARY KEY, file_id TEXT NOT NULL REFERENCES objects(id) ON DELETE CASCADE,
+            path TEXT NOT NULL) STRICT",
+        )?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS calendar(slot TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS active_timer(slot INTEGER PRIMARY KEY CHECK(slot=1), data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS saved_views(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;

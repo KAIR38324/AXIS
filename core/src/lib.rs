@@ -1,4 +1,5 @@
 pub mod allocation;
+pub mod attachments;
 pub mod baseline;
 pub mod calendar;
 pub mod commit;
@@ -62,10 +63,14 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
-        Some("search" | "reference.list" | "document.get") => {
+        Some("attachment.list" | "search" | "reference.list" | "document.get") => {
             let tx = s.db.unchecked_transaction()?;
             commit::authorize(s, c, req, "read")?;
-            let result = content::command(s, c, req)?;
+            let result = if req["op"] == "attachment.list" {
+                attachments::attachments(s, req)?
+            } else {
+                content::command(s, c, req)?
+            };
             tx.commit()?;
             Ok(result)
         }
@@ -111,6 +116,11 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
                 _ => {
                     let mut data = tree::tree(s, req)?;
+                    if data["kind"] == "file" {
+                        for key in ["path", "location", "identity"] {
+                            data.as_object_mut().ok_or_else(Fault::storage)?.remove(key);
+                        }
+                    }
                     if data["kind"] == "milestone" {
                         data["date"] = data["end"].clone();
                     }
@@ -179,6 +189,9 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
+        Some("attachment.add" | "attachment.remove" | "attachment.relink") => {
+            return attachments::attachments(s, req);
+        }
         Some("move.preview" | "move.commit" | "template.save" | "template.apply") => {
             return templates::templates(s, req);
         }

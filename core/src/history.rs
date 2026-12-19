@@ -67,18 +67,26 @@ fn list(s: &Store) -> Result<Value, Fault> {
 pub(crate) fn preview(s: &Store, c: &Context) -> Result<Value, Fault> {
     let mut p = list(s)?;
     s.db.execute_batch(
-        "CREATE TEMP TABLE IF NOT EXISTS clear_preview(token,actor,workspace,rev,issued);
+        "CREATE TEMP TABLE IF NOT EXISTS clear_preview(token,actor,workspace,rev,issued,assets);
  DELETE FROM clear_preview;",
     )?;
     let rev = s.revision()?;
+    let plan = crate::attachments::clear_plan(s)?;
+    p["detachedFiles"] = json!(
+        plan.as_object()
+            .ok_or_else(Fault::storage)?
+            .keys()
+            .collect::<Vec<_>>()
+    );
     let token: String = s.db.query_row(
-        "INSERT INTO clear_preview VALUES(hex(randomblob(16)),?,?,?,unixepoch(?)) RETURNING token",
-        params![c.actor, c.workspace, rev, c.now],
+        "INSERT INTO clear_preview VALUES(hex(randomblob(16)),?,?,?,unixepoch(?),?) RETURNING token",
+        params![c.actor, c.workspace, rev, c.now,plan.to_string()],
         |r| r.get(0),
     )?;
     p["token"] = json!(token);
     p["revision"] = json!(rev);
-    p["irreversible"] = json!("清除所列全部历史后无法撤销或重做，保留当前值、基线与独立备份");
+    p["irreversible"] =
+        json!("清除所列历史及无引用托管附件后无法撤销或重做，保留当前值、外链原件、基线与独立备份");
     Ok(p)
 }
 pub(crate) fn consume_preview(
@@ -96,14 +104,32 @@ pub(crate) fn consume_preview(
         [],
         |r| r.get::<_, bool>(0),
     )?;
+    let plan = if action == "confirm" {
+        crate::attachments::clear_plan(s)?
+    } else {
+        Value::Null
+    };
     if !active
         || s.db.execute(
             "DELETE FROM temp.clear_preview WHERE token=? AND actor=? AND workspace=?
-         AND rev=? AND unixepoch(?)-issued BETWEEN 0 AND 299",
-            params![token, c.actor, c.workspace, s.revision()?, c.now],
+         AND rev=? AND unixepoch(?)-issued BETWEEN 0 AND 299 AND (?='cancel' OR assets=?)",
+            params![
+                token,
+                c.actor,
+                c.workspace,
+                s.revision()?,
+                c.now,
+                action,
+                plan.to_string()
+            ],
         )? != 1
     {
         return Err(conflict());
+    }
+    if action == "confirm" {
+        crate::trash::queue(s, &plan)?;
+        s.db.execute("DELETE FROM objects WHERE data->>'kind'='file' AND id IN (SELECT key FROM json_each(?))",[plan.to_string()])?;
+        s.db.execute("DELETE FROM link_locations WHERE token NOT IN (SELECT data->>'location' FROM objects WHERE data->>'location' IS NOT NULL)",[])?;
     }
     Ok(())
 }

@@ -74,7 +74,10 @@ fn scope<'a>(rows: &'a Rows, mut row: &'a Value) -> Result<&'static str, Fault> 
     Err(Fault::invalid())
 }
 
-fn visit(v: &Value, f: &mut impl FnMut(&Value) -> Result<(), Fault>) -> Result<(), Fault> {
+pub(crate) fn visit(
+    v: &Value,
+    f: &mut impl FnMut(&Value) -> Result<(), Fault>,
+) -> Result<(), Fault> {
     f(v)?;
     match v {
         Value::Array(a) => {

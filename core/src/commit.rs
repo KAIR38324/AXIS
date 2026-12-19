@@ -38,6 +38,9 @@ pub(crate) fn check_object(c: &Context, node: &Value) -> Result<(), Fault> {
 
 pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Result<(), Fault> {
     let op = req["op"].as_str().ok_or_else(Fault::invalid)?;
+    if matches!(op, "attachment.add" | "attachment.relink") && c.origin != "ui" {
+        return Err(forbidden());
+    }
     let scope = if matches!(op, "calendar.set" | "day" | "override") {
         "calendar"
     } else {
@@ -173,6 +176,7 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     for delta in crate::fields::deltas(&change) {
         crate::fields::stage(s, delta)?;
     }
+    crate::attachments::validate(s, c, &change)?;
     if let Some(delta) = change.get("calendar") {
         crate::calendar::stage(s, delta)?;
     }
@@ -372,6 +376,7 @@ pub(crate) fn commit(
     }
     let revision = expected.checked_add(1).ok_or_else(Fault::storage)?;
     let op_id = format!("op-{revision}");
+    let mut pending = None;
     let mut change = if req["op"] == "batch" {
         if commands.is_empty() {
             return Err(Fault::invalid());
@@ -390,7 +395,7 @@ pub(crate) fn commit(
         }
         combine(steps)?
     } else {
-        let change = if changes.is_null() {
+        let mut change = if changes.is_null() {
             draft(s, c, req)?
         } else {
             changes.clone()
@@ -414,6 +419,7 @@ pub(crate) fn commit(
             tx.commit()?;
             return Ok(result);
         }
+        pending = crate::attachments::prepare(s, c, req, &mut change)?;
         stage(s, c, change)?
     };
     if matches!(req["op"].as_str(), Some("undo" | "redo")) {
@@ -440,7 +446,10 @@ pub(crate) fn commit(
     )
     .map_err(|_| Fault::new("WRITE_FAILED", "无法写入回执"))?;
     tx.commit()?;
-    if purge && crate::trash::cleanup(s).is_err() {
+    if let Some(mut copy) = pending {
+        copy.committed = true;
+    }
+    if (purge || req["op"] == "history.clear") && crate::trash::cleanup(s).is_err() {
         result["cleanupPending"] = json!(true);
     }
     Ok(result)
