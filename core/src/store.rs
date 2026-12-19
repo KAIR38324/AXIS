@@ -4,6 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 pub struct Store {
+    pub(crate) root: std::path::PathBuf,
     pub(crate) db: Connection,
 }
 
@@ -19,7 +20,12 @@ impl Store {
             _ => return Err(Fault::new("SCHEMA", "无法打开此版本的工作区")),
         }
         tx.commit()?;
-        Ok(Self { db })
+        let store = Self {
+            db,
+            root: dir.canonicalize().map_err(|_| Fault::storage())?,
+        };
+        let _ = crate::trash::cleanup(&store);
+        Ok(store)
     }
     pub fn revision(&self) -> Result<i64, Fault> {
         Ok(self

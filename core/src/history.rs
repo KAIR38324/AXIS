@@ -247,7 +247,11 @@ pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
             if !seen.insert(parent.to_owned()) {
                 return Err(conflict());
             }
+            let child_deleted = node["deleted"] == true;
             node = s.get(parent).map_err(|_| conflict())?;
+            if (node["deleted"] == true) != child_deleted {
+                return Err(conflict());
+            }
         }
     }
     Ok(())

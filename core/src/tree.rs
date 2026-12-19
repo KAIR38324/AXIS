@@ -72,9 +72,20 @@ fn list(s: &Store, a: &Value) -> Result<Value, Fault> {
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
     }
+    let mut active = Vec::new();
+    for p in projects {
+        let node = s.get(&p)?;
+        if node["deleted"] != true && node["archived"] != true {
+            active.push(p)
+        }
+    }
+    let projects = active;
     let mut children: HashMap<String, Vec<Value>> = HashMap::new();
     for project in &projects {
         for node in nodes(s, project, None)? {
+            if node["deleted"] == true || node["archived"] == true {
+                continue;
+            }
             let parent = node["parent"].as_str().unwrap_or(project);
             children.entry(parent.to_owned()).or_default().push(node);
         }
@@ -110,12 +121,15 @@ fn nodes(s: &Store, project: &str, parent: Option<&str>) -> Result<Vec<Value>, F
         .collect()
 }
 
-fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault> {
+pub(crate) fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault> {
     let parent = a.get("parent").unwrap_or(&a["project"]);
     let dest = s.get(string(parent)?)?;
+    if dest["deleted"] == true {
+        return Err(Fault::invalid());
+    }
     ancestors(s, dest.clone(), node["id"].as_str())?;
     if !matches!(dest["kind"].as_str(), Some("stage" | "project"))
-        && !(dest["kind"] == "task" && node["kind"] == "task")
+        && !(dest["kind"] == "task" && matches!(node["kind"].as_str(), Some("task" | "milestone")))
     {
         return Err(Fault::invalid());
     }
@@ -137,13 +151,13 @@ fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault> {
 
 fn move_node(s: &Store, a: &Value) -> Result<Value, Fault> {
     let old = s.get(string(&a["id"])?)?;
-    if !matches!(old["kind"].as_str(), Some("stage" | "task")) {
+    if old["deleted"] == true || !matches!(old["kind"].as_str(), Some("stage" | "task")) {
         return Err(Fault::invalid());
     }
     let mut node = old.clone();
     place(s, &mut node, a)?;
     let mut siblings = nodes(s, string(&node["project"])?, Some(string(&node["parent"])?))?;
-    siblings.retain(|r| r["id"] != node["id"]);
+    siblings.retain(|r| r["deleted"] != true && r["id"] != node["id"]);
     let index = match a.get("index") {
         None => siblings.len(),
         Some(i) => i
@@ -199,7 +213,8 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
         node
     } else {
         let old = s.get(string(&a["id"])?)?;
-        if (op != "rename" && old["kind"] != kind)
+        if old["deleted"] == true
+            || (op != "rename" && old["kind"] != kind)
             || !matches!(
                 old["kind"].as_str(),
                 Some("project" | "group" | "stage" | "task")

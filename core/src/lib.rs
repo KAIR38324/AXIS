@@ -2,6 +2,7 @@ pub mod baseline;
 pub mod commit;
 pub mod history;
 pub mod store;
+pub mod trash;
 pub mod tree;
 use serde_json::{Value, json};
 pub use store::Store;
@@ -80,6 +81,7 @@ fn draft(s: &Store, req: &Value) -> Result<Value, Fault> {
         return draft(s, &command);
     }
     match req["op"].as_str() {
+        Some("archive" | "unarchive" | "trash" | "restore" | "purge") => trash::trash(s, req),
         Some("undo" | "redo" | "history.clear") => history::history(s, req),
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
         Some("get" | "tree.list" | "compare" | "history" | "batch") => Err(Fault::invalid()),

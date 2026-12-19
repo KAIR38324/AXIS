@@ -152,6 +152,10 @@ fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
                         | "set.edit"
                         | "freeze"
                         | "snapshot"
+                        | "archive"
+                        | "unarchive"
+                        | "trash"
+                        | "restore"
                         | "supplement"
                 )
             ) {
@@ -203,7 +207,7 @@ fn replay(
         return Ok(None);
     };
     let event: Value = serde_json::from_str(&event).map_err(|_| Fault::storage())?;
-    if event.is_null() {
+    if saved == "null" || event.is_null() {
         return Err(Fault::new("KEY_REUSE", "历史已清理，不能重复提交"));
     }
     check_impact(c, &event["draft"])?;
@@ -224,6 +228,10 @@ pub(crate) fn commit(
 ) -> Result<Value, Fault> {
     let tx = Transaction::new_unchecked(&s.db, TransactionBehavior::Immediate)?;
     authorize(s, c, req, "write")?;
+    let purge = req["op"] == "purge";
+    if purge && (c.origin != "ui" || !permits(&c.scopes, "maintenance")) {
+        return Err(forbidden());
+    }
     if req["op"] == "history.clear" {
         require_all(c)?;
         if c.origin != "ui" || !permits(&c.scopes, "maintenance") {
@@ -239,6 +247,9 @@ pub(crate) fn commit(
             tx.commit()?;
             return Ok(preview);
         }
+    }
+    if purge && req["args"].get("reason").is_some() {
+        return Err(Fault::invalid());
     }
     let reason = req["args"].get("reason").unwrap_or(&req["op"]);
     if reason.as_str().is_none_or(|r| r.trim().is_empty()) {
@@ -269,7 +280,7 @@ pub(crate) fn commit(
     }
     let revision = expected.checked_add(1).ok_or_else(Fault::storage)?;
     let op_id = format!("op-{revision}");
-    let change = if req["op"] == "batch" {
+    let mut change = if req["op"] == "batch" {
         if commands.is_empty() {
             return Err(Fault::invalid());
         }
@@ -286,10 +297,17 @@ pub(crate) fn commit(
         } else {
             changes.clone()
         };
+        if purge && let Some(result) = crate::trash::confirm(s, c, req, &change)? {
+            tx.commit()?;
+            return Ok(result);
+        }
         stage(s, c, change)?
     };
     if matches!(req["op"].as_str(), Some("undo" | "redo")) {
         crate::history::validate(s, &change)?;
+    }
+    if purge {
+        crate::trash::redact(s, &mut change)?;
     }
     let mut result = change["result"].clone();
     if !result.is_object() {
@@ -309,5 +327,8 @@ pub(crate) fn commit(
     )
     .map_err(|_| Fault::new("WRITE_FAILED", "无法写入回执"))?;
     tx.commit()?;
+    if purge && crate::trash::cleanup(s).is_err() {
+        result["cleanupPending"] = json!(true);
+    }
     Ok(result)
 }
