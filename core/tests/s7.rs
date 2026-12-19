@@ -10,6 +10,12 @@ fn s7() {
     );
     let t = h.call("timer.stop", json!({"at":"2026-12-22T00:10:00+08:00"}));
     assert_eq!(t["minutes"], json!([10, 10]));
+    let row = h.call("get", json!({"id":"E"}));
+    let parts = &row["actual"];
+    assert_eq!(parts[0]["start"], "2026-12-21T23:50:00+08:00");
+    assert_eq!(parts[0]["end"], "2026-12-22T00:00:00+08:00");
+    assert_eq!(parts[1]["start"], parts[0]["end"]);
+    assert_eq!(parts[1]["end"], "2026-12-22T00:10:00+08:00");
 }
 
 #[test]
@@ -117,12 +123,16 @@ fn workspace_midnight_and_timer_correction() {
     let row = h.call("get", json!({"id":"E"}));
     let last = &row["actual"][1];
     assert_eq!(last["date"], "2026-12-22");
+    assert_eq!(row["actual"][0]["end"], "2026-12-22T00:00:00+08:00");
+    assert_eq!(last["start"], row["actual"][0]["end"]);
     let edit = h.call(
         "actual.correct",
         json!({"id":"E","entryId":last["entryId"],"minutes":5}),
     );
     assert_eq!(edit["minutes"], 5);
     let row = h.call("get", json!({"id":"E"}));
+    assert_eq!(row["actual"][1]["start"], last["start"]);
+    assert_eq!(row["actual"][0]["end"], last["start"]);
     assert_eq!(row["actual"][1]["end"], "2026-12-21T16:01:00Z");
     assert_eq!(row["actual"][1]["minutes"], 5);
 }

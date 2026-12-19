@@ -107,6 +107,7 @@ fn settle(row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault
         return Err(Fault::invalid());
     }
     let mut cursor = start;
+    let mut segment_start = active["start"].clone();
     let mut credited = 0;
     let mut parts = Vec::new();
     let list = entries(row)?;
@@ -128,7 +129,25 @@ fn settle(row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault
             active["segment"].as_str().ok_or_else(Fault::storage)?,
             cursor.date()
         );
-        list.push(json!({"entryId":entry_id,"source":"timer","date":cursor.date().to_string(),"minutes":minutes,"start":active["start"],"end":at}));
+        // Preserve outer timestamps and share local midnight between days.
+        let segment_end = if next == end {
+            at.clone()
+        } else {
+            let offset = next.offset().whole_minutes();
+            let sign = if offset < 0 { '-' } else { '+' };
+            let minutes = offset.unsigned_abs();
+            json!(format!(
+                "{}T00:00:00{sign}{:02}:{:02}",
+                next.date(),
+                minutes / 60,
+                minutes % 60
+            ))
+        };
+        list.push(json!({
+            "entryId":entry_id,"source":"timer","date":cursor.date().to_string(),
+            "minutes":minutes,"start":segment_start,"end":segment_end
+        }));
+        segment_start = segment_end;
         parts.push(minutes);
         if next == end {
             break;
