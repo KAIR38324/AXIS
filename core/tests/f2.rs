@@ -139,6 +139,24 @@ fn scoped_and_rollback() {
     );
 }
 #[test]
+fn invalid_range_cannot_replace_saved_view() {
+    let mut h = Lab::demo();
+    let saved = h.call("view.save", json!({"id":"w","range":"today"}));
+    assert_eq!(saved["range"], "today");
+    for range in [
+        json!("unknown"),
+        json!({"start":"2026-12-22","end":"2026-12-21"}),
+    ] {
+        let result = h.call("view.save", json!({"id":"w","range":range}));
+        assert_eq!(result["code"], "INVALID", "{result}");
+    }
+    h.reopen();
+    assert_eq!(
+        h.call("view.read", json!({"id":"w"}))["config"]["range"],
+        "today"
+    );
+}
+#[test]
 fn duplicate_groups() {
     let mut h = Lab::demo();
     let invalid = json!({"id":"dup","group":["labels",{"field":"labels"}]});

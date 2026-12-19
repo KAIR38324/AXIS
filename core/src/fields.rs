@@ -79,10 +79,7 @@ fn validate_definition(d: &mut Value, old: &Value) -> Result<(), Fault> {
             }
         }
         "text" | "number" | "percent" | "date" | "checkbox" | "link" | "member" | "attachment"
-            if d["options"] == json!([]) =>
-        {
-            ()
-        }
+            if d["options"] == json!([]) => {}
         _ => return Err(Fault::invalid()),
     }
     Ok(())

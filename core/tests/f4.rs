@@ -15,6 +15,11 @@ fn f4() {
         json!({"id":"P","blocks":[{"type":"mention","target":"T2"}]}),
     );
     ok(&mut h, "rename", json!({"id":"T2","name":"新选型"}));
+    let doc = ok(&mut h, "document.get", json!({"id":"P"}));
+    assert_eq!(doc["blocks"][0]["target"], "T2");
+    assert_eq!(doc["references"][0]["target"], "T2");
+    assert_eq!(doc["references"][0]["name"], "新选型");
+    assert_eq!(doc["references"][0]["reconnect"], false);
     assert_eq!(
         h.call("reference.list", json!({"id":"T2"}))["from"],
         json!(["P"])

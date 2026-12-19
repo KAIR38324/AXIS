@@ -247,7 +247,7 @@ pub(crate) fn inspect(
 
 #[cfg(windows)]
 fn inspect_file(path: &Path, expected: Option<&str>) -> Result<String, Fault> {
-    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::*;
     let access =
         FILE_READ_ATTRIBUTES | FILE_READ_DATA | if expected.is_some() { DELETE } else { 0 };
@@ -262,21 +262,29 @@ fn inspect_file(path: &Path, expected: Option<&str>) -> Result<String, Fault> {
         if identity != expected {
             return Err(conflict());
         }
-        let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
-        // SAFETY: verified live handle and correctly sized input.
-        let deleted = unsafe {
-            SetFileInformationByHandle(
-                file.as_raw_handle(),
-                FileDispositionInfo,
-                std::ptr::addr_of!(disposition).cast(),
-                size_of::<FILE_DISPOSITION_INFO>() as u32,
-            )
-        };
-        if deleted == 0 {
-            return Err(unverified());
-        }
+        delete_on_close(&file)?;
     }
     Ok(identity)
+}
+
+#[cfg(windows)]
+pub(crate) fn delete_on_close(file: &fs::File) -> Result<(), Fault> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::*;
+    let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: verified live handle and correctly sized input.
+    let deleted = unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileDispositionInfo,
+            std::ptr::addr_of!(disposition).cast(),
+            size_of::<FILE_DISPOSITION_INFO>() as u32,
+        )
+    };
+    if deleted == 0 {
+        return Err(unverified());
+    }
+    Ok(())
 }
 
 #[cfg(windows)]

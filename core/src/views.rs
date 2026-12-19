@@ -201,6 +201,7 @@ pub fn views(s: &Store, r: &Value) -> Result<Value, Fault> {
     };
     if !next.is_null() {
         validate(&next)?;
+        range(&next, crate::allocation::today(r)?)?;
         scope(s, &next, allowed, true)?;
     }
     let result = if next.is_null() {

@@ -269,7 +269,36 @@ fn verify(src: &mut fs::File, dst: &mut fs::File) -> io::Result<()> {
     }
 }
 
-fn copy<'a>(s: &'a Store, src: &Path, id: &str) -> Result<PendingCopy<'a>, Fault> {
+#[cfg(all(test, windows))]
+#[test]
+fn failed_identity_removes_only_new_copy() {
+    let tmp = tempfile::tempdir().unwrap();
+    let s = Store::open(tmp.path()).unwrap();
+    let src = s.root.join("source");
+    fs::write(&src, b"original").unwrap();
+    let target = s.root.join("attachments").join("new");
+    let mut attempted = false;
+    assert!(
+        copy(&s, &src, "new", |_| {
+            attempted = true;
+            Err(trash::unverified())
+        })
+        .is_err()
+    );
+    assert!(attempted);
+    assert!(!target.try_exists().unwrap());
+    fs::write(&target, b"existing").unwrap();
+    assert!(copy(&s, &src, "new", |_| panic!("existing file opened")).is_err());
+    assert_eq!(fs::read(target).unwrap(), b"existing");
+    assert_eq!(fs::read(src).unwrap(), b"original");
+}
+
+fn copy<'a>(
+    s: &'a Store,
+    src: &Path,
+    id: &str,
+    identify: impl FnOnce(&fs::File) -> Result<String, Fault>,
+) -> Result<PendingCopy<'a>, Fault> {
     let dir = s.root.join("attachments");
     let err = |_| trash::unverified();
     fs::create_dir_all(&dir).map_err(err)?;
@@ -283,11 +312,24 @@ fn copy<'a>(s: &'a Store, src: &Path, id: &str) -> Result<PendingCopy<'a>, Fault
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        options.share_mode(1);
+        use windows_sys::Win32::Storage::FileSystem::{
+            DELETE, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ,
+        };
+        options
+            .access_mode(FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE)
+            .share_mode(FILE_SHARE_READ);
     }
     let mut target = options.open(dir.join(id)).map_err(err)?;
+    let identity = match identify(&target) {
+        Ok(identity) => identity,
+        Err(error) => {
+            // create_new proves ownership of this handle. Never reopen by name here.
+            #[cfg(windows)]
+            trash::delete_on_close(&target)?;
+            return Err(error);
+        }
+    };
     let result = verify(&mut source, &mut target);
-    let identity = trash::file_identity(&target)?;
     drop(target);
     let pending = PendingCopy {
         store: s,
@@ -330,7 +372,7 @@ pub(crate) fn prepare<'a>(
     let id = string(&file["id"])?.to_owned();
     let mut pending = None;
     if file["mode"] == "managed" {
-        let guard = copy(s, path, &id)?;
+        let guard = copy(s, path, &id, trash::file_identity)?;
         file["identity"] = json!(guard.identity);
         pending = Some(guard);
     } else {
