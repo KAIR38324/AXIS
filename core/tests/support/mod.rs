@@ -10,6 +10,7 @@ pub struct Lab {
     dir: PathBuf,
     _root: TempDir,
     serial: u64,
+    fail_receipt: bool,
 }
 
 fn component(name: &str) -> &str {
@@ -33,6 +34,7 @@ impl Lab {
             dir: path,
             _root: root,
             serial: 0,
+            fail_receipt: false,
         }
     }
     pub fn reopen(&mut self) {
@@ -45,7 +47,22 @@ impl Lab {
         std::fs::write(&path, b"synthetic attachment").unwrap();
         path
     }
+
+    fn fixture_db(&self) -> rusqlite::Connection {
+        let db = rusqlite::Connection::open(self.dir.join("axis.sqlite")).unwrap();
+        db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;")
+            .unwrap();
+        db
+    }
+    pub fn fail_next(&mut self, point: &str) {
+        assert_eq!(point, "receipt");
+        self.fail_receipt = true;
+    }
     pub fn call(&mut self, op: &str, mut args: Value) -> Value {
+        let fail = std::mem::take(&mut self.fail_receipt);
+        if fail {
+            self.fixture_db().execute_batch("CREATE TRIGGER fail_receipt BEFORE INSERT ON receipts BEGIN SELECT RAISE(ABORT, 'receipt'); END;").unwrap();
+        }
         let store = self.store.as_mut().unwrap();
         self.serial += 1;
         let key = args
@@ -56,16 +73,21 @@ impl Lab {
             .as_object_mut()
             .and_then(|a| a.remove("revision"))
             .unwrap_or_else(|| json!(store.revision().unwrap()));
-        execute(
+        let reply = execute(
             store,
             &self.context,
             json!({"op":op,"args":args,"key":key,"revision":revision}),
-        )
+        );
+        if fail {
+            self.fixture_db()
+                .execute_batch("DROP TRIGGER fail_receipt")
+                .unwrap();
+        }
+        reply
     }
-
     pub fn demo() -> Self {
         let h = Self::at("样本");
-        let mut db = rusqlite::Connection::open(h.dir.join("axis.sqlite")).unwrap();
+        let mut db = h.fixture_db();
         let tx = db.transaction().unwrap();
         let objects = json!([
         {"id":"A","kind":"project","name":"A","priority":"high"},

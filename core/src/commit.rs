@@ -1,0 +1,278 @@
+use crate::{Context, Fault, Store, baseline, draft};
+use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashSet};
+
+fn forbidden() -> Fault {
+    Fault::new("FORBIDDEN", "没有访问权限")
+}
+fn permits(list: &[String], id: &str) -> bool {
+    list.iter().any(|i| i == "*" || i == id)
+}
+pub(crate) fn require_all(c: &Context) -> Result<(), Fault> {
+    if permits(&c.projects, "*") {
+        Ok(())
+    } else {
+        Err(forbidden())
+    }
+}
+fn project(c: &Context, id: &Value) -> Result<(), Fault> {
+    if id.as_str().is_some_and(|p| permits(&c.projects, p)) {
+        Ok(())
+    } else {
+        Err(forbidden())
+    }
+}
+pub(crate) fn check_object(c: &Context, node: &Value) -> Result<(), Fault> {
+    if permits(&c.projects, "*") {
+        return Ok(());
+    }
+    if node["kind"] == "project" {
+        project(c, &node["id"])
+    } else if let Some(ids) = node["projects"].as_array() {
+        ids.iter().try_for_each(|id| project(c, id))
+    } else {
+        project(c, &node["project"])
+    }
+}
+
+pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Result<(), Fault> {
+    let op = req["op"].as_str().ok_or_else(Fault::invalid)?;
+    if c.actor.trim().is_empty()
+        || c.workspace.trim().is_empty()
+        || c.projects.is_empty()
+        || !(permits(&c.scopes, scope) || permits(&c.scopes, op))
+    {
+        return Err(forbidden());
+    }
+    let a = &req["args"];
+    if !a.is_object() {
+        return Err(Fault::invalid());
+    }
+    if !permits(&c.projects, "*") {
+        for key in ["id", "parent"] {
+            if let Some(id) = a[key].as_str() {
+                check_object(c, &s.get(id).map_err(|_| forbidden())?)?;
+            }
+        }
+        if let Some(id) = a.get("project") {
+            project(c, id)?;
+        }
+        if let Some(ids) = a["projects"].as_array() {
+            for id in ids {
+                project(c, id)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    for key in ["before", "after", "snapshots"] {
+        if let Some(nodes) = changes[key].as_array() {
+            for node in nodes {
+                check_object(c, node)?;
+            }
+        }
+    }
+    if let Some(steps) = changes["steps"].as_array() {
+        for step in steps {
+            check_impact(c, step)?;
+        }
+    }
+    Ok(())
+}
+
+fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
+    check_impact(c, &change)?;
+    let rows = change["after"].as_array().ok_or_else(Fault::invalid)?;
+    for node in rows {
+        s.db.execute("INSERT INTO objects(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+            params![node["id"].as_str().ok_or_else(Fault::invalid)?,node.to_string()])?;
+    }
+    if let Some(ids) = change["remove"].as_array() {
+        for id in ids {
+            let id = id.as_str().ok_or_else(Fault::invalid)?;
+            check_object(c, &s.get(id)?)?;
+            s.db.execute("DELETE FROM objects WHERE id=?", [id])?;
+        }
+    }
+    if change.get("snapshots").is_some() {
+        baseline::append(&s.db, c, &mut change)?;
+        let snapshots = change["snapshots"].as_array().ok_or_else(Fault::invalid)?;
+        change["affected"] = json!(
+            snapshots
+                .iter()
+                .map(|row| {
+                    if row["id"] == "" {
+                        &row["project"]
+                    } else {
+                        &row["id"]
+                    }
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+    Ok(change)
+}
+
+fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
+    if req["op"] != "batch" {
+        return Ok(vec![req.clone()]);
+    }
+    let args = &req["args"];
+    if args.as_object().is_none_or(|a| a.len() != 1) {
+        return Err(Fault::invalid());
+    }
+    args["ops"]
+        .as_array()
+        .ok_or_else(Fault::invalid)?
+        .iter()
+        .map(|step| {
+            let mut args = step.clone();
+            let op = args
+                .as_object_mut()
+                .and_then(|a| a.remove("op"))
+                .ok_or_else(Fault::invalid)?;
+            if !matches!(
+                op.as_str(),
+                Some(
+                    "rename"
+                        | "tree.move"
+                        | "project.create"
+                        | "project.edit"
+                        | "stage.create"
+                        | "stage.edit"
+                        | "task.create"
+                        | "task.edit"
+                        | "set.create"
+                        | "set.edit"
+                        | "freeze"
+                        | "snapshot"
+                        | "supplement"
+                )
+            ) {
+                return Err(Fault::invalid());
+            }
+            Ok(json!({"op":op,"args":args}))
+        })
+        .collect()
+}
+
+// Preserve the original row once, even when several steps edit the same object.
+fn combine(steps: Vec<Value>) -> Result<Value, Fault> {
+    let mut before = Vec::new();
+    let mut after = BTreeMap::new();
+    let mut affected = HashSet::new();
+    let mut ids = Vec::new();
+    let mut results = Vec::new();
+    for step in &steps {
+        for node in step["before"].as_array().ok_or_else(Fault::invalid)? {
+            if !after.contains_key(&node["id"].as_str().ok_or_else(Fault::invalid)?) {
+                before.push(node);
+            }
+        }
+        for node in step["after"].as_array().ok_or_else(Fault::invalid)? {
+            after.insert(node["id"].as_str().ok_or_else(Fault::invalid)?, node);
+        }
+        for id in step["affected"].as_array().ok_or_else(Fault::invalid)? {
+            if affected.insert(id) {
+                ids.push(id);
+            }
+        }
+        results.push(&step["result"]);
+    }
+    Ok(
+        json!({"before":before,"after":after.into_values().collect::<Vec<_>>(),"affected":ids,"steps":steps,"result":{"results":results}}),
+    )
+}
+
+fn replay(
+    s: &Store,
+    c: &Context,
+    actor: &str,
+    key: &str,
+    request: &str,
+) -> Result<Option<Value>, Fault> {
+    let row=s.db.query_row("SELECT request,response,data FROM receipts JOIN events USING(op_id) WHERE actor=? AND key=?",
+        params![actor,key],|r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?))).optional()?;
+    let Some((saved, response, event)) = row else {
+        return Ok(None);
+    };
+    let event: Value = serde_json::from_str(&event).map_err(|_| Fault::storage())?;
+    check_impact(c, &event["draft"])?;
+    if saved != request {
+        return Err(Fault::new("KEY_REUSE", "同一键对应不同请求"));
+    }
+    Ok(Some(
+        serde_json::from_str(&response).map_err(|_| Fault::storage())?,
+    ))
+}
+
+// Null selects deferred resolution. Only trusted internal callers may pass a draft.
+pub(crate) fn commit(
+    s: &mut Store,
+    c: &Context,
+    req: &Value,
+    changes: &Value,
+) -> Result<Value, Fault> {
+    let tx = Transaction::new_unchecked(&s.db, TransactionBehavior::Immediate)?;
+    authorize(s, c, req, "write")?;
+    let commands = commands(req)?;
+    for sub in &commands {
+        authorize(s, c, sub, "write")?;
+    }
+    let key = req["key"]
+        .as_str()
+        .filter(|k| !k.trim().is_empty())
+        .ok_or_else(Fault::invalid)?;
+    let actor = json!([c.workspace, c.actor]).to_string();
+    let request = json!({"op":req["op"],"args":req["args"]}).to_string();
+    if let Some(result) = replay(s, c, &actor, key, &request)? {
+        return Ok(result);
+    }
+    let expected = req["revision"].as_i64().ok_or_else(Fault::invalid)?;
+    if s.revision()? != expected {
+        return Err(Fault::new("CONFLICT", "版本已变化"));
+    }
+    let revision = expected.checked_add(1).ok_or_else(Fault::storage)?;
+    let op_id = format!("op-{revision}");
+    let change = if req["op"] == "batch" {
+        if commands.is_empty() {
+            return Err(Fault::invalid());
+        }
+        let mut steps = Vec::new();
+        for sub in commands {
+            let mut step = stage(s, c, draft(s, &sub)?)?;
+            step["op"] = sub["op"].clone();
+            steps.push(step);
+        }
+        combine(steps)?
+    } else {
+        let change = if changes.is_null() {
+            draft(s, req)?
+        } else {
+            changes.clone()
+        };
+        stage(s, c, change)?
+    };
+    let mut result = change["result"].clone();
+    if !result.is_object() {
+        return Err(Fault::invalid());
+    }
+    result["opId"] = json!(op_id);
+    result["revision"] = json!(revision);
+    let event = json!({"actor":c.actor,"workspace":c.workspace,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"draft":change});
+    tx.execute("UPDATE workspace SET revision=?", [revision])?;
+    tx.execute(
+        "INSERT INTO events(revision,op_id,data) VALUES (?,?,?)",
+        params![revision, op_id, event.to_string()],
+    )?;
+    tx.execute(
+        "INSERT INTO receipts(actor,key,request,response,op_id) VALUES(?,?,?,?,?)",
+        params![actor, key, request, result.to_string(), op_id],
+    )
+    .map_err(|_| Fault::new("WRITE_FAILED", "无法写入回执"))?;
+    tx.commit()?;
+    Ok(result)
+}
