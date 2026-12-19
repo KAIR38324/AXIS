@@ -28,9 +28,24 @@ fn plan(v: &Value) -> Result<Plan, Fault> {
 }
 
 // A single entry per date prevents a past lock from being counted twice.
-pub(crate) fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fault> {
+pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fault> {
     let mut days = plan(&row["reserved"])?;
-    let locks = plan(&row["locks"])?;
+    let mut locks = plan(&row["locks"])?;
+    // Dated rows may have just been resized. Reclaim removed shares before
+    // calculating the floor, including past or manually locked dates.
+    let span = if row["start"].is_null() && row["end"].is_null() {
+        None
+    } else {
+        let start = date(&row["start"])?;
+        let end = date(&row["end"])?;
+        if end < start {
+            return Err(Fault::invalid());
+        }
+        let bounds = start.to_string()..=end.to_string();
+        days.retain(|d, _| bounds.contains(d));
+        locks.retain(|d, _| bounds.contains(d));
+        Some((start, end))
+    };
     let cutoff = today.to_string();
     days.retain(|d, _| d < &cutoff);
     days.extend(locks.clone());
@@ -43,13 +58,8 @@ pub(crate) fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<
         minutes(&row["minutes"])?.max(kept)
     };
     let mut auto = Vec::new();
-    if !row["start"].is_null() || !row["end"].is_null() {
-        let mut d = date(&row["start"])?;
-        let end = date(&row["end"])?;
-        if end < d {
-            return Err(Fault::invalid());
-        }
-        d = d.max(today);
+    if let Some((start, end)) = span {
+        let mut d = start.max(today);
         while d <= end {
             let key = d.to_string();
             if !days.contains_key(&key) {

@@ -86,3 +86,36 @@ fn indirect_calendar_permission() {
         2
     );
 }
+#[test]
+fn resize_reclaims_past_and_locked_minutes() {
+    let mut h = Lab::demo();
+    use axis_core::{
+        allocation::recompute,
+        calendar::{Calendar, date},
+    };
+    let cal = Calendar::default();
+    let today = date(&json!("2026-12-21")).unwrap();
+    h.call("allocate", json!({"id":"E","min":240}));
+    h.call("lock", json!({"id":"E","date":"2026-12-23","min":120}));
+    let mut row = h.call("get", json!({"id":"E"}));
+    row["end"] = json!("2026-12-22");
+    recompute(&mut row, &cal, today).unwrap();
+    assert_eq!(row["reserved"], json!({"2026-12-21":120,"2026-12-22":120}));
+    assert_eq!(row["locks"], json!({}));
+
+    h.call("lock", json!({"id":"E","date":"2026-12-22","min":60}));
+    let mut row = h.call("get", json!({"id":"E"}));
+    row["end"] = json!("2026-12-24");
+    recompute(&mut row, &cal, today).unwrap();
+    assert_eq!(
+        row["reserved"],
+        json!({"2026-12-21":30,"2026-12-22":60,"2026-12-23":120,"2026-12-24":30})
+    );
+    row["start"] = json!("2026-12-22");
+    recompute(&mut row, &cal, today.next_day().unwrap()).unwrap();
+    assert_eq!(
+        row["reserved"],
+        json!({"2026-12-22":60,"2026-12-23":120,"2026-12-24":60})
+    );
+    assert_eq!(row["minutes"], 240);
+}
