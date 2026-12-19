@@ -343,3 +343,81 @@ fn scoped_receipts_and_field_compatibility() {
     h.context.scopes = vec!["write".into()];
     ok(&mut h, "move.commit", commit);
 }
+
+#[test]
+fn nested_reference_options_and_rewiring() {
+    let mut h = Lab::demo();
+    let doc = json!({"version":1,"blocks":[{"type":"mention","target":"T2","children":[
+        {"type":"attachment","target":"SHARED","children":[{"type":"mention","target":"D4"}]},
+        {"type":"link","url":"https://example.org","children":[{"type":"mention","target":"D2"}]},
+        {"type":"mention","target":"D3"}
+    ]}]});
+    h.fixture_db()
+        .execute(
+            "UPDATE objects SET data=json_set(data,'$.document',json(?)) WHERE id='P'",
+            [doc.to_string()],
+        )
+        .unwrap();
+    let t = ok(&mut h, "template.save", json!({"source":"P"}));
+    assert_eq!(t["attachments"], json!(["SHARED"]));
+    assert_eq!(t["external"], json!(["https://example.org"]));
+    for (files, links) in [(false, false), (true, false), (false, true), (true, true)] {
+        let copy = ok(
+            &mut h,
+            "template.apply",
+            json!({"id":t["id"],"target":"B","includeAttachments":files,"includeExternal":links}),
+        );
+        let row = ok(&mut h, "get", json!({"id":copy["newId"]}));
+        let parent = &row["document"]["blocks"][0];
+        assert_eq!(parent["target"], copy["ids"]["T2"]);
+        let mut expected = vec![];
+        if files {
+            expected.push(json!({"type":"attachment","target":"SHARED","children":[{"type":"mention","target":copy["ids"]["D4"]}]}));
+        }
+        if links {
+            expected.push(json!({"type":"link","url":"https://example.org","children":[{"type":"mention","target":copy["ids"]["D2"]}]}));
+        }
+        expected.push(json!({"type":"mention","target":copy["ids"]["D3"]}));
+        assert_eq!(parent["children"], json!(expected));
+    }
+}
+
+#[test]
+fn unmapped_round_trips_preserve_explicit_null() {
+    let mut h = Lab::demo();
+    let f = ok(
+        &mut h,
+        "field.define",
+        json!({"name":"地点","project":"A","type":"text"}),
+    );
+    let key = f["id"].as_str().unwrap();
+    let transfer = |h: &mut Lab, target: &str| {
+        let mut q = json!({"id":"T2","target":target});
+        q["confirm"] = ok(h, "move.preview", q.clone())["preview"].clone();
+        ok(h, "move.commit", q)
+    };
+    let mut previous = vec![];
+    for value in [json!("first"), Value::Null, json!("last")] {
+        ok(
+            &mut h,
+            "value.set",
+            json!({"id":"T2","field":key,"value":value}),
+        );
+        let change = transfer(&mut h, "B");
+        let row = ok(&mut h, "get", json!({"id":"T2"}));
+        assert_eq!(row["unmapped"]["A"].get(key), Some(&value));
+        if !previous.is_empty() {
+            assert_eq!(row["unmappedHistory"]["A"][key], json!(previous));
+        }
+        if value == "last" {
+            ok(&mut h, "undo", json!({"opId":change["opId"]}));
+            let original = ok(&mut h, "get", json!({"id":"T2"}));
+            assert_eq!(original["unmapped"]["A"].get(key), Some(&Value::Null));
+            assert_eq!(original["unmappedHistory"]["A"][key], json!(["first"]));
+            ok(&mut h, "redo", json!({"opId":change["opId"]}));
+            assert_eq!(ok(&mut h, "get", json!({"id":"T2"})), row);
+        }
+        previous.push(value);
+        transfer(&mut h, "A");
+    }
+}

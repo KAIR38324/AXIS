@@ -201,7 +201,19 @@ fn remap(
                     row["values"][text(&t["id"])?] = v;
                 } else {
                     unmapped.insert(id.to_owned());
-                    row["unmapped"][text(from)?][id] = v;
+                    let project = text(from)?;
+                    // A present null is a deliberate clear, also worth retaining.
+                    if let Some(previous) = row["unmapped"][project].get(id).cloned() {
+                        let history = &mut row["unmappedHistory"][project][id];
+                        if history.is_null() {
+                            *history = json!([]);
+                        }
+                        history
+                            .as_array_mut()
+                            .ok_or_else(Fault::storage)?
+                            .push(previous);
+                    }
+                    row["unmapped"][project][id] = v;
                 }
             }
         }
@@ -366,11 +378,14 @@ impl References {
         }
     }
     fn content(&mut self, v: &mut Value, ids: &Value) -> bool {
-        match v["type"].as_str() {
-            Some("mention") => return self.target(&mut v["target"], ids),
-            Some("link") => return self.external(&v["url"]),
-            Some("attachment") => return self.file(&v["target"]),
-            _ => (),
+        let keep = match v["type"].as_str() {
+            Some("mention") => self.target(&mut v["target"], ids),
+            Some("link") => self.external(&v["url"]),
+            Some("attachment") => self.file(&v["target"]),
+            _ => true,
+        };
+        if !keep {
+            return false;
         }
         if let Some(obj) = v.as_object_mut() {
             obj.retain(|_, child| self.content(child, ids));
