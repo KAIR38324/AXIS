@@ -221,3 +221,38 @@ fn types_and_stage() {
         "red"
     );
 }
+
+#[test]
+fn multi_color_order_and_fallback() {
+    let mut h = Lab::demo();
+    let d=h.call("field.define",json!({"name":"组","type":"multi","options":[
+ {"id":"a","name":"甲"},{"id":"b","name":"乙","color":"blue"},{"id":"c","name":"丙","color":"red"}
+ ]}));
+    let k = &d["id"];
+    h.call(
+        "value.set",
+        json!({"id":"T2","field":k,"value":["c","b","a"]}),
+    );
+    let q = json!({"id":"T2","field":k,"colors":{"c":"purple","b":"green"}});
+    h.call(
+        "value.set",
+        json!({"id":"T2","field":"manualColor","value":"orange"}),
+    );
+    assert_eq!(h.call("color.resolve", q.clone())["color"], "orange");
+    h.call(
+        "value.set",
+        json!({"id":"T2","field":"manualColor","value":null}),
+    );
+    assert_eq!(h.call("color.resolve", q)["color"], "green");
+    assert_eq!(
+        h.call(
+            "color.resolve",
+            json!({"id":"T2","field":k,"colors":{"c":"purple"}})
+        )["color"],
+        "purple"
+    );
+    assert_eq!(
+        h.call("color.resolve", json!({"id":"T2","field":k}))["color"],
+        "blue"
+    );
+}

@@ -279,6 +279,9 @@ fn display(d: &Value, k: &str, raw: &Value) -> Value {
     }
 }
 pub(crate) fn resolve(s: &Store, row: &Value, k: &str) -> Result<Value, Fault> {
+    resolve_with_palette(s, row, k, &Value::Null)
+}
+fn resolve_with_palette(s: &Store, row: &Value, k: &str, colors: &Value) -> Result<Value, Fault> {
     let mut node = row.clone();
     let mut d = Value::Null;
     let mut seen = HashSet::new();
@@ -341,9 +344,17 @@ pub(crate) fn resolve(s: &Store, row: &Value, k: &str) -> Result<Value, Fault> {
             return Err(Fault::invalid());
         }
     };
-    let color = options(&d)
-        .find(|o| o["id"] == raw || raw.as_array().is_some_and(|ids| ids.contains(&o["id"])))
-        .map(|o| &o["color"]);
+    let selected = || {
+        options(&d)
+            .filter(|o| o["id"] == raw || raw.as_array().is_some_and(|ids| ids.contains(&o["id"])))
+    };
+    let mapped = |id: &Value| string(colors.get(id.as_str()?)?).ok();
+    let rule = if raw.is_array() {
+        selected().find_map(|o| mapped(&o["id"]))
+    } else {
+        mapped(&raw)
+    };
+    let color = rule.or_else(|| selected().find_map(|o| string(&o["color"]).ok()));
     Ok(
         json!({"field":k,"value":display(&d,k,&raw),"raw":raw,"source":node["id"],"archived":d["archived"]==true,"color":color}),
     )
@@ -411,15 +422,12 @@ pub fn fields(s: &Store, req: &Value) -> Result<Value, Fault> {
         "value.set" => set(s, &row, k, a),
         "value.get" => resolve(s, &row, k),
         "color.resolve" => {
-            let value = resolve(s, &row, k)?;
+            let value = resolve_with_palette(s, &row, k, &a["colors"])?;
             let manual = row["manualColor"].is_string();
             let color = if manual {
                 &row["manualColor"]
             } else {
-                value["raw"]
-                    .as_str()
-                    .and_then(|id| a["colors"].get(id))
-                    .unwrap_or(&value["color"])
+                &value["color"]
             };
             Ok(json!({"color":color,"manual":manual,"field":k,"raw":value["raw"]}))
         }
