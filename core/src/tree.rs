@@ -112,7 +112,7 @@ fn list(s: &Store, a: &Value) -> Result<Value, Fault> {
 }
 
 // Unranked siblings retain insertion order after manually ranked siblings.
-fn nodes(s: &Store, project: &str, parent: Option<&str>) -> Result<Vec<Value>, Fault> {
+pub(crate) fn nodes(s: &Store, project: &str, parent: Option<&str>) -> Result<Vec<Value>, Fault> {
     let mut stmt = s.db.prepare(
         "SELECT data FROM objects
         WHERE data->>'project'=?1 AND data->>'kind' IN ('stage','task','milestone')
@@ -179,6 +179,7 @@ fn move_node(s: &Store, a: &Value) -> Result<Value, Fault> {
             after.push(sibling);
         }
     }
+    promote_parent(s, &node, &mut before, &mut after)?;
     Ok(draft(before, after, &node))
 }
 
@@ -256,5 +257,31 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
     if !changed {
         return Err(Fault::invalid());
     }
-    Ok(draft(before, vec![node.clone()], &node))
+    let mut after = vec![node.clone()];
+    if create && kind == "task" {
+        promote_parent(s, &node, &mut before, &mut after)?;
+    }
+    Ok(draft(before, after, &node))
+}
+
+// When a dated leaf becomes an automatic parent, its old span and shares
+// cease to apply. Keep explicit work and the estimate in the same undo step.
+fn promote_parent(
+    s: &Store,
+    node: &Value,
+    before: &mut Vec<Value>,
+    after: &mut Vec<Value>,
+) -> Result<(), Fault> {
+    let parent = s.get(string(&node["parent"])?)?;
+    if parent["kind"] != "task" || (parent["start"].is_null() && parent["end"].is_null()) {
+        return Ok(());
+    }
+    let mut row = parent.clone();
+    let obj = row.as_object_mut().ok_or_else(Fault::invalid)?;
+    for key in ["start", "end", "reserved", "unassigned"] {
+        obj.remove(key);
+    }
+    before.push(parent);
+    after.push(row);
+    Ok(())
 }

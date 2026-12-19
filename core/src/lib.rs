@@ -4,6 +4,7 @@ pub mod calendar;
 pub mod commit;
 pub mod daily;
 pub mod history;
+pub mod rollup;
 pub mod store;
 pub mod trash;
 pub mod tree;
@@ -73,6 +74,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
             }
         }
+        Some("rollup") => {
+            commit::authorize(s, c, req, "read")?;
+            rollup::rollup(s, req)
+        }
         Some("daily") => {
             commit::authorize(s, c, req, "read")?;
             let mut command = timed(c, req);
@@ -115,6 +120,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("block.set" | "block.remove" | "daily.check" | "complete" | "reopen") => {
             daily::daily(s, &timed(c, req))
         }
+        Some("override.parent" | "clear.parent") => rollup::rollup(s, req),
         Some("allocate" | "lock" | "unlock") => allocation::allocation(s, &timed(c, req)),
         Some("day" | "duration") => Err(Fault::invalid()),
         _ => tree::tree(s, req),

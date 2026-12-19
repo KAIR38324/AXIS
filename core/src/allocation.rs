@@ -27,8 +27,23 @@ fn plan(v: &Value) -> Result<Plan, Fault> {
         .collect()
 }
 
+// Older rows store explicit days under manual. Convert once before edits
+// so that a later unlock cannot resurrect an old value.
+pub fn normalize_manual(row: &mut Value) -> Result<(), Fault> {
+    if !row["manual"].is_null() {
+        let mut days = plan(&row["manual"])?;
+        days.extend(plan(&row["locks"])?);
+        row["locks"] = json!(days);
+        row.as_object_mut()
+            .ok_or_else(Fault::invalid)?
+            .remove("manual");
+    }
+    Ok(())
+}
+
 // A single entry per date prevents a past lock from being counted twice.
 pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fault> {
+    normalize_manual(row)?;
     let mut days = plan(&row["reserved"])?;
     let mut locks = plan(&row["locks"])?;
     // A concrete block keeps the day locked even after a manual unlock.
@@ -104,6 +119,7 @@ pub fn allocation(s: &Store, req: &Value) -> Result<Value, Fault> {
         return Err(Fault::invalid());
     }
     let mut row = old.clone();
+    normalize_manual(&mut row)?;
     match req["op"].as_str() {
         Some("allocate") => row["minutes"] = json!(minutes(&a["min"])?),
         Some(op @ ("lock" | "unlock")) => {

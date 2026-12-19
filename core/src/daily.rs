@@ -116,7 +116,7 @@ fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
 }
 // Materialize new estimates once. Reading a later day must not redistribute history.
 fn prepare(row: &mut Value, cal: &Calendar, now: time::Date) -> Result<(), Fault> {
-    if row["reserved"].is_null() && !row["minutes"].is_null() {
+    if !row["manual"].is_null() || (row["reserved"].is_null() && !row["minutes"].is_null()) {
         recompute(row, cal, now)?;
     }
     Ok(())
