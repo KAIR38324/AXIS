@@ -2,6 +2,7 @@ pub mod allocation;
 pub mod baseline;
 pub mod calendar;
 pub mod commit;
+pub mod content;
 pub mod daily;
 pub mod fields;
 pub mod history;
@@ -61,6 +62,13 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
+        Some("search" | "reference.list" | "document.get") => {
+            let tx = s.db.unchecked_transaction()?;
+            commit::authorize(s, c, req, "read")?;
+            let result = content::command(s, c, req)?;
+            tx.commit()?;
+            Ok(result)
+        }
         Some("move.preview") => {
             let tx = s.db.unchecked_transaction()?;
             commit::authorize(s, c, req, "read")?;
@@ -174,6 +182,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("move.preview" | "move.commit" | "template.save" | "template.apply") => {
             return templates::templates(s, req);
         }
+        Some("document.save" | "log.append") => return content::command(s, c, req),
         Some("view.save" | "view.copy" | "view.delete") => return views::command(s, c, req),
         Some("field.define" | "field.edit" | "field.archive" | "field.convert" | "value.set") => {
             return fields::fields(s, req);
