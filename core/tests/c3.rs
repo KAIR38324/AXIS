@@ -1,0 +1,106 @@
+mod support;
+use serde_json::json;
+use support::Lab;
+
+#[test]
+fn c3() {
+    let mut h = Lab::demo();
+    let q = json!({"id":"N","base":"B0"});
+    assert!(h.call("compare", q.clone())["delta"].is_null());
+    assert_eq!(h.call("supplement", q.clone())["added"], true);
+    assert_eq!(h.call("supplement", q)["code"], "ALREADY_FROZEN");
+    assert_eq!(
+        h.call("compare", json!({"id":"T2","base":"B0"}))["delta"],
+        1
+    );
+    assert_eq!(
+        h.call("compare", json!({"id":"DONE","base":"B0"}))["actualDelta"],
+        3
+    );
+    h.reopen();
+    let v = h.call("compare", json!({"id":"N","base":"B0"}));
+    assert_eq!(v["delta"], 0);
+    assert_eq!(v["baseline"]["origin"], "ui");
+    assert_eq!(v["baseline"]["now"], h.context.now);
+    assert_eq!(v["baseline"]["supplement"], true);
+    assert_eq!(
+        h.call("compare", json!({"id":"N","base":"B1"}))["delta"],
+        json!(null)
+    );
+    assert_eq!(h.call("compare", json!({"id":"DONE"}))["delta"], 4);
+    assert_eq!(
+        h.call("compare", json!({"id":"T2","base":"B1"}))["delta"],
+        0
+    );
+}
+
+#[test]
+fn project_and_version_are_stable() {
+    let mut h = Lab::demo();
+    let b = json!({"project":"B","base":"initial","name":"review"});
+    assert_eq!(h.call("freeze", b.clone())["base"], "initial");
+    assert_eq!(
+        h.call("freeze", json!({"project":"B","base":"another"}))["code"],
+        "ALREADY_FROZEN"
+    );
+    assert_eq!(h.call("snapshot", b)["code"], "ALREADY_FROZEN");
+    assert_eq!(
+        h.call(
+            "snapshot",
+            json!({"project":"A","base":"v2","name":"review"})
+        )["base"],
+        "v2"
+    );
+    h.reopen();
+    assert_eq!(h.call("compare", json!({"id":"B-task"}))["delta"], 0);
+    assert_eq!(
+        h.call("supplement", json!({"id":"B-task","base":"v2"}))["code"],
+        "PROJECT_MISMATCH"
+    );
+    assert_eq!(
+        h.call("supplement", json!({"id":"D4","base":"B0"}))["code"],
+        "UNSCHEDULED"
+    );
+    assert_eq!(
+        h.call("supplement", json!({"id":"N","base":"review"}))["code"],
+        "NOT_FOUND"
+    );
+    let v = h.call("compare", json!({"id":"MF","base":"v2"}));
+    assert_eq!(v["baseline"]["kind"], "milestone");
+    assert_eq!(v["baseline"]["start"], "2026-12-10");
+    assert_eq!(v["delta"], 0);
+    assert!(v["actualDelta"].is_null());
+    assert_eq!(h.call("compare", json!({"id":"T2"}))["delta"], 1);
+}
+
+// Seed calendar boundary values directly until scheduling commands land in S1.
+#[test]
+fn calendar_dates_are_strict_and_signed() {
+    let mut h = Lab::demo();
+    let db = rusqlite::Connection::open(
+        h.file("seed")
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("axis.sqlite"),
+    )
+    .unwrap();
+    let set = |date: &str| {
+        db.execute(
+            "UPDATE objects SET data=json_set(data,'$.end',?) WHERE id='X'",
+            [date],
+        )
+        .unwrap()
+    };
+    set("2028-02-30");
+    let q = json!({"id":"X","base":"B0"});
+    assert_eq!(h.call("supplement", q.clone())["code"], "INVALID");
+    set("2028-03-01");
+    assert_eq!(h.call("supplement", q.clone())["added"], true);
+    set("2028-02-28");
+    assert_eq!(h.call("supplement", q.clone())["code"], "ALREADY_FROZEN");
+    assert_eq!(h.call("compare", q.clone())["delta"], -2);
+    set("2029-01-01");
+    assert_eq!(h.call("compare", q)["delta"], 306);
+}

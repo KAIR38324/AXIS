@@ -1,3 +1,4 @@
+pub mod baseline;
 pub mod store;
 pub mod tree;
 use rusqlite::params;
@@ -42,12 +43,14 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
         Some("get" | "tree.list") => tree::tree(s, req),
+        Some("compare") => baseline::baseline(s, req),
+        Some("freeze" | "snapshot" | "supplement") => apply(s, c, req, baseline::baseline(s, req)?),
         _ => apply(s, c, req, tree::tree(s, req)?),
     }
 }
 
 // C4 will centralize batch validation and receipts.
-fn apply(s: &mut Store, c: &Context, req: &Value, draft: Value) -> Result<Value, Fault> {
+fn apply(s: &mut Store, c: &Context, req: &Value, mut draft: Value) -> Result<Value, Fault> {
     let expected = req["revision"].as_i64().ok_or_else(Fault::invalid)?;
     let key = req["key"]
         .as_str()
@@ -68,6 +71,9 @@ fn apply(s: &mut Store, c: &Context, req: &Value, draft: Value) -> Result<Value,
             "INSERT INTO objects(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
             params![object["id"].as_str(), object.to_string()],
         )?;
+    }
+    if draft.get("snapshots").is_some() {
+        baseline::append(&tx, c, &mut draft)?;
     }
     let event = json!({"actor":c.actor,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"draft":draft});
     tx.execute(
