@@ -121,7 +121,10 @@ fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
         return Ok(vec![req.clone()]);
     }
     let args = &req["args"];
-    if args.as_object().is_none_or(|a| a.len() != 1) {
+    if args
+        .as_object()
+        .is_none_or(|a| a.keys().any(|k| k != "ops" && k != "reason"))
+    {
         return Err(Fault::invalid());
     }
     args["ops"]
@@ -200,6 +203,9 @@ fn replay(
         return Ok(None);
     };
     let event: Value = serde_json::from_str(&event).map_err(|_| Fault::storage())?;
+    if event.is_null() {
+        return Err(Fault::new("KEY_REUSE", "历史已清理，不能重复提交"));
+    }
     check_impact(c, &event["draft"])?;
     if saved != request {
         return Err(Fault::new("KEY_REUSE", "同一键对应不同请求"));
@@ -218,6 +224,26 @@ pub(crate) fn commit(
 ) -> Result<Value, Fault> {
     let tx = Transaction::new_unchecked(&s.db, TransactionBehavior::Immediate)?;
     authorize(s, c, req, "write")?;
+    if req["op"] == "history.clear" {
+        require_all(c)?;
+        if c.origin != "ui" || !permits(&c.scopes, "maintenance") {
+            return Err(forbidden());
+        }
+        if req["args"].get("cancel").is_some() {
+            crate::history::consume_preview(s, c, req, "cancel")?;
+            tx.commit()?;
+            return Ok(json!({"cancelled":true}));
+        }
+        if req["args"] == json!({}) {
+            let preview = crate::history::preview(s, c)?;
+            tx.commit()?;
+            return Ok(preview);
+        }
+    }
+    let reason = req["args"].get("reason").unwrap_or(&req["op"]);
+    if reason.as_str().is_none_or(|r| r.trim().is_empty()) {
+        return Err(Fault::invalid());
+    }
     let commands = commands(req)?;
     for sub in &commands {
         authorize(s, c, sub, "write")?;
@@ -234,6 +260,12 @@ pub(crate) fn commit(
     let expected = req["revision"].as_i64().ok_or_else(Fault::invalid)?;
     if s.revision()? != expected {
         return Err(Fault::new("CONFLICT", "版本已变化"));
+    }
+    if matches!(req["op"].as_str(), Some("undo" | "redo")) {
+        crate::history::authorize_target(s, c, req)?;
+    }
+    if req["op"] == "history.clear" {
+        crate::history::consume_preview(s, c, req, "confirm")?;
     }
     let revision = expected.checked_add(1).ok_or_else(Fault::storage)?;
     let op_id = format!("op-{revision}");
@@ -256,13 +288,16 @@ pub(crate) fn commit(
         };
         stage(s, c, change)?
     };
+    if matches!(req["op"].as_str(), Some("undo" | "redo")) {
+        crate::history::validate(s, &change)?;
+    }
     let mut result = change["result"].clone();
     if !result.is_object() {
         return Err(Fault::invalid());
     }
     result["opId"] = json!(op_id);
     result["revision"] = json!(revision);
-    let event = json!({"actor":c.actor,"workspace":c.workspace,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"draft":change});
+    let event = json!({"actor":c.actor,"workspace":c.workspace,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"reason":reason,"draft":change});
     tx.execute("UPDATE workspace SET revision=?", [revision])?;
     tx.execute(
         "INSERT INTO events(revision,op_id,data) VALUES (?,?,?)",

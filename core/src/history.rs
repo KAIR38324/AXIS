@@ -1,0 +1,263 @@
+use crate::{Context, Fault, Store, commit};
+use rusqlite::{OptionalExtension, params};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+fn conflict() -> Fault {
+    Fault::new("CONFLICT", "操作已失效或相关字段发生变化")
+}
+fn read_event(s: &Store, id: &str) -> Result<Value, Fault> {
+    let raw: String =
+        s.db.query_row(
+            "SELECT data FROM events WHERE op_id=? AND data!='null'",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or_else(conflict)?;
+    serde_json::from_str(&raw).map_err(|_| Fault::storage())
+}
+fn target(s: &Store, req: &Value) -> Result<(String, Value), Fault> {
+    let id = req["args"]["opId"].as_str().ok_or_else(Fault::invalid)?;
+    let event = read_event(s, id)?;
+    if let Some(root) = event["draft"]["target"].as_str() {
+        Ok((root.to_owned(), read_event(s, root)?))
+    } else {
+        Ok((id.to_owned(), event))
+    }
+}
+pub(crate) fn authorize_target(s: &Store, c: &Context, req: &Value) -> Result<(), Fault> {
+    let (_, e) = target(s, req).map_err(|err| {
+        if commit::require_all(c).is_err() {
+            Fault::new("FORBIDDEN", "没有访问权限")
+        } else {
+            err
+        }
+    })?;
+    commit::check_impact(c, &e["draft"])?;
+    for id in e["draft"]["affected"]
+        .as_array()
+        .ok_or_else(Fault::storage)?
+    {
+        if let Ok(node) = s.get(id.as_str().ok_or_else(Fault::storage)?) {
+            commit::check_object(c, &node)?;
+        }
+    }
+    Ok(())
+}
+fn list(s: &Store) -> Result<Value, Fault> {
+    let mut stmt = s.db.prepare(
+        "SELECT revision,op_id,data FROM events
+         WHERE data!='null' AND data->>'op'!='history.clear' ORDER BY revision DESC",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut events = Vec::new();
+    while let Some(row) = rows.next()? {
+        let mut e: Value =
+            serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| Fault::storage())?;
+        e["revision"] = json!(row.get::<_, i64>(0)?);
+        e["opId"] = json!(row.get::<_, String>(1)?);
+        e.as_object_mut().ok_or_else(Fault::storage)?.remove("key");
+        events.push(e);
+    }
+    Ok(json!({"events":events,"count":events.len()}))
+}
+
+// Only this open UI session may confirm its most recent preview.
+pub(crate) fn preview(s: &Store, c: &Context) -> Result<Value, Fault> {
+    let mut p = list(s)?;
+    s.db.execute_batch(
+        "CREATE TEMP TABLE IF NOT EXISTS clear_preview(token,actor,workspace,rev,issued);
+ DELETE FROM clear_preview;",
+    )?;
+    let rev = s.revision()?;
+    let token: String = s.db.query_row(
+        "INSERT INTO clear_preview VALUES(hex(randomblob(16)),?,?,?,unixepoch(?)) RETURNING token",
+        params![c.actor, c.workspace, rev, c.now],
+        |r| r.get(0),
+    )?;
+    p["token"] = json!(token);
+    p["revision"] = json!(rev);
+    p["irreversible"] = json!("清除所列全部历史后无法撤销或重做，保留当前值、基线与独立备份");
+    Ok(p)
+}
+pub(crate) fn consume_preview(
+    s: &Store,
+    c: &Context,
+    req: &Value,
+    action: &str,
+) -> Result<(), Fault> {
+    let token = req["args"][action].as_str().ok_or_else(Fault::invalid)?;
+    if req["args"] != json!({(action):token}) {
+        return Err(Fault::invalid());
+    }
+    let active = s.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_temp_master WHERE name='clear_preview')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )?;
+    if !active
+        || s.db.execute(
+            "DELETE FROM temp.clear_preview WHERE token=? AND actor=? AND workspace=?
+         AND rev=? AND unixepoch(?)-issued BETWEEN 0 AND 299",
+            params![token, c.actor, c.workspace, s.revision()?, c.now],
+        )? != 1
+    {
+        return Err(conflict());
+    }
+    Ok(())
+}
+fn clear(s: &Store) -> Result<Value, Fault> {
+    // Keep foreign keys and consumed idempotency keys, discard historical payloads.
+    let count: i64 = s.db.query_row(
+        "SELECT count(*) FROM events WHERE data!='null' AND data->>'op'!='history.clear'",
+        [],
+        |r| r.get(0),
+    )?;
+    s.db.execute(
+        "UPDATE receipts SET request='null',response='null' WHERE request!='null'",
+        [],
+    )?;
+    s.db.execute("UPDATE events SET data='null' WHERE data!='null'", [])?;
+    Ok(json!({"before":[],"after":[],"affected":[],"result":{"cleared":count}}))
+}
+
+fn index(rows: &Value) -> Result<BTreeMap<&str, &Value>, Fault> {
+    rows.as_array()
+        .ok_or_else(Fault::storage)?
+        .iter()
+        .map(|row| Ok((row["id"].as_str().ok_or_else(Fault::storage)?, row)))
+        .collect()
+}
+fn patch(current: &Value, from: &Value, to: &Value) -> Result<Value, Fault> {
+    let keys = |v: &Value| {
+        v.as_object()
+            .map(|o| o.keys().cloned().collect::<BTreeSet<_>>())
+            .ok_or_else(Fault::storage)
+    };
+    let mut result = current.clone();
+    for k in keys(from)?.union(&keys(to)?) {
+        if from.get(k) == to.get(k) {
+            continue;
+        }
+        if current.get(k) != from.get(k) {
+            return Err(conflict());
+        }
+        if let Some(value) = to.get(k) {
+            result[k] = value.clone();
+        } else {
+            result.as_object_mut().ok_or_else(Fault::storage)?.remove(k);
+        }
+    }
+    Ok(result)
+}
+fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
+    let (id, event) = target(s, req)?;
+    let d = &event["draft"];
+    if d.get("snapshots").is_some()
+        || d["steps"]
+            .as_array()
+            .is_some_and(|steps| steps.iter().any(|x| x.get("snapshots").is_some()))
+        || d["irreversible"] == true
+        || d["remove"].as_array().is_some_and(|v| !v.is_empty())
+        || event["op"] == "history.clear"
+    {
+        return Err(Fault::new("IRREVERSIBLE", "此操作不能撤销"));
+    }
+    let (last, op, rev): (String, String, i64) = s.db.query_row(
+        "SELECT op_id,data->>'op',revision FROM events
+         WHERE op_id=?1 OR json_extract(data,'$.draft.target')=?1
+         ORDER BY revision DESC LIMIT 1",
+        [&id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let redo = req["op"] == "redo";
+    if (req["args"]["opId"] != id && req["args"]["opId"] != last) || redo != (op == "undo") {
+        return Err(conflict());
+    }
+    if redo
+        && s.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM events WHERE revision>?
+         AND data->>'op' NOT IN ('undo','redo'))",
+            [rev],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Err(conflict());
+    }
+    let mut src = index(&d["after"])?;
+    let mut dst = index(&d["before"])?;
+    if redo {
+        std::mem::swap(&mut src, &mut dst);
+    }
+    let mut before = Vec::new();
+    let mut after = Vec::new();
+    let mut remove = Vec::new();
+    for key in src
+        .keys()
+        .chain(dst.keys())
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
+        match (src.get(key), dst.get(key), s.get(key)) {
+            (Some(a), Some(b), Ok(cur)) => {
+                after.push(patch(&cur, a, b)?);
+                before.push(cur);
+            }
+            (Some(a), None, Ok(cur)) if **a == cur => {
+                remove.push(key);
+                before.push(cur);
+            }
+            (None, Some(b), Err(e)) if e.code == "NOT_FOUND" => after.push((*b).clone()),
+            _ => return Err(conflict()),
+        }
+    }
+    Ok(
+        json!({"before":before,"after":after,"remove":remove,"affected":d["affected"],"target":id,"result":{"target":id}}),
+    )
+}
+
+// Check the final staged graph, including references added after a creation.
+pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
+    for id in d["remove"].as_array().ok_or_else(Fault::storage)? {
+        if s.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM objects WHERE parent=?1 OR data->>'project'=?1
+        OR EXISTS(SELECT 1 FROM json_each(data,'$.projects') WHERE value=?1)
+        UNION ALL SELECT 1 FROM snapshots WHERE object_id=?1 OR data->>'project'=?1)",
+            [id.as_str().ok_or_else(Fault::storage)?],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Err(conflict());
+        }
+    }
+    for row in d["after"].as_array().ok_or_else(Fault::storage)? {
+        if let Some(projects) = row["projects"].as_array() {
+            for project in projects {
+                let node = s
+                    .get(project.as_str().ok_or_else(Fault::storage)?)
+                    .map_err(|_| conflict())?;
+                if node["kind"] != "project" {
+                    return Err(conflict());
+                }
+            }
+        }
+        let mut seen = BTreeSet::new();
+        let mut node = row.clone();
+        while let Some(parent) = node["parent"].as_str() {
+            if !seen.insert(parent.to_owned()) {
+                return Err(conflict());
+            }
+            node = s.get(parent).map_err(|_| conflict())?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn history(s: &Store, req: &Value) -> Result<Value, Fault> {
+    match req["op"].as_str() {
+        Some("history") => list(s),
+        Some("undo" | "redo") => compensate(s, req),
+        Some("history.clear") => clear(s),
+        _ => Err(Fault::invalid()),
+    }
+}

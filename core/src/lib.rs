@@ -1,5 +1,6 @@
 pub mod baseline;
 pub mod commit;
+pub mod history;
 pub mod store;
 pub mod tree;
 use serde_json::{Value, json};
@@ -55,9 +56,7 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 Some("compare") => baseline::baseline(s, req),
                 Some("history") => {
                     commit::require_all(c)?;
-                    let count: i64 =
-                        s.db.query_row("SELECT count(*) FROM events", [], |row| row.get(0))?;
-                    Ok(json!({"count":count}))
+                    history::history(s, req)
                 }
                 _ => {
                     let data = tree::tree(s, req)?;
@@ -72,7 +71,16 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
 
 // Resolve commands only after checking for a durable receipt.
 fn draft(s: &Store, req: &Value) -> Result<Value, Fault> {
+    if req["args"].get("reason").is_some() {
+        let mut command = req.clone();
+        command["args"]
+            .as_object_mut()
+            .ok_or_else(Fault::invalid)?
+            .remove("reason");
+        return draft(s, &command);
+    }
     match req["op"].as_str() {
+        Some("undo" | "redo" | "history.clear") => history::history(s, req),
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
         Some("get" | "tree.list" | "compare" | "history" | "batch") => Err(Fault::invalid()),
         _ => tree::tree(s, req),
