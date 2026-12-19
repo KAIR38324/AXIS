@@ -6,6 +6,7 @@ pub mod daily;
 pub mod history;
 pub mod links;
 pub mod rollup;
+pub mod shift;
 pub mod store;
 pub mod trash;
 pub mod tree;
@@ -56,6 +57,17 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
+        Some("preview") => {
+            commit::authorize(s, c, req, "read")?;
+            let mut command = req.clone();
+            command["op"] = match req["args"]["action"].as_str().unwrap_or("shift") {
+                action @ ("shift" | "resize" | "unschedule") => json!(action),
+                _ => return Err(Fault::invalid()),
+            };
+            let data = draft(s, c, &command)?;
+            commit::check_impact(c, &data)?;
+            Ok(data["result"].clone())
+        }
         Some("get" | "tree.list" | "compare" | "history") => {
             commit::authorize(s, c, req, "read")?;
             match req["op"].as_str() {
@@ -69,7 +81,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                     Ok(data)
                 }
                 _ => {
-                    let data = tree::tree(s, req)?;
+                    let mut data = tree::tree(s, req)?;
+                    if data["kind"] == "milestone" {
+                        data["date"] = data["end"].clone();
+                    }
                     commit::check_object(c, &data)?;
                     Ok(data)
                 }
@@ -117,6 +132,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return draft(s, c, &command);
     }
     let change = match req["op"].as_str() {
+        Some("shift" | "resize" | "unschedule") => shift::shift(s, &timed(c, req)),
         Some("node.create" | "node.bind" | "node.detach" | "node.move" | "dependency.set") => {
             links::links(s, req)
         }
@@ -138,6 +154,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             "undo" | "redo" | "purge" | "history.clear" | "archive" | "unarchive"
             | "dependency.set",
         ) => Ok(change),
+        Some("shift" | "resize" | "unschedule") => Ok(change),
         _ => links::refresh(s, change),
     }
 }

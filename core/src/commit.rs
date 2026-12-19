@@ -63,6 +63,17 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
         {
             return Err(forbidden());
         }
+        if matches!(op, "shift" | "preview")
+            && let Some(ids) = a["ids"].as_array()
+        {
+            for id in ids {
+                check_object(
+                    c,
+                    &s.get(id.as_str().ok_or_else(Fault::invalid)?)
+                        .map_err(|_| forbidden())?,
+                )?;
+            }
+        }
         for key in ["id", "parent", "target"] {
             if let Some(id) = a[key].as_str() {
                 check_object(c, &s.get(id).map_err(|_| forbidden())?)?;
@@ -337,6 +348,10 @@ pub(crate) fn commit(
         } else {
             changes.clone()
         };
+        if change["skip"] == true {
+            check_impact(c, &change)?;
+            return Ok(change["result"].clone());
+        }
         if purge && let Some(result) = crate::trash::confirm(s, c, req, &change)? {
             tx.commit()?;
             return Ok(result);
