@@ -58,6 +58,9 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
     if op.starts_with("view.") {
         return Ok(());
     }
+    if matches!(op, "template.save" | "template.apply") {
+        return crate::templates::authorize(s, c, req);
+    }
     if !permits(&c.projects, "*") {
         // Explicit names share a global namespace. Scoped creators can omit
         // the name to allocate a fresh ID without probing another project.
@@ -96,6 +99,13 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
 }
 
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(delta) = changes.get("templateDelta")
+        && [&delta["before"], &delta["after"]]
+            .iter()
+            .any(|t| !t.is_null() && t["project"].is_null())
+    {
+        require_all(c)?;
+    }
     if let Some(delta) = changes.get("viewDelta") {
         for config in [&delta["before"], &delta["after"]] {
             if !config.is_null() {
@@ -103,7 +113,7 @@ pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
             }
         }
     }
-    if let Some(delta) = changes.get("fieldDelta") {
+    for delta in crate::fields::deltas(changes) {
         for d in [&delta["before"], &delta["after"]] {
             if !d.is_null() {
                 if d["project"].is_null() {
@@ -159,7 +169,8 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     if let Some(delta) = change.get("viewDelta") {
         crate::views::stage(s, delta)?;
     }
-    if let Some(delta) = change.get("fieldDelta") {
+    crate::templates::stage(s, &change)?;
+    for delta in crate::fields::deltas(&change) {
         crate::fields::stage(s, delta)?;
     }
     if let Some(delta) = change.get("calendar") {
@@ -394,6 +405,10 @@ pub(crate) fn commit(
                 tx.commit()?;
                 return Ok(preview);
             }
+        }
+        if req["op"] == "move.commit" {
+            check_impact(c, &change)?;
+            crate::templates::preview(s, c, req, &change)?;
         }
         if purge && let Some(result) = crate::trash::confirm(s, c, req, &change)? {
             tx.commit()?;

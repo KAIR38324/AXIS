@@ -220,7 +220,21 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
             json!({"before":delta["after"],"after":delta["before"]})
         };
     }
-    for key in ["fieldDelta", "viewDelta"] {
+    if let Some(projects) = d.get("linkedProjects") {
+        change["linkedProjects"] = projects.clone();
+    }
+    if let Some(ds) = d["fieldDeltas"].as_array() {
+        change["fieldDeltas"] = json!(
+            ds.iter()
+                .map(|delta| if redo {
+                    delta.clone()
+                } else {
+                    json!({"before":delta["after"],"after":delta["before"]})
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+    for key in ["fieldDelta", "viewDelta", "templateDelta"] {
         if let Some(delta) = d.get(key) {
             change[key] = if redo {
                 delta.clone()

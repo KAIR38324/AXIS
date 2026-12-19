@@ -9,6 +9,7 @@ pub mod links;
 pub mod rollup;
 pub mod shift;
 pub mod store;
+pub mod templates;
 pub mod timer;
 pub mod trash;
 pub mod tree;
@@ -60,6 +61,15 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
 
 fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
+        Some("move.preview") => {
+            let tx = s.db.unchecked_transaction()?;
+            commit::authorize(s, c, req, "read")?;
+            let change = draft(s, c, req)?;
+            commit::check_impact(c, &change)?;
+            let result = templates::preview(s, c, req, &change)?;
+            tx.commit()?;
+            Ok(result)
+        }
         Some("view.list" | "view.read") => {
             commit::authorize(s, c, req, "read")?;
             views::command(s, c, req)
@@ -161,6 +171,9 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
+        Some("move.preview" | "move.commit" | "template.save" | "template.apply") => {
+            return templates::templates(s, req);
+        }
         Some("view.save" | "view.copy" | "view.delete") => return views::command(s, c, req),
         Some("field.define" | "field.edit" | "field.archive" | "field.convert" | "value.set") => {
             return fields::fields(s, req);

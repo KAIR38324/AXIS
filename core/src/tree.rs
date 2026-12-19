@@ -152,13 +152,19 @@ pub(crate) fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault>
     Ok(())
 }
 
-fn move_node(s: &Store, a: &Value) -> Result<Value, Fault> {
+pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fault> {
     let old = s.get(string(&a["id"])?)?;
     if old["deleted"] == true || !matches!(old["kind"].as_str(), Some("stage" | "task")) {
         return Err(Fault::invalid());
     }
     let mut node = old.clone();
+    if migrate {
+        node["project"] = Value::Null;
+    }
     place(s, &mut node, a)?;
+    if migrate && node["project"] == old["project"] {
+        return Err(Fault::invalid());
+    }
     let mut siblings = nodes(s, string(&node["project"])?, Some(string(&node["parent"])?))?;
     siblings.retain(|r| r["deleted"] != true && r["id"] != node["id"]);
     let index = match a.get("index") {
@@ -195,7 +201,7 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
             return Ok(node);
         }
         "tree.list" => return list(s, a),
-        "tree.move" => return move_node(s, a),
+        "tree.move" => return move_node(s, a, false),
         "rename" => ("", false),
         "project.create" | "project.edit" => ("project", op.ends_with(".create")),
         "stage.create" | "stage.edit" => ("stage", op.ends_with(".create")),
@@ -266,7 +272,7 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
 
 // When a dated leaf becomes an automatic parent, its old span and shares
 // cease to apply. Keep explicit work and the estimate in the same undo step.
-fn promote_parent(
+pub(crate) fn promote_parent(
     s: &Store,
     node: &Value,
     before: &mut Vec<Value>,

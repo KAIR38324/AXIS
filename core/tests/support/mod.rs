@@ -48,7 +48,7 @@ impl Lab {
         path
     }
 
-    fn fixture_db(&self) -> rusqlite::Connection {
+    pub(crate) fn fixture_db(&self) -> rusqlite::Connection {
         let db = rusqlite::Connection::open(self.dir.join("axis.sqlite")).unwrap();
         db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;")
             .unwrap();

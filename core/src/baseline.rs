@@ -56,12 +56,25 @@ fn original(s: &Store, project: &str) -> Result<Option<String>, Fault> {
         .query_row(
             "SELECT baseline FROM snapshots t LEFT JOIN objects o ON o.id=t.object_id
 WHERE (t.object_id='' AND t.data->>'project'=?1 AND t.data->>'original'=1)
-OR (t.data->>'project' IS NULL AND o.data->>'project'=?1)
+OR (t.data->>'project' IS NULL AND o.data->>'project'=?1
+    AND NOT EXISTS(SELECT 1 FROM snapshots h WHERE h.baseline=t.baseline AND h.object_id=''))
 ORDER BY t.rowid LIMIT 1",
             [project],
             |r| r.get(0),
         )
         .optional()?)
+}
+// Pre-header snapshots inferred ownership from the live object. Pin it once,
+// in the transaction that would otherwise change that inference.
+pub(crate) fn pin_legacy(s: &Store, project: &str) -> Result<(), Fault> {
+    let first = original(s, project)?;
+    s.db.execute("INSERT INTO snapshots(baseline,object_id,data)
+      SELECT DISTINCT t.baseline,'',json_object('id','','project',?1,'original',t.baseline=?2,'name',t.baseline)
+      FROM snapshots t JOIN objects o ON o.id=t.object_id
+      WHERE t.data->>'project' IS NULL AND o.data->>'project'=?1
+        AND NOT EXISTS(SELECT 1 FROM snapshots h WHERE h.baseline=t.baseline AND h.object_id='')",
+        params![project,first])?;
+    Ok(())
 }
 pub(crate) fn owner(s: &Store, base: &str) -> Result<Option<String>, Fault> {
     Ok(s.db

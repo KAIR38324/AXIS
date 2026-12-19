@@ -235,6 +235,12 @@ pub(crate) fn preview(
     result["preview"] = json!(token);
     Ok(Some(result))
 }
+pub(crate) fn deltas(change: &Value) -> impl Iterator<Item = &Value> {
+    change
+        .get("fieldDelta")
+        .into_iter()
+        .chain(change["fieldDeltas"].as_array().into_iter().flatten())
+}
 pub(crate) fn stage(s: &Store, delta: &Value) -> Result<(), Fault> {
     let next = &delta["after"];
     let id = string(if next.is_null() {
@@ -440,7 +446,7 @@ pub fn fields(s: &Store, req: &Value) -> Result<Value, Fault> {
 pub(crate) fn validate_history(s: &Store, change: &Value) -> Result<(), Fault> {
     let conflict = || Fault::new("CONFLICT", "仍有记录引用字段或选项");
     let mut keys = HashSet::new();
-    if let Some(delta) = change.get("fieldDelta") {
+    for delta in deltas(change) {
         for d in [&delta["before"], &delta["after"]] {
             if let Some(id) = d["id"].as_str() {
                 keys.insert(id);

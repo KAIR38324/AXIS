@@ -53,14 +53,25 @@ pub fn refresh(s: &Store, mut change: Value) -> Result<Value, Fault> {
     let mut missing = vec![];
     let mut change_projects = BTreeSet::new();
     let mut slots = BTreeMap::new();
+    let mut created_bindings = BTreeMap::new();
     for (i, row) in after.iter().enumerate() {
         slots.insert(string(&row["id"])?.to_owned(), i);
+        if let Some(target) = row["bind"].as_str() {
+            created_bindings.insert(string(&row["id"])?.to_owned(), (i, target.to_owned()));
+        }
         if row["kind"] == "task" || row["kind"] == "stage" {
             projects.insert(string(&row["project"])?.to_owned());
         }
     }
     // A separately restored milestone may have missed target changes while trashed.
     for old in change["before"].as_array().ok_or_else(Fault::invalid)? {
+        created_bindings.remove(string(&old["id"])?);
+        if matches!(old["kind"].as_str(), Some("task" | "stage"))
+            && let Some(i) = slots.get(string(&old["id"])?)
+            && after[*i]["project"] != old["project"]
+        {
+            projects.insert(string(&old["project"])?.to_owned());
+        }
         if old["deleted"] == true
             && let Some(id) = old["bind"].as_str()
             && let Some(i) = slots.get(string(&old["id"])?)
@@ -74,15 +85,28 @@ pub fn refresh(s: &Store, mut change: Value) -> Result<Value, Fault> {
             }
         }
     }
+    for (_, target) in created_bindings.values() {
+        if let Some(p) = target_project(s, target)? {
+            projects.insert(p.clone());
+            change_projects.insert(p);
+        }
+    }
     for i in missing {
         resolve(&mut change["after"][i], None);
     }
     if !change_projects.is_empty() {
+        for p in change["linkedProjects"].as_array().into_iter().flatten() {
+            change_projects.insert(string(p)?.to_owned());
+        }
         change["linkedProjects"] = json!(change_projects);
     }
-    for p in projects {
-        let mut rows = tasks(s, &p)?;
-        let old = rollup::summaries(&rows)?;
+    // Bindings still join the old owner until commit. Resolve their target by
+    // stable ID against the staged summaries of both projects.
+    let mut old = BTreeMap::new();
+    let mut new = BTreeMap::new();
+    for p in &projects {
+        let mut rows = tasks(s, p)?;
+        old.extend(rollup::summaries(&rows)?);
         rows.retain(|r| !slots.contains_key(r["id"].as_str().unwrap_or_default()));
         rows.extend(
             change["after"]
@@ -90,11 +114,16 @@ pub fn refresh(s: &Store, mut change: Value) -> Result<Value, Fault> {
                 .unwrap()
                 .iter()
                 .filter(|r| {
-                    r["project"] == p && matches!(r["kind"].as_str(), Some("task" | "stage"))
+                    r["project"] == *p && matches!(r["kind"].as_str(), Some("task" | "stage"))
                 })
                 .cloned(),
         );
-        let new = rollup::summaries(&rows)?;
+        new.extend(rollup::summaries(&rows)?);
+    }
+    for (i, target) in created_bindings.into_values() {
+        resolve(&mut change["after"][i], new.get(&target));
+    }
+    for p in projects {
         let mut stmt=s.db.prepare("SELECT n.data FROM objects n JOIN objects t ON t.id=n.data->>'bind' WHERE n.data->>'kind'='milestone' AND t.data->>'project'=?1")?;
         for data in stmt.query_map([&p], |r| r.get::<_, String>(0))? {
             let original: Value = serde_json::from_str(&data?).map_err(|_| Fault::storage())?;
