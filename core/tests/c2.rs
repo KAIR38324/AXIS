@@ -1,0 +1,131 @@
+mod support;
+use serde_json::json;
+use support::Lab;
+#[test]
+fn c2() {
+    let mut h = Lab::demo();
+    assert_eq!(
+        h.call("tree.list", json!({"sets":["G1","G2"]}))["projects"],
+        json!(["A", "B"])
+    );
+    assert_eq!(
+        h.call("tree.move", json!({"id":"P","parent":"D4"}))["code"],
+        "CYCLE"
+    );
+    assert_eq!(h.call("get", json!({"id":"D4"}))["depth"], 4);
+}
+#[test]
+fn memberships() {
+    let mut h = Lab::demo();
+    let p = h.call("project.create", json!({"name":"p"}));
+    let g = h.call(
+        "set.create",
+        json!({"name":"g","projects":[p["id"],"A","A"]}),
+    );
+    assert_eq!(g["projects"], json!([p["id"], "A"]));
+    assert_eq!(
+        h.call("set.edit", json!({"id":g["id"],"projects":["A"]}))["projects"],
+        json!(["A"])
+    );
+    assert_eq!(
+        h.call("project.edit", json!({"id":p["id"],"name":"q"}))["name"],
+        "q"
+    );
+    assert!(h.call("set.edit", json!({"id":"G1","projects":["P"]}))["code"].is_string());
+    assert_eq!(
+        h.call("tree.list", json!({"projects":["B"],"sets":["G1",g["id"]]}))["projects"],
+        json!(["B", "A"])
+    );
+}
+#[test]
+fn subtree_order_and_depth() {
+    let mut h = Lab::demo();
+    let p = h.call("project.create", json!({"name":"p"}));
+    let a = h.call("stage.create", json!({"name":"a","project":p["id"]}));
+    let b = h.call("stage.create", json!({"name":"b","parent":a["id"]}));
+    assert_eq!(
+        h.call("stage.edit", json!({"name":"bb","id":b["id"]}))["name"],
+        "bb"
+    );
+    assert_eq!(
+        h.call("tree.move", json!({"id":a["id"],"parent":b["id"]}))["code"],
+        "CYCLE"
+    );
+    let t = h.call("task.create", json!({"name":"t","parent":b["id"]}));
+    let u = h.call("task.create", json!({"name":"u","parent":t["id"]}));
+    assert_eq!(h.call("get", json!({"id":u["id"]}))["depth"], 2);
+    assert!(h.call("tree.move", json!({"id":t["id"],"parent":"A"}))["code"].is_string());
+    assert!(h.call("task.edit", json!({"id":t["id"],"parent":"A"}))["code"].is_string());
+    assert_eq!(
+        h.call(
+            "tree.move",
+            json!({"id":t["id"],"parent":p["id"],"index":0})
+        )["id"],
+        t["id"]
+    );
+    assert_eq!(
+        h.call("rename", json!({"id":u["id"],"name":"uu"}))["name"],
+        "uu"
+    );
+    h.reopen();
+    let list = h.call("tree.list", json!({"projects":[p["id"]]}));
+    let rows = list["rows"].as_array().unwrap();
+    assert_eq!(
+        rows.iter().map(|r| &r["id"]).collect::<Vec<_>>(),
+        vec![&t["id"], &u["id"], &a["id"], &b["id"]]
+    );
+    assert_eq!(rows[1]["depth"], 2);
+    assert_eq!(
+        h.call("tree.move", json!({"id":"D2","parent":"A"}))["id"],
+        "D2"
+    );
+    assert_eq!(h.call("get", json!({"id":"D4"}))["depth"], 3);
+}
+#[test]
+fn reorder_then_append_and_reject_invalid_moves() {
+    let mut h = Lab::demo();
+    let p = h.call("project.create", json!({"name":"p"}));
+    let a = h.call("task.create", json!({"project":p["id"],"name":"a"}));
+    let b = h.call("task.create", json!({"project":p["id"],"name":"b"}));
+    assert_eq!(
+        h.call(
+            "tree.move",
+            json!({"id":b["id"],"parent":p["id"],"index":0})
+        )["order"],
+        0
+    );
+    let c = h.call("task.create", json!({"project":p["id"],"name":"c"}));
+    assert_eq!(
+        h.call("tree.move", json!({"id":a["id"],"parent":a["id"]}))["code"],
+        "CYCLE"
+    );
+    assert_eq!(
+        h.call(
+            "tree.move",
+            json!({"id":b["id"],"parent":p["id"],"index":3})
+        )["code"],
+        "INVALID"
+    );
+    h.reopen();
+    let rows = h.call("tree.list", json!({"projects":[p["id"]]}));
+    let ids: Vec<_> = rows["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["id"])
+        .collect();
+    assert_eq!(ids, vec![&b["id"], &a["id"], &c["id"]]);
+}
+#[test]
+fn deep_tasks() {
+    let mut h = Lab::demo();
+    let mut id = json!("D4");
+    for i in 5..=64 {
+        id = h.call("task.create", json!({"parent":id,"name":format!("d{i}")}))["id"].clone();
+    }
+    assert_eq!(h.call("get", json!({"id":id}))["depth"], 64);
+    assert_eq!(
+        h.call("tree.move", json!({"id":"P","parent":id}))["code"],
+        "CYCLE"
+    );
+}

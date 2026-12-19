@@ -1,0 +1,242 @@
+use crate::{Fault, Store};
+use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
+
+fn string(v: &Value) -> Result<&str, Fault> {
+    v.as_str()
+        .filter(|x| !x.trim().is_empty())
+        .ok_or_else(Fault::invalid)
+}
+fn cycle() -> Fault {
+    Fault::new("CYCLE", "不能移入自身或后代")
+}
+
+fn draft(before: Vec<Value>, after: Vec<Value>, result: &Value) -> Value {
+    let ids: Vec<_> = after.iter().map(|o| &o["id"]).collect();
+    json!({"before":before,"after":after,"affected":ids,"result":result})
+}
+
+// Legacy roots have only a project. Count task ancestors without recursive calls.
+fn ancestors(s: &Store, mut node: Value, forbidden: Option<&str>) -> Result<usize, Fault> {
+    let mut seen = HashSet::new();
+    let mut depth = 0;
+    loop {
+        let id = string(&node["id"])?;
+        if Some(id) == forbidden || !seen.insert(id.to_owned()) {
+            return Err(cycle());
+        }
+        depth += usize::from(node["kind"] == "task");
+        let Some(parent) = node["parent"].as_str() else {
+            return Ok(depth);
+        };
+        node = s.get(parent)?;
+    }
+}
+
+fn add_projects(
+    s: &Store,
+    values: &Value,
+    out: &mut Vec<String>,
+    seen: &mut HashSet<String>,
+) -> Result<(), Fault> {
+    for v in values.as_array().ok_or_else(Fault::invalid)? {
+        let id = string(v)?;
+        if seen.insert(id.to_owned()) {
+            if s.get(id)?["kind"] != "project" {
+                return Err(Fault::invalid());
+            }
+            out.push(id.to_owned());
+        }
+    }
+    Ok(())
+}
+
+fn list(s: &Store, a: &Value) -> Result<Value, Fault> {
+    let mut projects = Vec::new();
+    let mut selected = HashSet::new();
+    if let Some(ids) = a.get("projects") {
+        add_projects(s, ids, &mut projects, &mut selected)?
+    }
+    if let Some(groups) = a.get("sets") {
+        for g in groups.as_array().ok_or_else(Fault::invalid)? {
+            let group = s.get(string(g)?)?;
+            if group["kind"] != "group" {
+                return Err(Fault::invalid());
+            }
+            add_projects(s, &group["projects"], &mut projects, &mut selected)?;
+        }
+    } else if a.get("projects").is_none() {
+        let mut stmt =
+            s.db.prepare("SELECT id FROM objects WHERE data->>'kind'='project' ORDER BY rowid")?;
+        projects = stmt
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+    }
+    let mut children: HashMap<String, Vec<Value>> = HashMap::new();
+    for project in &projects {
+        for node in nodes(s, project, None)? {
+            let parent = node["parent"].as_str().unwrap_or(project);
+            children.entry(parent.to_owned()).or_default().push(node);
+        }
+    }
+    let mut rows = Vec::new();
+    for project in &projects {
+        let roots = children.remove(project).unwrap_or_default();
+        let mut stack: Vec<_> = roots.into_iter().rev().map(|r| (r, 0usize)).collect();
+        while let Some((mut node, depth)) = stack.pop() {
+            let depth = depth + usize::from(node["kind"] == "task");
+            if node["kind"] == "task" {
+                node["depth"] = json!(depth)
+            }
+            if let Some(kids) = children.remove(string(&node["id"])?) {
+                stack.extend(kids.into_iter().rev().map(|child| (child, depth)));
+            }
+            rows.push(node);
+        }
+    }
+    Ok(json!({"projects":projects,"rows":rows}))
+}
+
+// Unranked siblings retain insertion order after manually ranked siblings.
+fn nodes(s: &Store, project: &str, parent: Option<&str>) -> Result<Vec<Value>, Fault> {
+    let mut stmt = s.db.prepare(
+        "SELECT data FROM objects
+        WHERE data->>'project'=?1 AND data->>'kind' IN ('stage','task','milestone')
+        AND (?2 IS NULL OR coalesce(parent,?1)=?2)
+        ORDER BY (data->>'order') IS NULL,data->>'order',rowid",
+    )?;
+    stmt.query_map((project, parent), |r| r.get::<_, String>(0))?
+        .map(|x| serde_json::from_str(&x?).map_err(|_| Fault::storage()))
+        .collect()
+}
+
+fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault> {
+    let parent = a.get("parent").unwrap_or(&a["project"]);
+    let dest = s.get(string(parent)?)?;
+    ancestors(s, dest.clone(), node["id"].as_str())?;
+    if !matches!(dest["kind"].as_str(), Some("stage" | "project"))
+        && !(dest["kind"] == "task" && node["kind"] == "task")
+    {
+        return Err(Fault::invalid());
+    }
+    let project = if dest["kind"] == "project" {
+        parent
+    } else {
+        &dest["project"]
+    };
+    string(project)?;
+    if a.get("project").is_some_and(|p| p != project)
+        || (!node["project"].is_null() && node["project"] != *project)
+    {
+        return Err(Fault::new("CROSS_PROJECT", "暂不支持跨项目移动"));
+    }
+    node["project"] = project.clone();
+    node["parent"] = parent.clone();
+    Ok(())
+}
+
+fn move_node(s: &Store, a: &Value) -> Result<Value, Fault> {
+    let old = s.get(string(&a["id"])?)?;
+    if !matches!(old["kind"].as_str(), Some("stage" | "task")) {
+        return Err(Fault::invalid());
+    }
+    let mut node = old.clone();
+    place(s, &mut node, a)?;
+    let mut siblings = nodes(s, string(&node["project"])?, Some(string(&node["parent"])?))?;
+    siblings.retain(|r| r["id"] != node["id"]);
+    let index = match a.get("index") {
+        None => siblings.len(),
+        Some(i) => i
+            .as_u64()
+            .filter(|&i| i <= siblings.len() as u64)
+            .ok_or_else(Fault::invalid)? as usize,
+    };
+    node["order"] = json!(index);
+    let mut before = vec![old];
+    let mut after = vec![node.clone()];
+    for (i, mut sibling) in siblings.into_iter().enumerate() {
+        let rank = json!(i + usize::from(i >= index));
+        if sibling["order"] != rank {
+            before.push(sibling.clone());
+            sibling["order"] = rank;
+            after.push(sibling);
+        }
+    }
+    Ok(draft(before, after, &node))
+}
+
+pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
+    let a = &req["args"];
+    let op = string(&req["op"])?;
+    let (kind, create) = match op {
+        "get" => {
+            let mut node = s.get(string(&a["id"])?)?;
+            if node["kind"] == "task" {
+                node["depth"] = json!(ancestors(s, node.clone(), None)?)
+            }
+            return Ok(node);
+        }
+        "tree.list" => return list(s, a),
+        "tree.move" => return move_node(s, a),
+        "rename" => ("", false),
+        "project.create" | "project.edit" => ("project", op.ends_with(".create")),
+        "stage.create" | "stage.edit" => ("stage", op.ends_with(".create")),
+        "task.create" | "task.edit" => ("task", op.ends_with(".create")),
+        "set.create" | "set.edit" => ("group", op.ends_with(".create")),
+        _ => return Err(Fault::new("UNKNOWN_OP", "未知操作")),
+    };
+    let mut before = Vec::new();
+    let mut node = if create {
+        let id: String =
+            s.db.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
+        let mut node = json!({"id":id,"kind":kind});
+        if matches!(kind, "stage" | "task") {
+            place(s, &mut node, a)?
+        }
+        if kind == "group" {
+            node["projects"] = json!([])
+        }
+        node
+    } else {
+        let old = s.get(string(&a["id"])?)?;
+        if (op != "rename" && old["kind"] != kind)
+            || !matches!(
+                old["kind"].as_str(),
+                Some("project" | "group" | "stage" | "task")
+            )
+        {
+            return Err(Fault::invalid());
+        }
+        before.push(old.clone());
+        old
+    };
+    if create || op == "rename" {
+        string(&a["name"])?;
+    }
+    let mut changed = false;
+    for (field, value) in a.as_object().ok_or_else(Fault::invalid)? {
+        match field.as_str() {
+            "id" if !create => continue,
+            "parent" | "project" if create && matches!(kind, "task" | "stage") => continue,
+            "name" => node[field] = json!(string(value)?),
+            "icon" if kind == "project" => node[field] = json!(string(value)?),
+            "priority"
+                if matches!(kind, "task" | "project")
+                    && matches!(value.as_str(), Some("low" | "medium" | "high")) =>
+            {
+                node[field] = value.clone()
+            }
+            "projects" if kind == "group" => {
+                let mut ids = Vec::new();
+                add_projects(s, value, &mut ids, &mut HashSet::new())?;
+                node[field] = json!(ids);
+            }
+            _ => return Err(Fault::invalid()),
+        }
+        changed = true;
+    }
+    if !changed {
+        return Err(Fault::invalid());
+    }
+    Ok(draft(before, vec![node.clone()], &node))
+}
