@@ -133,3 +133,45 @@ fn refusal_consumes_preview() {
         "CONFLICT"
     );
 }
+
+#[test]
+fn review_restore_children() {
+    for (root, parent) in [("P", "P"), ("P", "D4"), ("A", "A")] {
+        let mut h = Lab::demo();
+        assert!(h.call("trash", json!({"id":root}))["revision"].is_number());
+        let restore = h.call("restore", json!({"id":root}));
+        assert!(restore["opId"].is_string());
+        let child = h.call("task.create", json!({"name":"new","parent":parent}));
+        assert!(child["id"].is_string());
+        assert_eq!(
+            h.call("undo", json!({"opId":restore["opId"]}))["code"],
+            "CONFLICT"
+        );
+        h.reopen();
+        assert!(
+            h.call("tree.list", json!({}))["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["id"] == child["id"])
+        );
+    }
+}
+#[test]
+fn review_step_reason() {
+    let mut h = Lab::demo();
+    h.call(
+        "batch",
+        json!({"reason":"group","ops":[{"op":"rename","id":"T2","name":"new","reason":"step"}]}),
+    );
+    h.reopen();
+    let history = h.call("history", json!({}));
+    assert_eq!(history["events"][0]["draft"]["steps"][0]["reason"], "step");
+    assert_eq!(
+        h.call(
+            "batch",
+            json!({"ops":[{"op":"rename","id":"T2","name":"bad","reason":" "}]})
+        )["code"],
+        "INVALID"
+    );
+}

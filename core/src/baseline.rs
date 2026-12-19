@@ -63,7 +63,7 @@ ORDER BY t.rowid LIMIT 1",
         )
         .optional()?)
 }
-fn owner(s: &Store, base: &str) -> Result<Option<String>, Fault> {
+pub(crate) fn owner(s: &Store, base: &str) -> Result<Option<String>, Fault> {
     Ok(s.db
         .query_row(
             "SELECT coalesce(t.data->>'project',o.data->>'project')

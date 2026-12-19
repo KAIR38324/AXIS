@@ -19,6 +19,7 @@ impl Store {
             1 => (),
             _ => return Err(Fault::new("SCHEMA", "无法打开此版本的工作区")),
         }
+        crate::trash::migrate_cleanup(&tx)?;
         tx.commit()?;
         let store = Self {
             db,

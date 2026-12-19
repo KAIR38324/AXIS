@@ -129,3 +129,26 @@ fn deep_tasks() {
         "CYCLE"
     );
 }
+
+#[test]
+fn review_sets() {
+    let mut h = Lab::demo();
+    let rows = h.call("tree.list", json!({"sets":["G1","G2"]}));
+    assert_eq!(
+        rows["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["id"] == "D4")
+            .count(),
+        1
+    );
+    for op in ["archive", "trash"] {
+        let mut h = Lab::demo();
+        assert!(h.call(op, json!({"id":"G1"}))["revision"].is_number());
+        assert_eq!(
+            h.call("tree.list", json!({"sets":["G1","G2"]}))["projects"],
+            json!(["A"])
+        );
+    }
+}

@@ -389,14 +389,6 @@ WHERE op_id IN (SELECT op_id FROM receipts WHERE request='null') AND data!='null
     s.db.execute_batch(
         "CREATE TABLE IF NOT EXISTS pending_cleanup(id TEXT PRIMARY KEY, identity TEXT) STRICT",
     )?;
-    // Legacy jobs cannot be safely rebound to whatever occupies that path now.
-    if !s.db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('pending_cleanup') WHERE name='identity')",
-        [],
-        |r| r.get::<_, bool>(0),
-    )? {
-        s.db.execute_batch("ALTER TABLE pending_cleanup ADD COLUMN identity TEXT")?;
-    }
     s.db.execute(
         "INSERT INTO pending_cleanup(id,identity) SELECT key,value FROM json_each(?)",
         [d["identities"].to_string()],
@@ -406,6 +398,22 @@ WHERE op_id IN (SELECT op_id FROM receipts WHERE request='null') AND data!='null
         .remove("identities");
     d["before"] = json!([]);
     d["after"] = json!([]);
+    Ok(())
+}
+
+pub(crate) fn migrate_cleanup(db: &rusqlite::Connection) -> Result<(), Fault> {
+    // Legacy jobs cannot be safely rebound to whatever occupies that path now.
+    if db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='pending_cleanup')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? && !db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('pending_cleanup') WHERE name='identity')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? {
+        db.execute_batch("ALTER TABLE pending_cleanup ADD COLUMN identity TEXT")?;
+    }
     Ok(())
 }
 

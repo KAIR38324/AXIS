@@ -254,3 +254,23 @@ fn exclusive_lock_blocks_purge() {
     assert!(purge(&mut h, "B-task")["revision"].is_number());
     assert!(!file.exists());
 }
+
+#[test]
+fn review_legacy_cleanup() {
+    let mut h = Lab::demo();
+    let file = h.file("legacy");
+    let db =
+        rusqlite::Connection::open(file.parent().unwrap().parent().unwrap().join("axis.sqlite"))
+            .unwrap();
+    db.execute_batch("CREATE TABLE pending_cleanup(id TEXT PRIMARY KEY) STRICT; INSERT INTO pending_cleanup VALUES('legacy')").unwrap();
+    h.reopen();
+    assert_eq!(std::fs::read(file).unwrap(), b"synthetic attachment");
+    assert!(
+        db.query_row(
+            "SELECT identity IS NULL FROM pending_cleanup WHERE id='legacy'",
+            [],
+            |r| r.get::<_, bool>(0)
+        )
+        .unwrap()
+    );
+}

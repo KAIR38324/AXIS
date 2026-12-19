@@ -104,3 +104,41 @@ fn calendar_dates_are_strict_and_signed() {
     set("2029-01-01");
     assert_eq!(h.call("compare", q)["delta"], 306);
 }
+
+#[test]
+fn review_baseline_visibility() {
+    let mut h = Lab::demo();
+    h.context.projects = vec!["B".into()];
+    for op in ["compare", "supplement", "freeze", "snapshot"] {
+        for base in ["B0", "unused"] {
+            let args = if matches!(op, "compare" | "supplement") {
+                json!({"id":"B-task","base":base})
+            } else {
+                json!({"project":"B","base":base})
+            };
+            assert_eq!(h.call(op, args)["code"], "FORBIDDEN", "{op} {base}");
+        }
+    }
+    let b = h.call("freeze", json!({"project":"B"}));
+    assert_eq!(
+        h.call("compare", json!({"id":"B-task","base":b["base"]}))["delta"],
+        0
+    );
+    for projects in [vec!["A".into(), "B".into()], vec!["*".into()]] {
+        h.context.projects = projects;
+        for op in ["compare", "supplement"] {
+            assert_eq!(
+                h.call(op, json!({"id":"B-task","base":"B0"}))["code"],
+                "PROJECT_MISMATCH"
+            );
+        }
+    }
+    assert_eq!(
+        h.call("compare", json!({"id":"B-task","base":"unused"}))["code"],
+        "NOT_FOUND"
+    );
+    assert_eq!(
+        h.call("snapshot", json!({"project":"B","base":"B0"}))["code"],
+        "ALREADY_FROZEN"
+    );
+}

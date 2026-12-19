@@ -50,6 +50,14 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
         return Err(Fault::invalid());
     }
     if !permits(&c.projects, "*") {
+        // Explicit names share a global namespace. Scoped creators can omit
+        // the name to allocate a fresh ID without probing another project.
+        if matches!(op, "freeze" | "snapshot" | "compare" | "supplement")
+            && let Some(base) = a["base"].as_str()
+            && !baseline::owner(s, base)?.is_some_and(|p| permits(&c.projects, &p))
+        {
+            return Err(forbidden());
+        }
         for key in ["id", "parent"] {
             if let Some(id) = a[key].as_str() {
                 check_object(c, &s.get(id).map_err(|_| forbidden())?)?;
@@ -288,6 +296,12 @@ pub(crate) fn commit(
         for sub in commands {
             let mut step = stage(s, c, draft(s, &sub)?)?;
             step["op"] = sub["op"].clone();
+            if let Some(reason) = sub["args"].get("reason") {
+                if reason.as_str().is_none_or(|r| r.trim().is_empty()) {
+                    return Err(Fault::invalid());
+                }
+                step["reason"] = reason.clone();
+            }
             steps.push(step);
         }
         combine(steps)?

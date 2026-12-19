@@ -241,6 +241,32 @@ pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
                 }
             }
         }
+        // Later children are absent from the event. Check their staged edges,
+        // including legacy roots linked to a project only by ownership.
+        let project = if row["kind"] == "project" {
+            &row["id"]
+        } else {
+            &row["project"]
+        };
+        if s.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM objects WHERE parent=?1 AND
+             ((data->>'deleted' IS 1) != ?2 OR data->>'project' IS NOT ?3))",
+            rusqlite::params![row["id"].as_str(), row["deleted"] == true, project.as_str()],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Err(conflict());
+        }
+        if row["kind"] == "project"
+            && row["deleted"] == true
+            && s.db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM objects WHERE data->>'project'=? AND
+             data->>'kind' IN ('stage','task','milestone') AND data->>'deleted' IS NOT 1)",
+                [project.as_str()],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
+            return Err(conflict());
+        }
         let mut seen = BTreeSet::new();
         let mut node = row.clone();
         while let Some(parent) = node["parent"].as_str() {
@@ -249,7 +275,12 @@ pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
             }
             let child_deleted = node["deleted"] == true;
             node = s.get(parent).map_err(|_| conflict())?;
-            if (node["deleted"] == true) != child_deleted {
+            let owner = if node["kind"] == "project" {
+                &node["id"]
+            } else {
+                &node["project"]
+            };
+            if owner != project || (node["deleted"] == true) != child_deleted {
                 return Err(conflict());
             }
         }

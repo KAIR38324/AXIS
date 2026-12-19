@@ -63,6 +63,9 @@ fn list(s: &Store, a: &Value) -> Result<Value, Fault> {
             if group["kind"] != "group" {
                 return Err(Fault::invalid());
             }
+            if group["archived"] == true || group["deleted"] == true {
+                continue;
+            }
             add_projects(s, &group["projects"], &mut projects, &mut selected)?;
         }
     } else if a.get("projects").is_none() {
