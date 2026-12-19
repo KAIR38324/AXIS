@@ -259,7 +259,15 @@ pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
 
 pub(crate) fn history(s: &Store, req: &Value) -> Result<Value, Fault> {
     match req["op"].as_str() {
-        Some("history") => list(s),
+        Some("history") => {
+            let mut result = list(s)?;
+            if crate::trash::cleanup_pending(s)? {
+                result["cleanupPending"] = json!(true);
+                result["cleanupWarning"] =
+                    json!("仍有托管附件未清理，请检查文件占用、访问权限或同名替换。");
+            }
+            Ok(result)
+        }
         Some("undo" | "redo") => compensate(s, req),
         Some("history.clear") => clear(s),
         _ => Err(Fault::invalid()),

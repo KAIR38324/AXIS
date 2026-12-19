@@ -179,3 +179,78 @@ fn locked_file_retries() {
     h.reopen();
     assert!(!file.exists());
 }
+
+#[test]
+fn unverifiable_file_blocks_purge() {
+    let mut h = Lab::demo();
+    let file = h.file("B-file");
+    let moved = file.with_extension("original");
+    std::fs::rename(&file, &moved).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    h.call("trash", json!({"id":"B-task"}));
+    assert_eq!(
+        h.call("purge", json!({"id":"B-task"}))["code"],
+        "ASSET_UNVERIFIED"
+    );
+    assert_eq!(h.call("get", json!({"id":"B-file"}))["id"], "B-file");
+    std::fs::remove_dir(&file).unwrap();
+    assert!(purge(&mut h, "B-task")["revision"].is_number());
+    assert!(moved.exists());
+}
+
+#[test]
+fn replacement_invalidates_preview() {
+    let mut h = Lab::demo();
+    let file = h.file("B-file");
+    h.call("trash", json!({"id":"B-task"}));
+    let token = h.call("purge", json!({"id":"B-task"}))["token"].clone();
+    std::fs::rename(&file, file.with_extension("original")).unwrap();
+    h.file("B-file");
+    assert_eq!(
+        h.call("purge", json!({"id":"B-task","confirm":token}))["code"],
+        "CONFLICT"
+    );
+    assert!(file.exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn replacement_survives_retry() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut h = Lab::demo();
+    let file = h.file("B-file");
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&file)
+        .unwrap();
+    h.call("trash", json!({"id":"B-task"}));
+    assert_eq!(purge(&mut h, "B-task")["cleanupPending"], true);
+    drop(lock);
+    std::fs::rename(&file, file.with_extension("original")).unwrap();
+    h.file("B-file");
+    h.reopen();
+    assert_eq!(h.call("history", json!({}))["cleanupPending"], true);
+    assert!(file.exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn exclusive_lock_blocks_purge() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut h = Lab::demo();
+    let file = h.file("B-file");
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&file)
+        .unwrap();
+    h.call("trash", json!({"id":"B-task"}));
+    assert_eq!(
+        h.call("purge", json!({"id":"B-task"}))["code"],
+        "ASSET_UNVERIFIED"
+    );
+    drop(lock);
+    assert!(purge(&mut h, "B-task")["revision"].is_number());
+    assert!(!file.exists());
+}

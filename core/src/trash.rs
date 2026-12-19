@@ -1,7 +1,7 @@
 use crate::{Context, Fault, Store, commit, tree};
 use rusqlite::params;
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::{collections::BTreeSet, fs, path::Path};
 
 fn conflict() -> Fault {
     Fault::new("CONFLICT", "对象状态或确认已失效")
@@ -131,6 +131,7 @@ fn purge_plan(s: &Store, mut before: Vec<Value>) -> Result<Value, Fault> {
         }
     }
     let mut assets = Vec::new();
+    let mut identities = json!({});
     let branch = json!(remove).to_string();
     for file in files {
         if s.db.query_row(
@@ -149,7 +150,8 @@ WHERE f.value=? AND o.id NOT IN (SELECT value FROM json_each(?)))",
         if record["kind"] != "file" {
             continue;
         }
-        if managed_path(s, &record).is_some() {
+        if let Some(identity) = managed_identity(s, &record)? {
+            identities[&file] = json!(identity);
             assets.push(file)
         }
         remove.push(record["id"].clone());
@@ -170,7 +172,7 @@ WHERE f.value=? AND o.id NOT IN (SELECT value FROM json_each(?)))",
     }
     let affected: Vec<_> = before.iter().map(|n| &n["id"]).collect();
     Ok(
-        json!({"before":before,"after":after,"affected":affected,"remove":remove,"assets":assets,"irreversible":true,"result":{"id":id,"purged":remove.len()}}),
+        json!({"before":before,"after":after,"affected":affected,"remove":remove,"assets":assets,"identities":identities,"irreversible":true,"result":{"id":id,"purged":remove.len()}}),
     )
 }
 
@@ -182,27 +184,143 @@ fn valid_asset_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-fn managed_path(s: &Store, file: &Value) -> Option<PathBuf> {
-    let id = file["id"].as_str()?;
-    if !valid_asset_id(id)
-        || file["managed"] == false
+fn unverified() -> Fault {
+    Fault::new(
+        "ASSET_UNVERIFIED",
+        "无法核实托管附件，请检查访问权限和文件位置",
+    )
+}
+
+fn managed_identity(s: &Store, file: &Value) -> Result<Option<String>, Fault> {
+    if file["managed"] == false
         || file["external"] == true
         || !matches!(file["mode"].as_str(), None | Some("managed"))
     {
-        return None;
+        return Ok(None);
+    }
+    let id = file["id"].as_str().ok_or_else(unverified)?;
+    let stored = Path::new(file["path"].as_str().ok_or_else(unverified)?);
+    let parent = stored.parent().ok_or_else(unverified)?;
+    if parent.file_name() != Some("attachments".as_ref())
+        || parent
+            .parent()
+            .ok_or_else(unverified)?
+            .canonicalize()
+            .map_err(|_| unverified())?
+            != s.root
+    {
+        return if file["managed"] == true || file["mode"] == "managed" {
+            Err(unverified())
+        } else {
+            Ok(None)
+        };
+    }
+    if stored.file_name() != Some(id.as_ref()) {
+        return Err(unverified());
+    }
+    inspect(s, id, None)
+}
+
+// Missing bytes need no retry. Any other inspection failure blocks confirmation.
+fn inspect(s: &Store, id: &str, expected: Option<&str>) -> Result<Option<String>, Fault> {
+    if !valid_asset_id(id) {
+        return Err(unverified());
     }
     let dir = s.root.join("attachments");
     let path = dir.join(id);
-    let stored = std::path::Path::new(file["path"].as_str()?);
-    if stored.file_name() != path.file_name()
-        || stored.parent()?.canonicalize().ok()? != dir
-        || dir.canonicalize().ok()? != dir
-        || path.canonicalize().ok()? != path
-        || !fs::symlink_metadata(&path).ok()?.is_file()
-    {
-        return None;
+    for target in [&dir, &path] {
+        let meta = match fs::symlink_metadata(target) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            result => result.map_err(|_| unverified())?,
+        };
+        if (target == &dir && !meta.is_dir())
+            || (target == &path && !meta.is_file())
+            || target.canonicalize().map_err(|_| unverified())? != *target
+        {
+            return Err(unverified());
+        }
     }
-    Some(path)
+    inspect_file(&path, expected).map(Some)
+}
+
+#[cfg(windows)]
+fn inspect_file(path: &Path, expected: Option<&str>) -> Result<String, Fault> {
+    use std::os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    };
+    use windows_sys::Win32::Storage::FileSystem::*;
+    let access =
+        FILE_READ_ATTRIBUTES | FILE_READ_DATA | if expected.is_some() { DELETE } else { 0 };
+    let file = fs::OpenOptions::new()
+        .access_mode(access)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|_| unverified())?;
+    let meta = file.metadata().map_err(|_| unverified())?;
+    if !meta.is_file() || meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(unverified());
+    }
+    let mut info = FILE_ID_INFO::default();
+    // SAFETY: the file lives through both calls. Buffers match the Win32
+    // information class and size. Deletion targets this verified handle only.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FileIdInfo,
+            std::ptr::addr_of_mut!(info).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    };
+    if read == 0 {
+        return Err(unverified());
+    }
+    let identity = format!(
+        "{}:{:?}:{}",
+        info.VolumeSerialNumber,
+        info.FileId.Identifier,
+        meta.creation_time()
+    );
+    if let Some(expected) = expected {
+        if identity != expected {
+            return Err(conflict());
+        }
+        let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+        // SAFETY: same live handle and correctly sized input as above.
+        let deleted = unsafe {
+            SetFileInformationByHandle(
+                file.as_raw_handle(),
+                FileDispositionInfo,
+                std::ptr::addr_of!(disposition).cast(),
+                size_of::<FILE_DISPOSITION_INFO>() as u32,
+            )
+        };
+        if deleted == 0 {
+            return Err(unverified());
+        }
+    }
+    Ok(identity)
+}
+
+#[cfg(unix)]
+fn inspect_file(path: &Path, expected: Option<&str>) -> Result<String, Fault> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = fs::symlink_metadata(path).map_err(|_| unverified())?;
+    let identity = format!(
+        "{}:{}:{}:{}",
+        meta.dev(),
+        meta.ino(),
+        meta.ctime(),
+        meta.ctime_nsec()
+    );
+    if let Some(expected) = expected {
+        if identity != expected || !meta.is_file() {
+            return Err(conflict());
+        }
+        fs::remove_file(path).map_err(|_| unverified())?;
+    }
+    Ok(identity)
 }
 
 pub(crate) fn confirm(
@@ -230,7 +348,15 @@ pub(crate) fn confirm(
         "CREATE TEMP TABLE IF NOT EXISTS purge_preview(token,actor,workspace,rev,issued,scope)",
     )?;
     let rev = s.revision()?;
-    let scope = json!([id, d["affected"], d["assets"], c.projects, c.scopes]).to_string();
+    let scope = json!([
+        id,
+        d["affected"],
+        d["assets"],
+        d["identities"],
+        c.projects,
+        c.scopes
+    ])
+    .to_string();
     if a == &json!({"id":id}) {
         s.db.execute("DELETE FROM temp.purge_preview", [])?;
         let token:String=s.db.query_row("INSERT INTO temp.purge_preview VALUES(hex(randomblob(16)),?,?,?,unixepoch(?),?) RETURNING token",params![c.actor,c.workspace,rev,c.now,scope],|r|r.get(0))?;
@@ -259,48 +385,70 @@ pub(crate) fn redact(s: &Store, d: &mut Value) -> Result<(), Fault> {
     s.db.execute("UPDATE events SET data=json_set(json_remove(data,'$.reason'),'$.draft',
 json_object('irreversible',json('true'),'affected',data->'$.draft.affected'))
 WHERE op_id IN (SELECT op_id FROM receipts WHERE request='null') AND data!='null' AND data->'$.draft.before' IS NOT NULL",[])?;
-    s.db.execute_batch("CREATE TABLE IF NOT EXISTS pending_cleanup(id TEXT PRIMARY KEY) STRICT")?;
-    s.db.execute(
-        "INSERT OR IGNORE INTO pending_cleanup SELECT value FROM json_each(?)",
-        [d["assets"].to_string()],
+
+    s.db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS pending_cleanup(id TEXT PRIMARY KEY, identity TEXT) STRICT",
     )?;
+    // Legacy jobs cannot be safely rebound to whatever occupies that path now.
+    if !s.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('pending_cleanup') WHERE name='identity')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? {
+        s.db.execute_batch("ALTER TABLE pending_cleanup ADD COLUMN identity TEXT")?;
+    }
+    s.db.execute(
+        "INSERT INTO pending_cleanup(id,identity) SELECT key,value FROM json_each(?)",
+        [d["identities"].to_string()],
+    )?;
+    d.as_object_mut()
+        .ok_or_else(Fault::storage)?
+        .remove("identities");
     d["before"] = json!([]);
     d["after"] = json!([]);
     Ok(())
 }
 
-// Never remove bytes before the receipt commits. Retry blocked files on reopen.
-pub(crate) fn cleanup(s: &Store) -> Result<(), Fault> {
+pub(crate) fn cleanup_pending(s: &Store) -> Result<bool, Fault> {
     if !s.db.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='pending_cleanup')",
         [],
         |r| r.get::<_, bool>(0),
     )? {
+        return Ok(false);
+    }
+    Ok(s.db
+        .query_row("SELECT EXISTS(SELECT 1 FROM pending_cleanup)", [], |r| {
+            r.get(0)
+        })?)
+}
+
+// Never remove bytes before the receipt commits. Retry blocked files on reopen.
+pub(crate) fn cleanup(s: &Store) -> Result<(), Fault> {
+    if !cleanup_pending(s)? {
         return Ok(());
     }
     let tx = rusqlite::Transaction::new_unchecked(&s.db, rusqlite::TransactionBehavior::Immediate)?;
     let ids = tx
-        .prepare("SELECT id FROM pending_cleanup")?
-        .query_map([], |r| r.get::<_, String>(0))?
+        .prepare("SELECT id,identity FROM pending_cleanup")?
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut failed = false;
-    for id in ids {
+    for (id, identity) in ids {
         if !valid_asset_id(&id) {
             return Err(Fault::storage());
         }
         let referenced=tx.query_row("SELECT EXISTS(SELECT 1 FROM objects WHERE id=?1 COLLATE NOCASE OR EXISTS(SELECT 1 FROM json_each(data,'$.files') WHERE value=?1 COLLATE NOCASE))",[&id],|r|r.get::<_,bool>(0))?;
-        if !referenced {
-            let path = s.root.join("attachments").join(&id);
-            let file = json!({"id":id,"path":path});
-            if let Some(path) = managed_path(s, &file) {
-                if fs::remove_file(path).is_err() {
-                    failed = true;
-                    continue;
-                }
-            } else if path.try_exists().unwrap_or(true) {
-                failed = true;
-                continue;
-            }
+
+        if !referenced
+            && identity
+                .as_deref()
+                .is_none_or(|expected| inspect(s, &id, Some(expected)).is_err())
+        {
+            failed = true;
+            continue;
         }
         tx.execute("DELETE FROM pending_cleanup WHERE id=?", [&id])?;
     }
