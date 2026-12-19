@@ -1,0 +1,37 @@
+use crate::Fault;
+use rusqlite::{Connection, OptionalExtension};
+use serde_json::Value;
+use std::path::Path;
+
+pub struct Store {
+    pub(crate) db: Connection,
+}
+
+impl Store {
+    pub fn open(dir: &Path) -> Result<Store, Fault> {
+        std::fs::create_dir_all(dir).map_err(|_| Fault::storage())?;
+        let mut db = Connection::open(dir.join("axis.sqlite"))?;
+        db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON;")?;
+        let tx = db.transaction()?;
+        match tx.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
+            0 => tx.execute_batch(include_str!("../migrations/001.sql"))?,
+            1 => (),
+            _ => return Err(Fault::new("SCHEMA", "无法打开此版本的工作区")),
+        }
+        tx.commit()?;
+        Ok(Self { db })
+    }
+    pub fn revision(&self) -> Result<i64, Fault> {
+        Ok(self
+            .db
+            .query_row("SELECT revision FROM workspace", [], |r| r.get(0))?)
+    }
+    pub fn get(&self, id: &str) -> Result<Value, Fault> {
+        let data: String = self
+            .db
+            .query_row("SELECT data FROM objects WHERE id=?", [id], |r| r.get(0))
+            .optional()?
+            .ok_or(Fault::new("NOT_FOUND", "对象不存在"))?;
+        serde_json::from_str(&data).map_err(|_| Fault::storage())
+    }
+}
