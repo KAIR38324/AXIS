@@ -4,6 +4,7 @@ pub mod calendar;
 pub mod commit;
 pub mod daily;
 pub mod history;
+pub mod links;
 pub mod rollup;
 pub mod store;
 pub mod trash;
@@ -74,6 +75,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
                 }
             }
         }
+        Some("node.list") => {
+            commit::authorize(s, c, req, "read")?;
+            links::links(s, req)
+        }
         Some("rollup") => {
             commit::authorize(s, c, req, "read")?;
             rollup::rollup(s, req)
@@ -111,7 +116,10 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             .remove("reason");
         return draft(s, c, &command);
     }
-    match req["op"].as_str() {
+    let change = match req["op"].as_str() {
+        Some("node.create" | "node.bind" | "node.detach" | "node.move" | "dependency.set") => {
+            links::links(s, req)
+        }
         Some("archive" | "unarchive" | "trash" | "restore" | "purge") => trash::trash(s, req),
         Some("undo" | "redo" | "history.clear") => history::history(s, req),
         Some("freeze" | "snapshot" | "supplement") => baseline::baseline(s, req),
@@ -124,5 +132,12 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("allocate" | "lock" | "unlock") => allocation::allocation(s, &timed(c, req)),
         Some("day" | "duration") => Err(Fault::invalid()),
         _ => tree::tree(s, req),
+    }?;
+    match req["op"].as_str() {
+        Some(
+            "undo" | "redo" | "purge" | "history.clear" | "archive" | "unarchive"
+            | "dependency.set",
+        ) => Ok(change),
+        _ => links::refresh(s, change),
     }
 }

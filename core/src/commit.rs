@@ -63,7 +63,7 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
         {
             return Err(forbidden());
         }
-        for key in ["id", "parent"] {
+        for key in ["id", "parent", "target"] {
             if let Some(id) = a[key].as_str() {
                 check_object(c, &s.get(id).map_err(|_| forbidden())?)?;
             }
@@ -93,6 +93,11 @@ pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
         )
     {
         return Err(forbidden());
+    }
+    if let Some(ids) = changes["linkedProjects"].as_array() {
+        for id in ids {
+            project(c, id)?;
+        }
     }
     for key in ["before", "after", "snapshots"] {
         if let Some(nodes) = changes[key].as_array() {
