@@ -74,13 +74,20 @@ fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
     let d = date(&a["date"])?.to_string();
     let now = today(req)?;
     let mut items = vec![];
+    let mut balances = vec![];
+    let details = a["details"] == true;
+    // An archived container also hides its descendants. Use the same active
+    // hierarchy as the Gantt view, including the project's own direct hours.
+    let mut active = crate::tree::tree(s, &json!({"op":"tree.list","args":{}}))?;
+    let Value::Array(mut entries) = active["rows"].take() else {
+        return Err(Fault::storage());
+    };
+    for name in active["projects"].as_array().ok_or_else(Fault::storage)? {
+        entries.push(s.get(name.as_str().ok_or_else(Fault::storage)?)?);
+    }
     let (mut total, mut scheduled) = (0i64, 0i64);
-    let mut stmt = s.db.prepare(
-        "SELECT data FROM objects WHERE data->>'kind' IN ('task','stage','project') ORDER BY id",
-    )?;
-    for data in stmt.query_map([], |r| r.get::<_, String>(0))? {
-        let mut row: Value = serde_json::from_str(&data?).map_err(|_| Fault::storage())?;
-        if !valid(&row) || row["archived"] == true {
+    for mut row in entries {
+        if !valid(&row) {
             continue;
         }
         let project = if row["kind"] == "project" {
@@ -96,7 +103,13 @@ fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
             continue;
         }
         prepare(&mut row, cal, now)?;
-        let item = entry(&row, &d)?;
+        let mut item = entry(&row, &d)?;
+        if details && row["unassigned"].as_i64().unwrap_or(0) > 0 && row["completed"] != true {
+            balances.push(
+                json!({"id":row["id"],"name":row["name"],"project":item["project"],
+                "minutes":row["unassigned"]}),
+            );
+        }
         if item["min"].as_i64().unwrap_or(0) == 0
             && !(item["min"].is_null() && row["checks"].get(&d).is_some())
         {
@@ -108,11 +121,25 @@ fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
         scheduled = scheduled
             .checked_add(item["scheduled"].as_i64().unwrap_or(0))
             .ok_or_else(Fault::invalid)?;
+        if details {
+            item["locked"] = json!(row["locks"].get(&d).is_some());
+            item["actual"] = json!(
+                row["actual"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|e| e["date"] == d)
+                    .collect::<Vec<_>>()
+            );
+        }
         items.push(item);
     }
-    Ok(
-        json!({"date":d,"items":items,"min":total,"total":total,"scheduled":scheduled,"remaining":total-scheduled}),
-    )
+    items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+    let mut out = json!({"date":d,"items":items,"min":total,"total":total,"scheduled":scheduled,"remaining":total-scheduled});
+    if details {
+        out["balances"] = json!(balances);
+    }
+    Ok(out)
 }
 // Materialize new estimates once. Reading a later day must not redistribute history.
 fn prepare(row: &mut Value, cal: &Calendar, now: time::Date) -> Result<(), Fault> {

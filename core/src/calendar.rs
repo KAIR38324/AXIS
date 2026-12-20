@@ -160,6 +160,18 @@ pub fn calendar(s: &Store, req: &Value) -> Result<Value, Fault> {
     let (slot, before, after, result) = match req["op"].as_str() {
         Some("day") => {
             let mut d = date(&a["date"])?;
+            if a["settings"] == true {
+                let mut out = json!(cal.day(d));
+                out["exception"] = current(s, &d.to_string())?;
+                let saved = current(s, "pattern")?;
+                out["pattern"] = if saved.is_null() {
+                    json!({"anchor":cal.anchor.to_string(),"anchorWeek":"big","weekStart":1,
+                        "big":cal.weeks[0],"small":cal.weeks[1]})
+                } else {
+                    saved
+                };
+                return Ok(out);
+            }
             let Some(count) = a.get("count") else {
                 return Ok(json!(cal.day(d)));
             };
@@ -188,10 +200,15 @@ pub fn calendar(s: &Store, req: &Value) -> Result<Value, Fault> {
             if patch.is_empty() {
                 return Err(Fault::invalid());
             }
-            for (k, v) in patch {
-                after[k] = v;
+            if patch.len() == 1 && patch.get("reset") == Some(&Value::Bool(true)) {
+                cal.overrides.remove(&d);
+                after = Value::Null;
+            } else {
+                for (k, v) in patch {
+                    after[k] = v;
+                }
+                cal.apply(slot, after.clone())?;
             }
-            cal.apply(slot, after.clone())?;
             (slot, before, after, json!(cal.day(d)))
         }
         _ => return Err(Fault::invalid()),

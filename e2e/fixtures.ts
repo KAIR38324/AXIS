@@ -97,6 +97,22 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          if (view === 'sixHours' || view === 'today') {
+            await expect(page.getByTestId('row-T2')).toBeVisible()
+            const date = '2026-12-21'
+            if (view === 'sixHours') {
+              const other = await call('task.create',{parent:'B',name:'方案对接',start:date,end:date})
+              for (const [id,min] of [['E',120],[other.id,180]]) {
+                expect((await call('lock',{id,date,min})).code).toBeUndefined()
+              }
+            }
+            const open = page.getByRole('button',{name:'我的一天',exact:true})
+            await expect(open).toBeVisible()
+            await open.click()
+            await page.getByLabel('清单日期').fill(date)
+            await expect(page.getByTestId('planned')).toBeVisible()
+            return
+          }
           if (view === 'month') {
             await page.getByRole('button', { name: '月', exact: true }).click({ timeout: 4000 })
             return

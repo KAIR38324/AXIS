@@ -3,6 +3,25 @@ use serde_json::json;
 use support::Lab;
 
 #[test]
+fn pattern_read_does_not_fold_an_exception_into_the_cycle() {
+    let mut h = Lab::demo();
+    let q = json!({"date":"2027-01-02","settings":true});
+    let mut p = h.call("day", q.clone())["pattern"].clone();
+    assert_eq!(p["weekStart"], 1);
+    p["anchor"] = json!("2026-12-21");
+    p["small"][5]["available"] = json!(90);
+    assert!(h.call("calendar.set", p.clone())["code"].is_null());
+    let edit = json!({"date":"2027-01-02","work":true,"available":0});
+    h.call("override", edit);
+    let day = h.call("day", q);
+    assert_eq!(day["pattern"], p);
+    assert_eq!(day["exception"]["available"], 0);
+    assert_eq!(day["work"], true);
+    let clear = json!({"date":"2027-01-02","reset":true});
+    assert_eq!(h.call("override", clear)["available"], 90);
+}
+
+#[test]
 fn s1() {
     let mut h = Lab::demo();
     for (d, on) in [

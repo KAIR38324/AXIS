@@ -4,6 +4,8 @@ import { Icon, Mark, marks } from './Marks'
 import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
+import { Today } from './Today'
+import { today } from './axis'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
 import './base.css'
@@ -166,6 +168,7 @@ export function Shell(): ReactElement {
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
+  const [personal,setPersonal] = useState(false)
   const [focus, setFocus] = useState(false)
   const [density, setDensity] = useState(1)
   const [visible, setVisible] = useState([true, true, true, false, false, false])
@@ -188,6 +191,7 @@ export function Shell(): ReactElement {
   const tasks = matches.filter(r => filters[filter]?.match(r) ?? true)
 
   function chooseProject(id: string) {
+    setPersonal(false)
     setScope(undefined)
     setTarget(undefined)
     setMenu('')
@@ -268,8 +272,8 @@ export function Shell(): ReactElement {
       <nav className="axis-rail" aria-label="项目">
         <div className="axis-brand"><img width={35} height={35} src={symbol} alt="AXIS" /></div>
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
-          aria-pressed={p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
-        <button className="axis-space overview" aria-label="全部项目" title="全部项目" aria-pressed={project === '*'}
+          aria-pressed={!personal && p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
+        <button className="axis-space overview" aria-label="全部项目" title="全部项目" aria-pressed={!personal && project === '*'}
           disabled={revision === undefined && projects.length === 0}
           onClick={() => chooseProject('*')}><Icon id="layers" size={20} /></button>
         <button className="add-project" aria-label="新建项目" title="新建项目" onClick={createProject}><Icon id="add" size={20} /></button>
@@ -281,16 +285,18 @@ export function Shell(): ReactElement {
         </div>
         <div className="axis-views">
           <label className="axis-search"><Icon id="search" size={16} />
-            <input ref={search} aria-label="搜索任务" type="search" value={query} placeholder="搜索任务" onChange={e => setQuery(e.target.value)} />
+            <input ref={search} aria-label="搜索任务" type="search" value={query} placeholder="搜索任务" onChange={e => {setPersonal(false);setQuery(e.target.value)}} />
             {!query && <kbd>Ctrl K</kbd>}
           </label>
+          <button aria-pressed={personal} onClick={()=>{setPersonal(true);setPanel(false);setMenu('');setFilter(-1);setQuery('')}}>
+            <Icon id="calendar" size={18}/>我的一天</button>
           <h2>项目视图</h2>
           {(Object.keys(views) as View[]).map(key =>
-            <button key={key} aria-pressed={kind === key} onClick={() => { setKind(key); setPanel(false); setFilter(-1) }}>
+            <button key={key} aria-pressed={!personal && kind === key} onClick={() => { setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
               <Icon id={icons[key]} size={18} />{views[key]}</button>)}
           <h2>重点关注</h2>
           {filters.map((f, i) => <button className={f.icon} key={i} aria-pressed={filter === i}
-            onClick={() => { setFilter(i === filter ? -1 : i); setPanel(false) }}>
+            onClick={() => { setPersonal(false); setFilter(i === filter ? -1 : i); setPanel(false) }}>
             <Icon id={f.icon} size={18} />{f.name}{revision !== undefined && <small>{matches.filter(f.match).length}</small>}
           </button>)}
         </div>
@@ -314,10 +320,10 @@ export function Shell(): ReactElement {
       <header className="axis-top">
         {!shown && !focus && <button title="展开侧栏" aria-label="展开侧栏"
           onClick={() => mobile ? setPanel(true) : setCollapsed(false)}><Icon id="panel" /></button>}
-        {active ? <Mark id={active.icon} size={26} /> : <Icon id="layers" />}
-        <strong title={active?.name}>{active?.name ?? '全部项目'}</strong>
+        {personal ? <Icon id="people"/> : active ? <Mark id={active.icon} size={26} /> : <Icon id="layers" />}
+        <strong title={personal?'个人工作区':active?.name}>{personal?'个人工作区':active?.name ?? '全部项目'}</strong>
         <span className="axis-slash">/</span>
-        <h1>{views[kind]}</h1>
+        <h1>{personal?'我的一天':views[kind]}</h1>
         {projects.length ? <div className="quick-actions">
           <button className="primary" onClick={()=>newItem()} aria-label="新建任务" title="新建任务 (N)">
             <Icon id="add" /><span>新建任务</span></button>
@@ -333,7 +339,7 @@ export function Shell(): ReactElement {
         </div> : <button className="primary" onClick={createProject} aria-label="新建项目" title="新建项目">
           <Icon id="add" /><span>新建项目</span></button>}
       </header>
-      <div className="axis-tools">
+      {!personal && <div className="axis-tools">
         {project === '*' && <button aria-label="选择项目" aria-haspopup="true"
           aria-expanded={menu === 'projects'} onClick={() => toggle('projects')}>
           {scope ? '已选 ' + groups.length + ' 个项目' : '选择项目'}<Icon id="down" size={14} />
@@ -360,30 +366,30 @@ export function Shell(): ReactElement {
               onClick={() => setVisible(visible.map((v, k) => i === k ? !v : v))}>
               {column.name}{visible[i] && <Icon id="check" />}</button>)}
         </div>}
-      </div>
+      </div>}
       {error && <p role="alert">{error} <button onClick={retry}>重新加载</button></p>}
       <ProjectForm revision={revision} created={chooseProject} reload={reload} retry={retry} />
       {draft && <QuickCreate seed={draft} projects={active?[active]:projects.filter(p=>groups.some(g=>g.id===p.id))}
         rows={rows} revision={revision!} finish={(id,type)=>{
           create(undefined)
           if (id) {
-            setQuery('');setFilter(-1)
+            setPersonal(false);setQuery('');setFilter(-1)
             if (kind==='milestones' && type!=='milestone') setKind('gantt')
             setTarget({id});select(id)
           }
         }}/>}
-      {revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
+      {personal?<Today day={today()} projects={projects}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density, newItem,
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
-      <footer className="axis-footer">
+      {!personal && <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}
         {kind === 'gantt' && <BaselineLegend label={baseLabel} />}
         <span><i className="diamond" />里程碑</span>
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>
         <button onClick={() => setFocus(!focus)} title="专注模式 (F)" aria-label="专注模式" aria-pressed={focus}><Icon id="expand" size={15} /></button>
-      </footer>
+      </footer>}
     </div>
   </main></Appearance.Provider>
 }

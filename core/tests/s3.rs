@@ -3,6 +3,24 @@ use serde_json::json;
 use support::Lab;
 
 #[test]
+fn daily_scope_shows_unassigned_and_excludes_archived_ancestors() {
+    let mut h = Lab::demo();
+    let q = json!({"date":"2026-12-21","details":true});
+    let before = h.call("daily", q.clone());
+    let id = h.call("task.create", json!({"name":"later","parent":"B"}))["id"].clone();
+    h.call("allocate", json!({"id":id,"min":45}));
+    let after = h.call("daily", q.clone());
+    assert_eq!(after["total"], before["total"]);
+    assert!(
+        after["balances"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|b| b["id"] == id && b["minutes"] == 45))
+    );
+    h.call("archive", json!({"id":"A"}));
+    assert_eq!(h.call("daily", q)["total"], 0);
+}
+
+#[test]
 fn s3() {
     let mut h = Lab::demo();
     let q = json!({"id":"E","date":"2026-12-22"});
