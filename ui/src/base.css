@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   --paper: #fff; --surface: #f6f7fb; --rail: #eef0f7; --text: #20243a; --body: #383d54;
-  --muted: #646b82; --dim: #737b93; --border: #e4e7f0; --rule: #eef0f5;
+  --muted: #646b82; --dim: #687087; --border: #e4e7f0; --rule: #eef0f5;
   --violet: #5b57e9; --violetDeep: #4842cf; --hover: #ecedf6; --iris: #efefff;
   --focus: #dcdffb; --green: #118567; --late: #bb4b24; --red: #cb3f45;
   --shadow: 0 12px 40px #1e284218, 0 2px 8px #1e28420a;

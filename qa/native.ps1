@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Exe,[Parameter(Mandatory)][string]$Root)
+param([Parameter(Mandatory)][string]$Exe,[Parameter(Mandatory)][string]$Root,[switch]$ToolsOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $Root = (Resolve-Path -LiteralPath $Root).Path
@@ -22,6 +22,10 @@ function Wait-AxisResult([scriptblock]$Read,[string]$Failure,[int]$Seconds=10) {
     if ($result) {return $result}
     Start-Sleep -Milliseconds 80
   } while ([DateTime]::UtcNow -lt $end)
+  if($script:window){
+    $items=@(Get-AxisElements | Where-Object {$_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button'} | ForEach-Object {$_.Current.Name})
+    Write-Host ($items -join ' ')
+  }
   throw $Failure
 }
 function Get-AxisElements {
@@ -79,12 +83,15 @@ function Get-AxisTree([int]$ParentId){
 $report=@{isolatedProfile=$true;newWindowsAccount=$false;physicalNetworkDisconnected=$false
   network='WebView2 HTTP proxy set to unused loopback, background networking disabled'
   automation='Windows UI Automation, production MSI payload'}
+if($ToolsOnly){return}
 $proc=Start-AxisTestWindow
 try {
   Open-AxisWindow $proc
   Invoke-AxisButton '新建项目'
   $field=Get-AxisControl '项目名称' 'Edit'
   $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('隔离首启')
+  $null=Wait-AxisResult {(Find-AxisControl '放弃输入').Current.IsEnabled} 'New project dialog unavailable'
+  Start-Sleep -Milliseconds 220
   Invoke-AxisButton '新建项目'
   $null=Get-AxisControl '隔离首启'
   Invoke-AxisButton '设置'
@@ -108,6 +115,8 @@ try {
   Open-AxisWindow $proc
   $null=Get-AxisControl '隔离首启'
   $report.reopened=$true
+  . (Join-Path $PSScriptRoot 'widths.ps1')
+  Test-AxisWidths
   foreach($view in '任务表格','里程碑','甘特图','我的一天'){
     Invoke-AxisButton $view
     if($view -ne '我的一天'){$null=Get-AxisControl $view 'Text'}
