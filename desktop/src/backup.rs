@@ -38,7 +38,7 @@ fn snapshot(host: &Host, path: &Path) -> Result<(), Fault> {
     target.execute(
         "ATTACH DATABASE ? AS src",
         [host
-            .root
+            .data_dir()
             .join("axis.sqlite")
             .to_str()
             .ok_or_else(bad_args)?],

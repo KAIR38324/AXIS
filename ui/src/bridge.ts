@@ -7,11 +7,29 @@ export type Change = { opId: string; revision: number; ids: string[] }
 
 const subscribers = new Set<(event: Change) => void>()
 let ready: Promise<unknown> | undefined
+let session: Promise<string> | undefined
+
+function openSession(): Promise<string> {
+  return invoke<Data>('dispatch', { req: { op: 'status', args: {} } }).then(status => {
+    if (typeof status.session !== 'string') throw new Error('无法读取工作区会话')
+    return status.session
+  }).catch(error => {
+    session = undefined
+    throw error
+  })
+}
 
 export async function call(op: string, args: Args): Promise<Data> {
-  await ready
+  // Bind the request before any async wait. Never replay a write after a restore.
+  const current = session ??= openSession()
+  const [id] = await Promise.all([current, ready])
   const { key, revision, ...payload } = args
-  return invoke<Data>('dispatch', { req: { op, args: payload, key, revision } })
+  const result = await invoke<Data>('dispatch', { req: { op, args: payload, key, revision, session: id } })
+  if (op === 'restore.confirm' && result.restored === true) {
+    session = Promise.resolve(String(result.session))
+    subscribers.forEach(fn => fn({ opId: 'restore', ids: [], revision: Number(result.revision) }))
+  }
+  return result
 }
 
 export function subscribe(fn: (event: Change) => void): () => void {

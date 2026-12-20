@@ -34,6 +34,10 @@ pub(crate) fn authorize_target(s: &Store, c: &Context, req: &Value) -> Result<()
             err
         }
     })?;
+    // Restored history stays readable, but it belongs to a retired workspace.
+    if e["workspace"] != c.workspace {
+        return Err(Fault::new("IRREVERSIBLE", "不能跨工作区撤销或重做"));
+    }
     commit::check_impact(c, &e["draft"])?;
     for id in e["draft"]["affected"]
         .as_array()

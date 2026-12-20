@@ -96,14 +96,11 @@ const READ_DRAFT: &str = r#"(() => {
         .some(field => field.value.trim().length > 0);
 })()"#;
 
-fn request_quit(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
+pub(super) fn freeze_input(window: &tauri::WebviewWindow) -> Option<mpsc::Receiver<String>> {
     // Freeze input until this snapshot is consumed. Do not block the WebView
     // event loop or hold the Host lock while waiting for the renderer.
-    if matches!(window.is_enabled(), Ok(false)) {
-        return;
+    if !matches!(window.is_enabled(), Ok(true)) {
+        return None;
     }
     let (tx, rx) = mpsc::channel();
     if window.set_enabled(false).is_ok() {
@@ -111,12 +108,25 @@ fn request_quit(app: &AppHandle) {
             let _ = tx.send(value);
         });
     }
+    Some(rx)
+}
+
+pub(super) fn read_draft(rx: mpsc::Receiver<String>) -> Option<bool> {
+    rx.recv_timeout(Duration::from_secs(3))
+        .ok()
+        .and_then(|s| serde_json::from_str::<bool>(&s).ok())
+}
+
+fn request_quit(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let Some(rx) = freeze_input(&window) else {
+        return;
+    };
     let handle = app.clone();
     std::thread::spawn(move || {
-        let draft = rx
-            .recv_timeout(Duration::from_secs(3))
-            .ok()
-            .and_then(|s| serde_json::from_str::<bool>(&s).ok());
+        let draft = read_draft(rx);
         // Wait for any in-flight snapshot away from the WebView message loop.
         let result = handle
             .state::<Mutex<Host>>()

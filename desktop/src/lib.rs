@@ -11,6 +11,7 @@ use uuid::Uuid;
 mod activation;
 pub mod backup;
 pub mod lifecycle;
+pub mod restore;
 
 fn storage() -> Fault {
     Fault::new("STORAGE", "无法打开工作区")
@@ -19,6 +20,11 @@ fn storage() -> Fault {
 pub struct Host {
     store: Store,
     root: std::path::PathBuf,
+    data: std::path::PathBuf,
+    workspace: String,
+    session: String,
+    restore_preview: Option<restore::Preview>,
+    local_offset: Option<axis_core::store::LocalOffset>,
     last_daily: Option<time::Date>,
     lifecycle: lifecycle::Lifecycle,
     clock: Box<dyn Fn() -> OffsetDateTime + Send>,
@@ -68,8 +74,14 @@ impl Host {
             }
             Err(_) => return Err(storage()),
         }
+        let (workspace, data) = restore::active(path)?;
         Ok(Self {
-            store: Store::open(path)?,
+            store: Store::open(&data)?,
+            data,
+            workspace,
+            session: Uuid::new_v4().to_string(),
+            restore_preview: None,
+            local_offset: None,
             root: path.to_owned(),
             last_daily: None,
             clock: Box::new(clock),
@@ -90,6 +102,7 @@ impl Host {
         &mut self,
         resolve: fn(OffsetDateTime) -> Result<time::UtcOffset, Fault>,
     ) {
+        self.local_offset = Some(resolve);
         self.store.set_local_offset(resolve);
     }
     pub fn on_login(
@@ -109,6 +122,15 @@ impl Host {
         self.changed = Some(Box::new(callback));
     }
 
+    pub fn data_dir(&self) -> &Path {
+        &self.data
+    }
+
+    /// Scope persistent receipts and external grants to the current installation of the data.
+    pub fn workspace_id(&self) -> &str {
+        &self.workspace
+    }
+
     pub fn dispatch(&mut self, req: Value) -> Value {
         self.local(req)
             .unwrap_or_else(|e| json!({"code":e.code,"message":e.message}))
@@ -122,7 +144,23 @@ impl Host {
         if self.lifecycle.closed {
             return lifecycle::transition(self, action);
         }
+        if req.get("session").is_some_and(|s| s != &self.session) {
+            return Err(Fault::new("STALE_SESSION", "工作区已切换，请重新加载"));
+        }
         match action {
+            "status" => {
+                let mut status = lifecycle::transition(self, action)?;
+                status["workspace"] = json!(self.workspace);
+                status["session"] = json!(self.session);
+                status["data"] = json!(self.data);
+                Ok(status)
+            }
+            "restore.preview" | "restore.confirm" | "restore.cancel" => {
+                if req.get("origin").is_some_and(|origin| origin != "ui") {
+                    return Err(Fault::new("FORBIDDEN", "恢复只能由本机窗口确认"));
+                }
+                restore::local(self, action, &req["args"])
+            }
             "backup.idle" => {
                 let date = (self.clock)().date();
                 if self.last_daily == Some(date) {
@@ -135,7 +173,7 @@ impl Host {
             "backup" => backup::create(self, &req["args"]),
             "backup.list" => backup::list(self),
             "backup.settings" => backup::settings(self, &req["args"]),
-            "quit" | "hide" | "reopen" | "status" => lifecycle::transition(self, action),
+            "quit" | "hide" | "reopen" => lifecycle::transition(self, action),
             "login" => {
                 let enabled = req["args"]["enabled"]
                     .as_bool()
@@ -178,7 +216,7 @@ impl Host {
         // One local identity per database, stable across restarts and directory moves.
         let local = Context {
             actor: "local".into(),
-            workspace: "local".into(),
+            workspace: self.workspace.clone(),
             scopes: vec!["*".into()],
             projects: vec!["*".into()],
             now: (self.clock)()

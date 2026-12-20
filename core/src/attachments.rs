@@ -235,6 +235,59 @@ pub fn managed_index(s: &Store) -> Result<Vec<(String, PathBuf)>, Fault> {
     Ok(out)
 }
 
+/// Run only on a verified private restore or migration copy. Never follow the
+/// exporting computer's managed paths. Every file must exist under this store.
+pub fn rebind_managed(s: &mut Store) -> Result<(), Fault> {
+    let fields = fields(s)?;
+    let mut files = Vec::new();
+    let mut refs = Refs::new();
+    let mut known = Refs::new();
+    let mut q = s.db.prepare("SELECT data FROM objects")?;
+    for raw in q.query_map([], |r| r.get::<_, String>(0))? {
+        let mut row: Value = serde_json::from_str(&raw?).map_err(|_| Fault::storage())?;
+        refs.extend(references(&row, &fields)?);
+        if row["kind"] != "file" {
+            continue;
+        }
+        let id = string(&row["id"])?.to_owned();
+        known.insert(id.clone());
+        if row["mode"] == "link" {
+            if !s
+                .db
+                .prepare("SELECT 1 FROM link_locations WHERE token=? AND file_id=?")?
+                .exists(params![string(&row["location"])?, id])?
+            {
+                return Err(trash::unverified());
+            }
+            continue;
+        }
+        if row["external"] == true || row["managed"] == false {
+            continue;
+        }
+        let identity = trash::inspect(s, &id, None)?.ok_or_else(trash::unverified)?;
+        if row.get("path").is_some() {
+            row["path"] = json!(s.root.join("attachments").join(&id));
+        }
+        row["mode"] = json!("managed");
+        row["identity"] = json!(identity);
+        files.push((id, row));
+    }
+    drop(q);
+    if !refs.is_subset(&known) {
+        return Err(trash::unverified());
+    }
+    let tx = s.db.transaction()?;
+    for (id, file) in files {
+        tx.execute(
+            "UPDATE objects SET data=? WHERE id=?",
+            params![file.to_string(), id],
+        )?;
+    }
+    tx.commit()?;
+    managed_index(s)?;
+    Ok(())
+}
+
 // On any write or receipt failure discard only the exact newly-created file.
 // The original is never a cleanup target, even inside the attachments folder.
 pub(crate) struct PendingCopy<'a> {

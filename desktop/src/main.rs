@@ -20,6 +20,9 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
     if window.label() != "main" || !window.url().is_ok_and(|url| local(&url)) {
         return json!({"code":"FORBIDDEN"});
     }
+    if req["op"] != "status" && !req["session"].is_string() {
+        return json!({"code":"STALE_SESSION","message":"请重新加载工作区"});
+    }
     // Native transitions also control visibility, menu state and process exit.
     if matches!(
         req["op"].as_str(),
@@ -28,11 +31,27 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
         return json!({"code":"FORBIDDEN"});
     }
     tauri::async_runtime::spawn_blocking(move || {
+        // Keep the editor frozen until the switch finishes. A previous ui.draft
+        // may have failed, so re-read the same live inputs as native quit.
+        let restoring = req["op"] == "restore.confirm";
+        if restoring {
+            let Some(rx) = tray::freeze_input(&window) else {
+                return json!({"code":"UNSAVED","message":"请等待当前操作完成"});
+            };
+            if tray::read_draft(rx) != Some(false) {
+                let _ = window.set_enabled(true);
+                return json!({"code":"UNSAVED","message":"请先核对并保存窗口输入"});
+            }
+        }
         let host = window.state::<Mutex<Host>>();
-        match host.lock() {
+        let result = match host.lock() {
             Ok(mut host) => host.dispatch(req),
             Err(_) => json!({"code":"STORAGE","message":"无法访问工作区"}),
+        };
+        if restoring {
+            let _ = window.set_enabled(true);
         }
+        result
     })
     .await
     .unwrap_or_else(|_| json!({"code":"STORAGE"}))
