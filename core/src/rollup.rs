@@ -119,8 +119,12 @@ pub fn summaries(rows: &[Value]) -> Result<BTreeMap<String, Value>, Fault> {
                     acc.include(d);
                 }
             }
-            if leaf && let Some(p) = row["progress"].as_u64() {
-                acc.sum = p;
+            // A scheduled leaf with no explicit progress is still pending.
+            // A milestone below it does not schedule the task itself.
+            if leaf
+                && (row["progress"].is_u64() || row["start"].is_string() || row["end"].is_string())
+            {
+                acc.sum = row["progress"].as_u64().unwrap_or(0);
                 acc.count = 1;
             }
         }

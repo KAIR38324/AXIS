@@ -88,6 +88,10 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          if (view === 'month') {
+            await page.getByRole('button', { name: '月', exact: true }).click({ timeout: 4000 })
+            return
+          }
           if (view === 'leap') {
             await page.getByRole('button', { name: '选择日期' }).click()
             await page.getByLabel('跳转日期').fill('2028-02-29', { timeout: 4000 })

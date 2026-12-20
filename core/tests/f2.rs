@@ -198,3 +198,60 @@ fn portfolio_scope() {
         assert_eq!(row["actualDelta"], compare["actualDelta"]);
     }
 }
+
+#[test]
+fn version_scope() {
+    let mut h = Lab::demo();
+    h.call("freeze", json!({"project":"B","base":"B-first"}));
+    for p in ["A", "B"] {
+        h.call("snapshot", json!({"project":p,"base":p,"name":"同名"}));
+    }
+    let v = h.call(
+        "view.read",
+        json!({"compare":true,"bases":{"A":"B1","B":"B-first"}}),
+    );
+    assert_eq!(v["versions"]["A"][0]["base"], "B0", "{v}");
+    assert_eq!(v["versions"]["A"][0]["original"], true);
+    assert_eq!(v["versions"]["A"][2]["name"], "同名");
+    assert_eq!(v["versions"]["B"][1]["name"], "同名");
+    for id in ["T2", "B-task"] {
+        let row = v["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap();
+        assert_eq!(row["delta"], 0);
+    }
+    let other = json!({"compare":true, "bases":{"A":"B"}});
+    assert_eq!(
+        h.call("view.read", other.clone())["code"],
+        "PROJECT_MISMATCH"
+    );
+    h.context.projects = vec!["A".into()];
+    let v = h.call("view.read", json!({"compare":true}));
+    assert!(v["versions"]["B"].is_null());
+    assert_eq!(v["versions"]["A"].as_array().unwrap().len(), 3);
+    for base in ["B", "unknown"] {
+        assert_eq!(
+            h.call("view.read", json!({"compare":true,"bases":{"A":base}}))["code"],
+            "PROJECT_MISMATCH"
+        );
+    }
+}
+
+#[test]
+fn supplemental_member_does_not_hide_legacy_catalog() {
+    let mut h = Lab::demo();
+    h.call(
+        "resize",
+        json!({"id":"D4","start":"2026-12-09","end":"2026-12-09"}),
+    );
+    assert_eq!(h.call("supplement", json!({"id":"D4"}))["added"], true);
+    let result = h.call("view.read", json!({"compare":true,"project":"A"}));
+    assert_eq!(
+        result["versions"]["A"][0]["base"], "B0",
+        "{}",
+        result["code"]
+    );
+}

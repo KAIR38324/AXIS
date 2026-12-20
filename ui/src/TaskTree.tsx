@@ -1,9 +1,11 @@
+import type { CSSProperties } from 'react'
 import type { Data } from './bridge'
 
 export type Project = { id: string; name: string; icon: string }
 export type Scope = { projects: string[]; sets: string[] }
 export type Task = Data & {
   id: string; name: string; project: string; kind: string; parent?: string; depth?: number
+  phase?: number; paint?: CSSProperties; baseline?: { start?: string; end?: string }
   progress?: number; start?: string; end?: string; owner?: string; delta?: number; actualDelta?: number
   summary?: { range?: [string, string]; progress: number | null }
 }
@@ -12,7 +14,7 @@ export type Lane = Task & {
 }
 
 export const progress = (row: Task) => row.summary?.progress ?? row.progress ?? 0
-export const delta = (row: Task) => row.actualDelta ?? row.delta
+export const delta = (row: Task) => row.delta
 export const defaultOpen = (row: Task) => row.kind !== 'task' || (row.depth ?? 1) < 3
 
 // F2 supplies depth-first order. All hidden descendants share their nearest

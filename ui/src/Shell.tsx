@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { call, subscribe, type Args } from './bridge'
 import { Icon, Mark, marks } from './Marks'
+import { colorStages } from './PlanBar'
+import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
@@ -28,9 +30,9 @@ async function read(op: string, args: Args) {
   return data
 }
 
-function useWorkspace(project: string, kind: View, reload: number, scope?: Scope) {
+function useWorkspace(project: string, kind: View, reload: number, bases: Choices, scope?: Scope) {
   const [snapshot, setSnapshot] = useState<{
-    project: string; kind: View; scope?: Scope; projects: Project[]; sets: Project[]; groups: Task[]; rows: Task[]; revision: number
+    project: string; kind: View; scope?: Scope; versions: Catalog; projects: Project[]; sets: Project[]; groups: Task[]; rows: Task[]; revision: number
   }>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -45,9 +47,10 @@ function useWorkspace(project: string, kind: View, reload: number, scope?: Scope
         }))
         const id = projects.find(p => p.id === project)?.id ?? projects[0]?.id
         const multi = project === '*'
-        const view = await read('view.read', { kind, compare: true, portfolio: multi,
+        const view = await read('view.read', { kind, compare: true, bases, color: { field: 'stage' }, portfolio: multi,
           ...(multi ? scope : { project: id }) })
         const rows = view.rows as Task[]
+        colorStages(rows)
         const totals = view.totals as Record<string, Task['summary']>
         if (multi && kind === 'milestones') {
           for (const node of rows) {
@@ -61,7 +64,7 @@ function useWorkspace(project: string, kind: View, reload: number, scope?: Scope
           summary: totals[id],
         })) : []
         if (version === current) {
-          setSnapshot({ project, kind, scope, projects, sets: tree.sets as Project[], groups, rows, revision: Number(view.revision) })
+          setSnapshot({ project, kind, scope, versions: view.versions as Catalog, projects, sets: tree.sets as Project[], groups, rows, revision: Number(view.revision) })
           setError('')
         }
       } catch {
@@ -71,10 +74,10 @@ function useWorkspace(project: string, kind: View, reload: number, scope?: Scope
     const off = subscribe(refresh)
     void refresh()
     return () => { ++version; off() }
-  }, [project, kind, reload, scope])
+  }, [project, kind, reload, bases, scope])
   // Keep project navigation available while a different selection is loading.
   const current = snapshot?.project === project && snapshot.kind === kind && snapshot.scope === scope ? snapshot : undefined
-  return { projects: snapshot?.projects, sets: snapshot?.sets, groups: current?.groups, rows: current?.rows, revision: current?.revision, error }
+  return { versions: current?.versions, projects: snapshot?.projects, sets: snapshot?.sets, groups: current?.groups, rows: current?.rows, revision: current?.revision, error }
 }
 
 function ProjectForm({ revision, reload, retry, created }: {
@@ -150,15 +153,20 @@ export function Shell(): ReactElement {
   const retry = () => setReload(n => n + 1)
   const [scope, setScope] = useState<Scope>()
   const [focusTarget, setTarget] = useState<{ id: string }>()
-  const { projects = [], sets = [], groups = [], rows = [], revision, error } = useWorkspace(project, kind, reload, scope)
+  const comparison = useComparison()
+  const { versions, projects = [], sets = [], groups = [], rows = [], revision, error } =
+    useWorkspace(project, kind, reload, comparison.bases, scope)
   const active = project === '*' ? undefined : projects.find(p => p.id === project) ?? projects[0]
+  const version = active && versions?.[active.id]?.find(v => v.base === comparison.bases[active.id])
+  const baseLabel = active ? version?.name ?? '原始基线' :
+    groups.some(g => comparison.bases[g.id]) ? '项目基线' : '原始基线'
   const [width, setWidth] = useState(205)
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
   const [focus, setFocus] = useState(false)
   const [density, setDensity] = useState(1)
-  const [visible, setVisible] = useState([true, true, true, false, false])
+  const [visible, setVisible] = useState([true, true, true, false, false, false])
   const [menu, setMenu] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(-1)
@@ -238,7 +246,7 @@ export function Shell(): ReactElement {
   const preference = JSON.stringify(['axis-fold', kind, active?.id ?? '*', scope])
   const filtered = !!query || filter >= 0
   const shownProjects = new Set(tasks.map(t => t.project))
-  return <main data-axis-ready="" className="axis-shell" data-density={density}>
+  return <Appearance.Provider value={comparison}><main data-axis-ready="" className="axis-shell" data-density={density}>
     {mobile && shown && <button aria-label="关闭导航" className="axis-scrim" onClick={() => setPanel(false)} />}
     <div hidden={focus || (mobile && !panel)} className="axis-nav">
       <nav className="axis-rail" aria-label="项目">
@@ -302,13 +310,18 @@ export function Shell(): ReactElement {
         </button>}
         {kind === 'gantt' ? <div className="time-tools" ref={timeTools} /> : <b title={period}>{period}</b>}
         {(query || filter >= 0) && <button onClick={() => { setQuery(''); setFilter(-1) }}>清除筛选<Icon id="close" size={13} /></button>}
+        {versions && !!(active || groups.length) && <button className="base-toggle" aria-label="对比基线"
+          title="对比基线" aria-haspopup="true" aria-expanded={menu === 'baseline'} onClick={() => toggle('baseline')}>
+          <Icon id="layers" /><span>{comparison.hidden ? '隐藏基线' : baseLabel}</span>
+        </button>}
         <button onClick={() => toggle('columns')} aria-haspopup="true" aria-label="属性" title="属性" aria-expanded={menu === 'columns'}>
           <Icon id="table" /><span>属性</span>
         </button>
         <button onClick={() => toggle('density')} aria-haspopup="true" aria-label="密度" title="密度" aria-expanded={menu === 'density'}>
           <Icon id="sliders" />
         </button>
-        {menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
+        {menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
+          rows={rows} versions={versions} revision={revision} selected={selected} /> : menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
           apply={next => { chooseProject('*'); setScope(next) }} /> : menu && <div className="axis-menu">
           {menu === 'density' ? densities.map((title, i) =>
             <button key={title} aria-pressed={density === i} onClick={() => { setDensity(i); setMenu('') }}>
@@ -327,10 +340,11 @@ export function Shell(): ReactElement {
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}
+        {kind === 'gantt' && <BaselineLegend label={baseLabel} />}
         <span><i className="diamond" />里程碑</span>
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>
         <button onClick={() => setFocus(!focus)} title="专注模式 (F)" aria-label="专注模式" aria-pressed={focus}><Icon id="expand" size={15} /></button>
       </footer>
     </div>
-  </main>
+  </main></Appearance.Provider>
 }

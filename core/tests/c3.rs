@@ -142,3 +142,48 @@ fn review_baseline_visibility() {
         "ALREADY_FROZEN"
     );
 }
+
+#[test]
+fn frozen_parent_range() {
+    let mut h = Lab::demo();
+    let parent = json!({"id":"P","base":"v"});
+    h.call("snapshot", json!({"project":"A","base":"v"}));
+    let old = h.call("rollup", json!({"id":"P"}));
+    let v = h.call("compare", parent.clone());
+    assert_eq!(v["baseline"]["start"], old["range"][0]);
+    assert_eq!(v["baseline"]["end"], old["range"][1]);
+    let manual = json!(["2026-12-04", "2026-12-11"]);
+    h.call("override.parent", json!({"id":"P","range":manual}));
+    let v = h.call("compare", parent);
+    assert_eq!(v["delta"], 1);
+    assert_eq!(v["current"]["end"], manual[1]);
+    h.call("supplement", json!({"id":"P"}));
+    assert_eq!(
+        h.call("compare", json!({"id":"P"}))["baseline"]["end"],
+        manual[1]
+    );
+    assert!(h.call("compare", json!({"id":"X","base":"v"}))["baseline"]["start"].is_null());
+}
+
+#[test]
+fn supplement_only_the_original() {
+    let mut h = Lab::demo();
+    let review = h.call("snapshot", json!({"project":"A","name":"首轮评审"}));
+    let id = h.call("task.create", json!({"project":"A","name":"新任务"}))["id"].clone();
+    h.call(
+        "resize",
+        json!({"id":id,"start":"2026-12-10","end":"2026-12-12"}),
+    );
+    let q = json!({"id":id,"base":review["base"]});
+    let check = h.call("compare", q.clone());
+    assert!(check["baseline"].is_null());
+    assert_eq!(check["current"]["end"], "2026-12-12");
+    assert_eq!(h.call("supplement", q.clone())["code"], "ALREADY_FROZEN");
+    let request = json!({"id":id,"base":"B0","key":"late-entry"});
+    let added = h.call("supplement", request.clone());
+    assert_eq!(added["added"], true);
+    h.call("shift", json!({"ids":[id],"days":3}));
+    assert_eq!(h.call("supplement", request), added);
+    assert_eq!(h.call("compare", json!({"id":id}))["delta"], 3);
+    assert!(h.call("compare", q)["baseline"].is_null());
+}

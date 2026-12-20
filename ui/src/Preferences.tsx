@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { call, type Args, type Data } from './bridge'
+import { BaselineStyles } from './Baselines'
 import './preferences.css'
 
 type Settings = { root: string; days: number; login: boolean; loginAvailable: boolean; version: string }
@@ -160,6 +161,9 @@ export function Preferences(): ReactElement {
           <p>将复制现用数据、托管附件、备份和保留设置。外链仍指向原文件。</p>
           <p>校验通过后才会切换。原数据和历史目录会留在原位置，继续占用磁盘空间。</p>
         </>) : settings && <fieldset disabled={busy}>
+          <div className="pref-group">
+            <div className="pref-row"><strong>基线样式</strong><BaselineStyles /></div>
+          </div>
           <div className="pref-group">
             <div className="pref-row"><strong>数据目录</strong><button onClick={() => choose('move')}>迁移到空目录</button></div>
             <p>{settings.root}</p>

@@ -32,10 +32,18 @@ fn day(s: &Store, v: &Value) -> Result<Option<i64>, Fault> {
     n.map(Some).ok_or_else(Fault::invalid)
 }
 
-fn plan(s: &Store, node: &Value) -> Result<Value, Fault> {
-    let end = &node["end"];
+fn plan(s: &Store, node: &Value, total: &Value) -> Result<Value, Fault> {
+    // Preserve one-sided dates on leaves. Parents display S4's effective range.
+    let parent =
+        node["kind"] == "task" && (total["hasChildren"] == true || !node["parentRange"].is_null());
+    let end = if parent {
+        &total["range"][1]
+    } else {
+        &node["end"]
+    };
     let start = match node["kind"].as_str() {
         Some("milestone") => end,
+        Some("task") if parent => &total["range"][0],
         Some("task") => &node["start"],
         _ => return Err(Fault::invalid()),
     };
@@ -108,13 +116,14 @@ fn freeze(s: &Store, a: &Value, first: bool) -> Result<Value, Fault> {
     }
     let name = a.get("name").map(text).transpose()?.unwrap_or(&base);
     let mut rows = vec![json!({"id":"","project":project,"original":first,"name":name})];
-    let mut q = s.db.prepare(
-        "SELECT data FROM objects
-         WHERE data->>'project'=? AND data->>'kind' IN ('task','milestone')
-           AND data->>'deleted' IS NOT 1 ORDER BY id",
-    )?;
-    for row in q.query_map([project], |r| r.get::<_, String>(0))? {
-        let item = plan(s, &decode(row?)?)?;
+    let nodes = crate::tree::nodes(s, project, None)?;
+    let totals = crate::rollup::summaries(&nodes)?;
+    for node in &nodes {
+        if node["deleted"] == true || node["kind"] == "stage" {
+            continue;
+        }
+        let total = totals.get(text(&node["id"])?).unwrap_or(&Value::Null);
+        let item = plan(s, node, total)?;
         if !item["end"].is_null() {
             rows.push(item)
         }
@@ -163,10 +172,22 @@ pub fn baseline(s: &Store, req: &Value) -> Result<Value, Fault> {
             old = decode(raw)?
         }
     }
-    if supplement && !old.is_null() {
+    // Named snapshots remain closed even to additions. Resolve ownership
+    // above first to preserve permission and project mismatch behavior.
+    if supplement && (!old.is_null() || (a.get("base").is_some() && base != original(s, project)?))
+    {
         return Err(frozen());
     }
-    let mut current = plan(s, &node)?;
+    let active_task = node["kind"] == "task" && node["deleted"] != true && node["archived"] != true;
+    let total = if active_task && (!node["parentRange"].is_null() || s.db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM objects WHERE parent=? AND data->>'kind' IN ('task','milestone'))",
+        [id], |r| r.get::<_,bool>(0),
+    )?) {
+        crate::rollup::rollup(s, &json!({"op":"rollup","args":{"id":id}}))?
+    } else {
+        Value::Null
+    };
+    let mut current = plan(s, &node, &total)?;
     if supplement {
         let b = base
             .as_deref()
@@ -208,15 +229,55 @@ pub(crate) fn append(db: &Connection, c: &Context, draft: &mut Value) -> Result<
     Ok(())
 }
 
-// One original-version lookup and snapshot scan per authorized project.
-// Index by project too: a task may since have moved to a different project.
-pub(crate) fn annotate(s: &Store, projects: &Value, rows: &mut [Value]) -> Result<(), Fault> {
+// Modern headers own their versions. Older snapshots have no header and
+// use their first member for ownership until pin_legacy runs.
+fn versions(s: &Store, project: &str, first: Option<&str>) -> Result<Vec<Value>, Fault> {
+    let mut q = s.db.prepare(
+        "SELECT t.baseline, t.data->>'name', t.data->>'now'
+         FROM snapshots t LEFT JOIN objects o ON o.id=t.object_id
+         WHERE (t.object_id='' AND t.data->>'project'=?1)
+            OR (t.data->>'project' IS NULL AND o.data->>'project'=?1
+                AND t.rowid=(SELECT min(rowid) FROM snapshots h WHERE h.baseline=t.baseline)
+                AND NOT EXISTS(SELECT 1 FROM snapshots h WHERE h.baseline=t.baseline AND h.object_id=''))
+         ORDER BY t.baseline=?2 DESC, (SELECT min(rowid) FROM snapshots h WHERE h.baseline=t.baseline)"
+    )?;
+    Ok(q.query_map(params![project, first], |r| {
+        let base: String = r.get(0)?;
+        let name = r.get::<_,Option<String>>(1)?.unwrap_or_else(||base.clone());
+        Ok(json!({"base":base,"name":name,"original":Some(base.as_str())==first,"now":r.get::<_,Option<String>>(2)?}))
+    })?.collect::<Result<_,_>>()?)
+}
+
+// Only inspect versions in the authorized view scope. Never probe an
+// arbitrary requested ID to distinguish unknown from inaccessible versions.
+pub(crate) fn annotate(
+    s: &Store,
+    projects: &Value,
+    rows: &mut [Value],
+    bases: &Value,
+) -> Result<Value, Fault> {
+    let mut catalog = json!({});
+    if !bases.is_null() && !bases.is_object() {
+        return Err(Fault::invalid());
+    }
     let mut stmt =
         s.db.prepare("SELECT object_id,data FROM snapshots WHERE baseline=? AND object_id<>''")?;
-    let mut originals = std::collections::HashMap::new();
+    let mut selected = std::collections::HashMap::new();
     for p in projects.as_array().ok_or_else(Fault::invalid)? {
         let project = text(p)?;
-        let Some(base) = original(s, project)? else {
+        let first = original(s, project)?;
+        let options = versions(s, project, first.as_deref())?;
+        let base = match bases.get(project) {
+            Some(v) => Some(text(v)?),
+            None => first.as_deref(),
+        };
+        if let Some(id) = base
+            && !options.iter().any(|v| v["base"] == id)
+        {
+            return Err(Fault::new("PROJECT_MISMATCH", "项目中没有这份基线"));
+        }
+        catalog[project] = Value::Array(options);
+        let Some(base) = base else {
             continue;
         };
         let mut items = std::collections::HashMap::new();
@@ -224,13 +285,13 @@ pub(crate) fn annotate(s: &Store, projects: &Value, rows: &mut [Value]) -> Resul
         while let Some(record) = cursor.next()? {
             items.insert(record.get::<_, String>(0)?, decode(record.get(1)?)?);
         }
-        originals.insert(project, items);
+        selected.insert(project, items);
     }
     for row in rows {
         if !matches!(row["kind"].as_str(), Some("task" | "milestone")) {
             continue;
         }
-        let Some(old) = originals
+        let Some(old) = selected
             .get(text(&row["project"])?)
             .and_then(|items| items.get(row["id"].as_str()?))
         else {
@@ -242,11 +303,18 @@ pub(crate) fn annotate(s: &Store, projects: &Value, rows: &mut [Value]) -> Resul
         if !old["end"].is_null() {
             let end = crate::calendar::date(&old["end"])?;
             for (key, out) in [("end", "delta"), ("actualEnd", "actualDelta")] {
-                if !row[key].is_null() {
-                    row[out] = json!((crate::calendar::date(&row[key])? - end).whole_days());
+                let date = if key == "end"
+                    && (row["summary"]["hasChildren"] == true || !row["parentRange"].is_null())
+                {
+                    &row["summary"]["range"][1]
+                } else {
+                    &row[key]
+                };
+                if !date.is_null() {
+                    row[out] = json!((crate::calendar::date(date)? - end).whole_days());
                 }
             }
         }
     }
-    Ok(())
+    Ok(catalog)
 }

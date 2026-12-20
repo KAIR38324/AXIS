@@ -87,3 +87,26 @@ fn automatic_past_share_does_not_extend_manual_parent() {
         json!(["2026-12-23", "2026-12-23"])
     );
 }
+
+#[test]
+fn scheduled_leaf_defaults_to_zero() {
+    let mut h = Lab::demo();
+    let stage = h.call("stage.create", json!({"project":"A","name":"装配"}))["id"].clone();
+    for name in ["已完成", "已排期", "未排期"] {
+        let id = h.call("task.create", json!({"parent":stage,"name":name}))["id"].clone();
+        if name != "未排期" {
+            h.call(
+                "resize",
+                json!({"id":id,"start":"2026-12-10","end":"2026-12-10"}),
+            );
+        }
+        if name == "已完成" {
+            h.call("complete", json!({"id":id}));
+        }
+    }
+    h.call(
+        "node.create",
+        json!({"parent":stage,"name":"交付","date":"2026-12-12"}),
+    );
+    assert_eq!(h.call("rollup", json!({"id":stage}))["progress"], 50);
+}

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type R
 import { createPortal } from 'react-dom'
 import { call, type Data } from './bridge'
 import { createAxis, iso, scaleOf, scales, serial, today, type Position, type Scale } from './axis'
+import { PlanBar } from './PlanBar'
 import type { Lane } from './TaskTree'
 
 type Day = { work: boolean; available: number | null }
@@ -108,7 +109,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
   return { header, tools, first, last, viewport, height, step, left, scroll, pan,
     calendar, detailed, dayAt, zoomAt, center, now, jump, anchor: position.anchor }
 }
-type Grid = ReturnType<typeof useTimeline>
+export type Grid = ReturnType<typeof useTimeline>
 
 function Controls({ grid }: { grid: Grid }) {
   const { step, jump, dayAt, center, now, zoomAt } = grid
@@ -207,15 +208,5 @@ function Header({ grid }: { grid: Grid }) {
 export function Timeline({ view }: { view: Data }): ReactElement {
   const { grid, row, markers } = view as { grid: Grid; row?: Lane; markers?: ReactElement[] }
   if (!row) return <Header grid={grid} />
-  const [start, end] = row.summary?.range ?? [row.start, row.end]
-  const x = (date: string) => grid.scroll + grid.left(serial(date))
-  const percent = row.summary?.progress ?? row.progress
-  return <>
-    {start || end ? <span className="time-span" data-testid={'bar-' + row.id} data-end={end}
-      title={[start, end].filter(Boolean).join(' – ')}
-      style={{ left: x(start ?? end!), width: x(end ?? start!) - x(start ?? end!) + grid.step }}>
-      {row.count > 0 && !row.expanded && percent != null && percent + '%'}
-    </span> : <span className="time-none" style={{ left: grid.scroll + 12 }}>未排期</span>}
-    {markers}
-  </>
+  return <><PlanBar item={{ grid, row }} />{markers}</>
 }

@@ -86,7 +86,7 @@ svg { display: block; flex: none }
 .axis-views small { margin-left: auto; color: var(--muted); text-align: center; min-width: 20px; line-height: 20px }
 .axis-views .run svg { color: #547fe5 }
 .axis-views .alert svg { color: #e9794d }
-.axis-views .alert small, .axis-values .late { background: #ffebe5; color: #b04522; border-radius: 6px }
+.axis-views .alert small { background: #ffebe5; color: #b04522; border-radius: 6px }
 .axis-profile { margin: 7px 12px 13px; border-top: 1px solid var(--border); padding: 17px 5px 6px 11px; gap: 10px; font: 650 13px/18px "Segoe UI",sans-serif }
 .axis-profile > svg { color: var(--violet); background: #e8e8ff; border-radius: 50%; width: 32px; height: 32px; padding: 7px }
 .axis-profile small { display: block; font-size: 11px; font-weight: 400; color: var(--muted) }
@@ -135,7 +135,6 @@ svg { display: block; flex: none }
 .axis-values { border-right: 1px solid #dfe3ed }
 .axis-values > div { height: 100%; align-content: center; text-align: center; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .axis-values span { display: inline-block; padding: 0 5px; min-width: 32px; font-size: 11.5px; line-height: 20px; font-weight: 550; border-radius: 6px }
-.axis-values .early { background: #e4f8f4; color: var(--green) }
 .axis-name { padding: 0 7px 0 16px; gap: 7px }
 .axis-head .axis-name { padding-left: 33px; justify-content: space-between }
 .axis-head .axis-name button { width: 24px; height: 28px }
@@ -193,7 +192,7 @@ svg { display: block; flex: none }
 .axis-lanes > [role=row] { width: 100% }
 .axis-sheet .axis-group { height: var(--group); background: #f7f8fd }
 .axis-sheet .axis-group .axis-name button { font-weight: 650 }
-.axis-group small { background: var(--iris); color: var(--violetDeep); padding: 1px 5px; border-radius: 5px }
+.axis-group small { background: var(--soft); color: var(--dark); padding: 1px 5px; border-radius: 5px }
 .axis-item .axis-name { gap: 5px }
 .axis-item .axis-name .axis-fold { flex: none; display: grid; place-items: center; width: 20px; height: 100%; color: var(--muted) }
 .axis-range, .axis-total, .axis-marker > button { display: flex; align-items: center; gap: 10px }
@@ -240,13 +239,85 @@ svg { display: block; flex: none }
 .rest, .rest i { background: #8187ab0d }
 .today { top: 35px; margin-left: -11px; width: 22px; height: 22px; color: white; background: var(--violet); border-radius: 7px }
 .today i { top: 28px; left: 11px; border-left: dashed 1px var(--violet); opacity: .76 }
-.time-span, .time-none { position: absolute }
-.time-span { height: 21px; background: #d9dcff; border-radius: 5px; color: var(--violetDeep); text-align: center }
-.time-none { color: var(--dim) }
+.time-none { position: absolute; color: var(--dim) }
 @container (max-width: 660px) {
   .axis-tools { overflow-x: auto }
   .axis-tools:has(.axis-menu) { overflow: visible }
   .scale-buttons { display: none }
   .axis-tools > button { padding: 0 5px }
   .axis-tools > b { min-width: 0 }
+}
+
+.axis-shell {
+  --base-border: rgba(134,148,169,.54); --base-fill: rgba(174,185,201,.19);
+  --tone: #7566ef; --dark: #5747cb; --soft: #f0eeff; --tint: #d7d0fd; --past: #9386f8;
+}
+.axis-item[data-phase="1"] { --tone: #16aa99; --dark: #077968; --soft: #e4f8f4; --tint: #acede2; --past: #43c2ae }
+.axis-item[data-phase="2"] { --tone: #4787f2; --dark: #2362c1; --soft: #eaf2ff; --tint: #c3dcff; --past: #629ef4 }
+.phase-folder { color: var(--tone) }
+.axis-values .phase-progress { display: flex; align-items: center; justify-content: end; margin-left: auto; gap: 8px; padding-right: 12px; font-size: 11.5px }
+.axis-values .phase-progress i { display: block; height: 5px; width: 56px; background: #e5e7f0; border-radius: 3px }
+.axis-values .phase-progress i i { background: var(--tone) }
+.axis-values .late, .plan-label .late { background: #ffefe6; color: #b64a22 }
+.axis-values .early, .plan-label .early { background: #e3f8f1; color: #08755b }
+.plan-bracket, .plan-bar, .plan-node, .plan-old-node, .plan-label, .plan-base, .plan-join { position: absolute }
+.plan-bracket { height: 8px; border: 2px solid var(--tone); border-bottom: 0; border-radius: 4px 4px 0 0; opacity: .83; margin-top: 5px }
+.plan-base, .plan-old-node, .plan-join, .plan-label { pointer-events: none }
+.plan-base { height: calc(var(--bar) + 4px) }
+.gantt .axis-item .axis-range { isolation: isolate }
+.gantt .axis-range:has(.axis-marker .axis-menu) { z-index: 3 }
+.axis-range .plan-base { z-index: 1 }
+.plan-base rect { width: calc(100% - 1px); height: calc(100% - 1px); fill: var(--base-fill); stroke: var(--base-border); stroke-width: 1px }
+.plan-base.dash rect { stroke-dasharray: 3 4 }
+.plan-base.line { height: 3px; border-radius: 3px; background: #a3acc1 }
+.axis-range .plan-base.line { top: calc(50% + var(--bar)/2 + 2px) }
+.plan-base.line rect { display: none }
+.plan-join { border-top: 1px dashed var(--base-border) }
+.plan-label { font-size: 11.5px; display: flex; gap: 6px; align-items: center; color: var(--body) }
+.plan-label span { padding: 2px 5px; border-radius: 6px }
+.plan-node + .plan-label { font-size: 12px; font-weight: 600 }
+.plan-bar, .plan-node { cursor: grab; touch-action: none; transition: none }
+.plan-bar:active, .plan-node:active { transform: none; cursor: grabbing }
+.plan-bar, .plan-bar:hover { background: var(--tint); height: var(--bar); border-radius: 6px; color: var(--ink,white) }
+.plan-bar { transition: scale .15s var(--ease) }
+.plan-bar:hover { scale: 1 1.08 }
+.plan-bar[style*="--tone"] { box-shadow: inset 0 0 0 1px #20243a3d }
+.plan-fill { pointer-events: none; position: absolute; left: 0; height: 100%; background: var(--tone); border-radius: inherit }
+.plan-bar[data-complete=true] .plan-fill { background: var(--past) }
+.plan-bar b, .plan-bar svg { position: absolute; pointer-events: none; z-index: 2 }
+.plan-bar b { left: 0; font-size: 11px; text-shadow: 0 1px 2px #20243a55 }
+.plan-bar [data-edge] { z-index: 2; width: 7px; position: absolute; height: 100%; cursor: ew-resize; opacity: 0; transition: opacity .12s }
+.plan-bar [data-edge=l] { left: 0 }
+.plan-bar [data-edge=r] { right: 0 }
+.plan-bar [data-edge]::before { content: ''; height: 40%; border-left: 2px solid #ffffffc9 }
+.plan-bar:hover [data-edge] { opacity: 1 }
+.plan-node, .plan-node:hover, .plan-old-node { background: transparent; display: grid; place-items: center; width: 22px; height: 22px }
+.plan-node i, .plan-old-node i { transform: rotate(45deg); border-radius: 2.5px; width: 12px; height: 12px; pointer-events: none }
+.plan-node i { transition: scale .18s var(--ease); background: #ee9648 }
+.plan-node[data-same=true] i { border: 2px solid white; box-shadow: 0 0 0 1px var(--base-border) }
+.plan-node:hover i { scale: 1.18 }
+.plan-old-node i { border: 1px solid var(--base-border); background: var(--base-fill) }
+.plan-key i { width: 18px; height: 9px; border-radius: 3px; background: linear-gradient(90deg,#16aa99 54%,#acede2 54%) }
+.base-key .plan-base { position: static; width: 19px }
+.base-key .plan-base:not(.line) { height: 11px }
+.base-key, .base-toggle span { max-width: 135px; overflow: hidden; text-overflow: ellipsis }
+.axis-tools .base-menu { width: 228px; max-height: min(70vh,500px); overflow: auto; white-space: normal }
+.base-menu h3 { font-size: 12px; margin: 7px 10px; color: var(--muted) }
+.base-menu hr { border: 0; border-bottom: 1px solid var(--border); margin: 8px }
+.base-menu input, .base-menu select { width: calc(100% - 16px); margin: 4px 8px; padding: 6px; background: white; color: var(--text); border: 1px solid var(--border); border-radius: 7px }
+.base-menu p { font-size: 12px; margin: 8px; color: var(--muted) }
+.base-menu > button { justify-content: start; gap: 10px }
+.base-menu button svg:nth-of-type(2) { margin-left: auto }
+.base-menu em { font-style: normal; text-overflow: ellipsis; overflow: hidden }
+.base-menu .form-actions { margin: 10px 4px 5px; gap: 4px }
+.base-menu .form-actions button { flex: 1; justify-content: center }
+.base-menu .primary { color: white }
+.base-styles { display: flex; padding: 3px; background: #f2f3f8; border-radius: 9px; margin: 5px }
+.axis-shell .base-styles button { flex: 1; height: 29px; min-height: 0; padding: 0 8px; background: none; justify-content: center; font-size: 12px; color: var(--muted) }
+.axis-shell .base-styles button[aria-pressed=true] { color: var(--violetDeep); font-weight: 600; background: white; box-shadow: 0 1px 4px #24294825; border-radius: 7px }
+@container (max-width: 790px) {
+  .axis-values .phase-progress i { width: 26px }
+}
+@container (max-width: 540px) {
+  .axis-footer span:is(.plan-key,.base-key) { display: none }
 }

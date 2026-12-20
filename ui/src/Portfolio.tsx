@@ -3,11 +3,12 @@ import { serial } from './axis'
 import { Timeline, runway, useTimeline } from './Timeline'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
+import { Deviation } from './PlanBar'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
 
 export const columns = [
   { name: '负责人', width: 53 }, { name: '结束日', width: 53 }, { name: '偏差', width: 58 },
-  { name: '开始日', width: 66 }, { name: '完成度', width: 66 },
+  { name: '开始日', width: 66 }, { name: '完成度', width: 66 }, { name: '实际差值', width: 76 },
 ]
 
 type Sheet = {
@@ -137,12 +138,16 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const diff = row && delta(row)
     const date = (value?: string) => value ? value.slice(5).replace('-', '/') : '—'
     const values = row && [row.owner, date(row.summary?.range?.[1] ?? row.end),
-      diff == null ? '—' : !diff ? '0' : <span className={diff > 0 ? 'late' : 'early'}>{diff > 0 && '+'}{diff} 天</span>,
-      date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%']
+      <Deviation days={diff} />,
+      date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%',
+      <Deviation days={row.actualDelta} />]
+    const summary = gantt && row && isGroup(row) && all
     const cells = <div role="presentation" className="axis-values"
       style={{ width: other, marginLeft: split && row ? -fieldOffset : 0,
         ...(!all && gantt && !split ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
-      {columns.map((c, i) => visible[i] &&
+      {summary ? <div className="phase-progress">
+        {row.summary?.progress == null ? '—' : <><i><i style={{ width: progress(row) + '%' }} /></i>{progress(row)}%</>}
+      </div> : columns.map((c, i) => visible[i] &&
         <div key={c.name} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }}>
           {values ? values[i] ?? '—' : c.name}</div>)}
     </div>
@@ -186,7 +191,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const range = row?.summary?.range ?? [row?.start, row?.end]
     const span = [...new Set(range.filter(Boolean))].join(' – ') || '未排期'
     const percent = row?.summary?.progress ?? row?.progress
-    return <div role="row" key={row?.id ?? 'head'} data-task={row?.id}
+    return <div role="row" key={row?.id ?? 'head'} data-task={row?.id} data-phase={row?.phase}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       aria-selected={row && row.id === selected} tabIndex={row ? -1 : undefined}
       onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
@@ -203,7 +208,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                   setPopup('')
                   remember(new Map(choices).set(row.id, !row.expanded))
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
-            {structural ? <Mark id="folder" size={19} /> :
+            {row.kind === 'stage' ? <svg width="17" height="16" viewBox="0 0 18 16" aria-hidden="true" className="phase-folder">
+              <path fill="currentColor" opacity=".5" d="M.5 4Q.5 1 3 1h4l2 2h6q2.5 0 2.5 3v6H.5Z" />
+              <rect x=".5" y="4.5" width="17" height="10" rx="2.5" fill="currentColor" />
+            </svg> : structural ? <Mark id="folder" size={19} /> :
               milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
               progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}

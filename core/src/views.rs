@@ -502,14 +502,20 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
             .as_object()
             .is_none_or(|filters| filters.iter().all(|(k, w)| matches_value(value(row, k), w)))
     });
-    if r["args"]["compare"] == true
+    let versions = if r["args"]["compare"] == true
         && matches!(
             v["kind"].as_str().unwrap_or("gantt"),
             "gantt" | "table" | "milestones"
-        )
-    {
-        crate::baseline::annotate(s, &projects, &mut rows)?;
-    }
+        ) {
+        Some(crate::baseline::annotate(
+            s,
+            &projects,
+            &mut rows,
+            &r["args"]["bases"],
+        )?)
+    } else {
+        None
+    };
     rows.sort_by(|a, b| {
         for &(key, desc) in &sort {
             let cmp = compare(value(a, key), value(b, key));
@@ -535,6 +541,9 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
     let mut result = json!({"projects":projects,"config":v,"range":range,"rows":rows,"count":rows.len(),"minutes":minutes,"groups":grouped,"selected":selected});
     if r["args"]["portfolio"] == true {
         result["totals"] = totals;
+    }
+    if let Some(versions) = versions {
+        result["versions"] = versions;
     }
     Ok(result)
 }
