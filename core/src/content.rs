@@ -180,6 +180,15 @@ pub fn content(s: &Store, req: &Value) -> Result<Value, Fault> {
                 refs.push(info)
             }
             doc["references"] = json!(refs);
+            // Derived only on read. Blocks remain the single editable representation.
+            let mut text = Vec::new();
+            visit(&doc["blocks"], &mut |block| {
+                if let Some(part) = block["text"].as_str() {
+                    text.push(part.to_owned());
+                }
+                Ok(())
+            })?;
+            doc["text"] = json!(text.join("\n"));
             doc["logs"] = row.get("logs").cloned().unwrap_or_else(|| json!([]));
             return Ok(doc);
         }

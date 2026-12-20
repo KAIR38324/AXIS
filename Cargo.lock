@@ -102,6 +102,7 @@ name = "axis-desktop"
 version = "0.1.0"
 dependencies = [
  "axis-core",
+ "base64 0.23.1",
  "rusqlite",
  "serde",
  "serde_json",

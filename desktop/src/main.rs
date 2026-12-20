@@ -12,6 +12,14 @@ use tauri::{
 fn folder(
     owner: Option<windows::Win32::Foundation::HWND>,
 ) -> windows::core::Result<Option<PathBuf>> {
+    pick(owner, true)
+}
+
+#[cfg(windows)]
+fn pick(
+    owner: Option<windows::Win32::Foundation::HWND>,
+    directory: bool,
+) -> windows::core::Result<Option<PathBuf>> {
     use windows::Win32::{Foundation::ERROR_CANCELLED, System::Com::*, UI::Shell::*};
     // SAFETY: initialize and release COM on this same thread. Show is modal,
     // the owner is the invoking WebView, and the returned name uses CoTaskMem.
@@ -22,7 +30,11 @@ fn folder(
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             picker.SetOptions(
                 picker.GetOptions()?
-                    | FOS_PICKFOLDERS
+                    | if directory {
+                        FOS_PICKFOLDERS
+                    } else {
+                        FOS_FILEMUSTEXIST
+                    }
                     | FOS_FORCEFILESYSTEM
                     | FOS_PATHMUSTEXIST
                     | FOS_DONTADDTORECENT
@@ -69,10 +81,10 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
         // Keep the editor frozen until the switch finishes. A previous ui.draft
         // may have failed, so re-read the same live inputs as native quit.
         #[cfg(windows)]
-        if req["op"] == "folder.pick" {
-            return match folder(window.hwnd().ok()) {
+        if req["op"] == "folder.pick" || req["op"] == "file.pick" {
+            return match pick(window.hwnd().ok(), req["op"] == "folder.pick") {
                 Ok(path) => json!({"path":path}),
-                Err(_) => json!({"code":"FOLDER","message":"无法打开文件夹选择器，请重试。"}),
+                Err(_) => json!({"code":"FOLDER","message":"无法打开选择器，请重试。"}),
             };
         }
         let login = req["op"] == "login";

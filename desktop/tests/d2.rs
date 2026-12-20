@@ -4,6 +4,46 @@ use serde_json::json;
 use support::Rig;
 
 #[test]
+fn clipboard_files_are_managed_and_do_not_escape_the_import_directory() {
+    let mut r = Rig::demo();
+    for name in ["../outside.png", r"..\outside.png", "D:outside", ".", ""] {
+        assert_eq!(
+            r.call(
+                "attachment.import",
+                json!({"id":"E","name":name,"bytes":"QUJD"})
+            )["code"],
+            "INVALID"
+        );
+    }
+    let a = r.call(
+        "attachment.import",
+        json!({"id":"E","name":"图纸.txt","bytes":"QUJD"}),
+    );
+    assert_eq!(a["mode"], "managed");
+    let doc = r.call("attachment.list", json!({"id":"E"}));
+    assert!(
+        doc["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["ref"] == a["ref"] && f["available"] == true)
+    );
+    assert_eq!(
+        r.call("attachment.image", json!({"id":"E","ref":a["ref"]}))["code"],
+        "INVALID"
+    );
+    r.call(
+        "document.stage",
+        json!({"id":"E","blocks":[{"type":"paragraph","text":"检查图纸"}]}),
+    );
+    r.call("hide", json!({}));
+    assert_eq!(
+        r.call("document.get", json!({"id":"E"}))["text"],
+        "检查图纸"
+    );
+}
+
+#[test]
 fn reopening_a_task_never_activates_the_window() {
     let mut r = Rig::demo();
     r.call("complete", json!({"id":"E"}));

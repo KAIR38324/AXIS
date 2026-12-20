@@ -98,6 +98,12 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+      if (view.startsWith('editor-')) {
+        await page.getByTestId('row-'+view.slice(7)).locator('.task-name').click()
+        await page.getByRole('button',{name:'打开完整页'}).click()
+        await expect(page.getByTestId('body')).toBeEditable()
+        return
+      }
           if (view === 'sixHours' || view === 'today') {
             await expect(page.getByTestId('row-T2')).toBeVisible()
             const date = '2026-12-21'

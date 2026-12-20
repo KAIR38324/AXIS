@@ -10,6 +10,7 @@ use uuid::Uuid;
 #[cfg(windows)]
 mod activation;
 pub mod backup;
+mod clipboard;
 pub mod lifecycle;
 pub mod preferences;
 pub mod restore;
@@ -231,6 +232,9 @@ impl Host {
                 Ok(json!({"draft":self.lifecycle.draft}))
             }
             "document.stage" => lifecycle::stage(self, req),
+            "document.discard" => lifecycle::discard(self, &req),
+            "attachment.import" => clipboard::import(self, req),
+            "attachment.image" => clipboard::image(self, &req["args"]),
             "document.flush" => {
                 lifecycle::flush(self)?;
                 Ok(json!({"pending":false,"revision":self.store.revision()?}))

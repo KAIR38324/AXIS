@@ -50,6 +50,22 @@ pub(crate) fn stage(host: &mut Host, mut req: Value) -> Result<Value, Fault> {
     Ok(json!({"pending":true}))
 }
 
+pub(crate) fn discard(host: &mut Host, req: &Value) -> Result<Value, Fault> {
+    let id = &req["args"]["id"];
+    if !id.is_string()
+        || req["revision"] != host.store.revision()?
+        || host
+            .lifecycle
+            .pending
+            .as_ref()
+            .is_some_and(|p| &p["args"]["id"] != id)
+    {
+        return Err(Fault::new("CONFLICT", "内容已经变更，请重新核对最新正文"));
+    }
+    host.lifecycle.pending = None;
+    Ok(json!({"pending":false}))
+}
+
 pub fn flush(host: &mut Host) -> Result<(), Fault> {
     if let Some(req) = host.lifecycle.pending.clone() {
         let reply = host.command(req)?;

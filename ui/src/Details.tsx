@@ -5,6 +5,8 @@ import {Icon,Mark} from './Marks'
 import type {Task,Project} from './TaskTree'
 import type {Choices} from './Baselines'
 import './details.css'
+import {Editor} from './Editor'
+import {flush} from './SaveQueue'
 
 type Row=Task & {minutes?:number;actualEnd?:string;completed?:boolean;dependencies?:string[];bind?:string;
   edge?:string;status?:string;priority?:string;parentProgress?:number;parentRange?:string[];revision:number}
@@ -118,6 +120,7 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
   const [retry,reload]=useState(0)
   const [note,write]=useState('')
   const [confirm,ask]=useState(false)
+  const [full,expand]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const revision=useRef(0)
   const queue=useRef(Promise.resolve(true))
@@ -140,9 +143,9 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
       }catch(e){if(version===token) fail((e as Error).message)}
     }
     void refresh()
-    const off=subscribe(()=>{if(!saving.current)void refresh()})
+    const off=subscribe(()=>{if(!full&&!saving.current)void refresh()})
     return ()=>{++token;off()}
-  },[current,bases,retry])
+  },[current,bases,retry,full])
   const data=record?.row.id===current?record:undefined
   const row=data?.row
   const project=projects.find(p=>p.id===(row?.project??current))
@@ -175,11 +178,18 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
     if(busy)return
     setStack(s=>next?[...s,next]:s.slice(0,-1));fail('')
   }
-  return <dialog className="details" ref={dialog} aria-label="任务详情"
-    onCancel={e=>{e.preventDefault();if(confirm)ask(false);else leave()}}>
+  function compact(){
+    if(dialog.current?.querySelector('[data-importing]'))return
+    void flush(current).then(()=>expand(false)).catch(()=>{})
+  }
+  return <dialog className={full?'details full-page':'details'} ref={dialog} aria-label="任务详情"
+    onCancel={e=>{e.preventDefault();if(full)compact();else if(confirm)ask(false);else leave()}}>
+    {full?<Editor key={current} id={current} projects={projects} back={compact} navigate={jump}/>:<>
     <header>{stack.length>1&&<button aria-label="返回上一项" onClick={()=>jump()}>‹</button>}
       {project&&<Mark id={project.icon} size={22}/>}<span title={path.join(' / ')}>{[project?.name,...path].filter(Boolean).join(' / ')}</span>
-      {busy&&<small>保存中…</small>}<button aria-label="关闭详情" onClick={leave}><Icon id="close"/></button>
+      {busy&&<small>保存中…</small>}
+      <button aria-label="打开完整页" disabled={busy} onClick={()=>{if(note.trim())fail('请先写入日志或清空草稿。');else expand(true)}}><Icon id="expand" size={15}/>打开完整页</button>
+      <button aria-label="关闭详情" onClick={leave}><Icon id="close"/></button>
     </header>
     {error&&<p role="alert">{error}<button onClick={()=>{fail('');reload(n=>n+1)}}>重新读取</button></p>}
     {confirm&&<div className="detail-confirm">尚有未写入的日志。<button onClick={()=>ask(false)}>继续编辑</button>
@@ -212,5 +222,6 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
       <button className="primary" disabled={busy} data-testid={(row.completed?'reopen-':'complete-')+current}
         onClick={()=>void save(row.completed?'reopen':'complete',{})}>
         <Icon id="check" size={15}/>{row.completed?'重新打开':'完成整项'}</button></footer>}
+    </>}
   </dialog>
 }
