@@ -19,8 +19,12 @@ export function useComparison() {
   })
   const [hidden, hide] = useState(false)
   const [bases, setBases] = useState<Choices>({})
+  const [lastWrite, setLastWrite] = useState(0)
   useEffect(() => subscribe(event => {
-    if (event.opId === 'restore') setBases({})
+    if (event.opId === 'restore' || event.opId === 'move') {
+      setBases({})
+      setLastWrite(0)
+    }
   }), [])
   function change(next: Style) {
     setStyle(next)
@@ -35,7 +39,7 @@ export function useComparison() {
     })
     hide(false)
   }
-  return { style, hidden, change, hide, bases, compare }
+  return { style, hidden, change, hide, bases, compare, lastWrite, setLastWrite }
 }
 
 export const Appearance = createContext<ReturnType<typeof useComparison> | null>(null)
@@ -67,7 +71,8 @@ export function Baselines({ project, groups = [], rows = [], versions = {}, revi
   const [target, setTarget] = useState(rows.find(r => r.id === selected)?.project)
   const id = groups.find(g => g.id === target)?.id ?? groups[0]?.id ?? project
   const options = versions[id] ?? []
-  const { hidden, bases, compare, hide } = useAppearance()
+  const { hidden, bases, compare, hide, lastWrite, setLastWrite } = useAppearance()
+  const refreshing = revision == null || revision < lastWrite
   const base = bases[id]
   const original = options.find(v => v.original)
   const missing = rows.filter(r => r.project === id && !r.baseline &&
@@ -94,6 +99,8 @@ export function Baselines({ project, groups = [], rows = [], versions = {}, revi
         { revision: confirmedRevision, base: original?.base, id: new FormData(e.currentTarget).get('item') } :
         { revision: confirmedRevision, project: id, name: snapshot ? name.trim() : '原始基线' })
       if (result.code) throw new Error(String(result.message ?? '保存失败'))
+      // The write acknowledgment can arrive before the updated project catalog.
+      setLastWrite(Number(result.revision))
       setAction('')
       setName('')
     } catch (err) {
@@ -138,10 +145,11 @@ export function Baselines({ project, groups = [], rows = [], versions = {}, revi
       <h3>基线样式</h3>
       <BaselineStyles />
       <hr />
-      {!original && <button onClick={() => begin('freeze')}><Icon id="lock" size={15} />冻结原始基线</button>}
+      {refreshing && <p role="status">正在更新基线…</p>}
+      {!original && !refreshing && <button onClick={() => begin('freeze')}><Icon id="lock" size={15} />冻结原始基线</button>}
       {original && !base && missing.length > 0 &&
-        <button onClick={() => begin('supplement')}><Icon id="add" size={15} />补录单项</button>}
-      <button onClick={() => begin('snapshot')}><Icon id="add" size={15} />冻结当前快照</button>
+        <button disabled={refreshing} onClick={() => begin('supplement')}><Icon id="add" size={15} />补录单项</button>}
+      <button disabled={refreshing} onClick={() => begin('snapshot')}><Icon id="add" size={15} />冻结当前快照</button>
     </>}
   </div>
 }

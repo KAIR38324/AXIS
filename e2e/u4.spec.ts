@@ -46,6 +46,37 @@ test('u4 appearance and comparison', async ({ page, w }) => {
   expect((await w.call('compare', { id: 'T2' })).delta).toBe(1)
 })
 
+test('u4 waits for the saved version before allowing another freeze', async ({ page, w }) => {
+  await w.open('mixTree')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('对比基线').click()
+  await page.getByLabel('对比项目').selectOption('B')
+  await button('冻结原始基线').click()
+  await page.evaluate(() => {
+    const host = window as unknown as { axisDispatch(req: { op: string }): Promise<unknown> }
+    const send = host.axisDispatch
+    host.axisDispatch = async req => {
+      const reply = await send(req)
+      if (req.op === 'view.read') {
+        host.axisDispatch = send
+        await new Promise<void>(resolve => {
+          window.addEventListener('release-view', () => resolve(), { once: true })
+          document.body.dataset.delayed = 'true'
+        })
+      }
+      return reply
+    }
+  })
+  await button('确认冻结').click()
+  await expect(page.locator('body')).toHaveAttribute('data-delayed', 'true')
+  await expect(button('确认冻结')).toHaveCount(0)
+  await expect(button('冻结原始基线')).toHaveCount(0)
+  await page.getByLabel('对比项目').selectOption('A')
+  await expect(button('补录单项')).toBeDisabled()
+  await page.evaluate(() => window.dispatchEvent(new Event('release-view')))
+  await expect(button('补录单项')).toBeEnabled()
+})
+
 test('u4 freeze, supplement once and compare named snapshots per project', async ({ page, w }) => {
   await w.open('mixTree')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
