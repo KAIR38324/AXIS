@@ -1,4 +1,4 @@
-import { test as base, chromium, expect } from '@playwright/test'
+import { test as base, expect } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
@@ -9,6 +9,7 @@ import type { Args, Change, Data } from '../ui/src/bridge'
 export { expect }
 
 interface Workspace {
+  hold(op: string): { pending: Promise<void>; release(): void }
   open(view: string): Promise<void>
   call(op: string, args: Args): Promise<Data>
   drag(id: string, days: number, mode: string): Promise<Data>
@@ -22,11 +23,9 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
       process.platform === 'win32' ? 'ui_driver.exe' : 'ui_driver'))
   }, { scope: 'worker' }],
 
-  context: async ({ baseURL, timezoneId }, use, info) => {
-    const context = await chromium.launchPersistentContext(info.outputPath('profile'), {
-      baseURL, timezoneId, channel: 'chrome', headless: true, serviceWorkers: 'block',
-      args: ['--disable-background-networking', '--disable-sync', '--no-first-run'],
-    })
+  context: async ({ browser, baseURL, timezoneId }, use) => {
+    // Reuse only the browser process. Every test has fresh cookies, storage and Host.
+    const context = await browser.newContext({ baseURL, timezoneId, serviceWorkers: 'block' })
     try {
       await context.route('**/*', route => new URL(route.request().url()).origin === baseURL
         ? route.continue() : route.abort())
@@ -47,11 +46,13 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
     const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
     // One request at a time so a subscription refresh cannot steal another reply.
     let pending = Promise.resolve()
+    const gates = new Map<string, () => Promise<void>>()
     function dispatch(req: Data) {
       const next = pending.then(async () => {
         child.stdin.write(JSON.stringify(req) + '\n')
         const line = await lines.next()
         if (line.done) throw new Error('Host driver closed')
+        await gates.get(String(req.op))?.()
         return JSON.parse(line.value) as Reply
       })
       pending = next.then(() => {}, () => {})
@@ -85,6 +86,14 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         return (await import(path)).call(op, args)
       }, [op, args] as const)
       await use({
+        hold(op) {
+          let release!: () => void
+          const wait = new Promise<void>(resolve => { release = resolve })
+          const pending = new Promise<void>(resolve => {
+            gates.set(op, () => { gates.delete(op); resolve(); return wait })
+          })
+          return { pending, release }
+        },
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()

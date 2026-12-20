@@ -1,5 +1,19 @@
 import { test, expect } from './fixtures'
 
+test('overview cannot move under the pointer while the project rail loads', async ({ page, w }) => {
+  const gate = w.hold('view.read')
+  const overview = page.getByRole('button', { name: '全部项目' })
+  try {
+    await page.goto('/')
+    await gate.pending
+    expect(await overview.isDisabled()).toBe(true)
+  } finally {
+    gate.release()
+  }
+  await overview.click()
+  await expect(page.getByRole('button', { name: '选择项目' })).toBeVisible()
+})
+
 test('u2', async ({ page, w }, info) => {
   await w.open('mixTree')
   const id = (key: string) => page.getByTestId(key)

@@ -254,6 +254,7 @@ export function Shell(): ReactElement {
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
           aria-pressed={p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
         <button className="axis-space overview" aria-label="全部项目" title="全部项目" aria-pressed={project === '*'}
+          disabled={revision === undefined && projects.length === 0}
           onClick={() => chooseProject('*')}><Icon id="layers" size={20} /></button>
         <button className="add-project" aria-label="新建项目" title="新建项目" onClick={createProject}><Icon id="add" size={20} /></button>
       </nav>
