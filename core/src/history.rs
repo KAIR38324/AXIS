@@ -39,6 +39,20 @@ pub(crate) fn authorize_target(s: &Store, c: &Context, req: &Value) -> Result<()
         return Err(Fault::new("IRREVERSIBLE", "不能跨工作区撤销或重做"));
     }
     commit::check_impact(c, &e["draft"])?;
+    if c.origin == "mcp" {
+        let required = match e["op"].as_str().unwrap_or_default() {
+            "field.define" | "field.edit" | "field.convert" | "field.archive" | "template.save"
+            | "template.apply" => Some("structure"),
+            "attachment.add" | "attachment.remove" | "attachment.relink" => Some("files"),
+            "override" | "calendar.set" | "allocate" | "lock" | "unlock" | "block.set"
+            | "block.remove" | "daily.check" | "actual.add" | "actual.correct" | "timer.start"
+            | "timer.stop" => Some("calendar"),
+            _ => None,
+        };
+        if required.is_some_and(|scope| !c.scopes.iter().any(|s| s == scope || s == "*")) {
+            return Err(Fault::new("FORBIDDEN", "没有操作权限"));
+        }
+    }
     for id in e["draft"]["affected"]
         .as_array()
         .ok_or_else(Fault::storage)?

@@ -3,6 +3,7 @@ mod grants;
 #[cfg(windows)]
 mod pipe;
 mod query;
+mod write;
 use axis_core::{Context, Fault, Store, execute};
 use grants::Grants;
 #[cfg(windows)]
@@ -105,6 +106,7 @@ impl Service {
         }
         match tool.kind {
             catalog::Kind::Read => query::query(s, c, tool.op, args),
+            catalog::Kind::Write => write::write(s, c, tool, args),
             _ => Err(Fault::new("UNAVAILABLE", "该功能不可用")),
         }
     }

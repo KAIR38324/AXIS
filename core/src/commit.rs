@@ -434,6 +434,9 @@ pub(crate) fn commit(
     }
     result["opId"] = json!(op_id);
     result["revision"] = json!(revision);
+    if c.origin == "mcp" {
+        result["affected"] = change["affected"].clone();
+    }
     let event = json!({"actor":c.actor,"workspace":c.workspace,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"reason":reason,"draft":change});
     tx.execute("UPDATE workspace SET revision=?", [revision])?;
     tx.execute(

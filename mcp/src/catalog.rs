@@ -63,7 +63,7 @@ tools![
  ("node_detach","node.detach",Write,"write","日期和关系","取消绑定","id"),
  ("node_move","node.move",Write,"write","日期和关系","移动里程碑","id date"),
  ("node_edit","node.edit",Write,"write","日期和关系","编辑里程碑","id name"),
- ("dependency_set","dependency.set",Write,"write","日期和关系","设置依赖","id target ?remove"),
+ ("dependency_set","dependency.set",Write,"write","日期和关系","设置依赖","id target ?enabled"),
  ("compare","compare",Read,"read","计划快照","比较基线","id base"),
  ("freeze","freeze",Write,"baseline","计划快照","冻结原始基线","project base"),
  ("snapshot","snapshot",Write,"baseline","计划快照","保存快照","project base name"),
@@ -149,7 +149,7 @@ impl Tool {
                 "available" | "offset" | "length" | "count" | "limit" | "weekStart" | "days"
                 | "minutes" | "min" | "progress" => json!({"type":"integer"}),
                 "work" | "browse" | "includeAttachments" | "includeExternal"
-                | "includeArchived" | "inherit" | "remove" | "settings" | "reset" => {
+                    | "includeArchived" | "inherit" | "enabled" | "settings" | "reset" => {
                     json!({"type":"boolean"})
                 }
                 "confirm" if self.op == "shift" => json!({"type":"boolean"}),

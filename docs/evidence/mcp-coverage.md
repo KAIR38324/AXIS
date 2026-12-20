@@ -45,7 +45,7 @@
 | 日期和关系 | `node_detach` | `node.detach` | id | write | 取消绑定 · 提交并记录历史 |
 | 日期和关系 | `node_move` | `node.move` | id date | write | 移动里程碑 · 提交并记录历史 |
 | 日期和关系 | `node_edit` | `node.edit` | id name | write | 编辑里程碑 · 提交并记录历史 |
-| 日期和关系 | `dependency_set` | `dependency.set` | id target ?remove | write | 设置依赖 · 提交并记录历史 |
+| 日期和关系 | `dependency_set` | `dependency.set` | id target ?enabled | write | 设置依赖 · 提交并记录历史 |
 | 计划快照 | `compare` | `compare` | id base | read | 比较基线 · 只读 |
 | 计划快照 | `freeze` | `freeze` | project base | baseline | 冻结原始基线 · 只追加，保持承诺 |
 | 计划快照 | `snapshot` | `snapshot` | project base name | baseline | 保存快照 · 只追加，保持承诺 |
