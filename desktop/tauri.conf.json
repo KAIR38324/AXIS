@@ -1,0 +1,24 @@
+{
+  "productName": "AXIS",
+  "identifier": "local.axis.desktop",
+  "version": "0.1.0",
+  "build": {
+    "features": ["custom-protocol"],
+    "beforeBuildCommand": "pnpm build",
+    "beforeDevCommand": { "script": "pnpm build", "wait": true },
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "capabilities": [{
+        "identifier": "main-events",
+        "windows": ["main"],
+        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+      }]
+    }
+  },
+  "bundle": {
+    "icon": ["icons/icon.ico", "icons/icon.png"]
+  }
+}

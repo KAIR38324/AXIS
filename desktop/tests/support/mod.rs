@@ -1,0 +1,78 @@
+#![allow(dead_code)]
+#[path = "../../../core/tests/support/mod.rs"]
+mod core_fixture;
+
+use axis_desktop::Host;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+pub struct Rig {
+    hosts: Vec<Host>,
+    path: PathBuf,
+    now: Arc<Mutex<OffsetDateTime>>,
+    fail_receipt: bool,
+    _root: tempfile::TempDir,
+}
+
+impl Rig {
+    pub fn demo() -> Self {
+        let (root, path) = core_fixture::Lab::demo().into_fixture();
+        let now = Arc::new(Mutex::new(
+            OffsetDateTime::parse("2026-12-21T08:00:00+08:00", &Rfc3339).unwrap(),
+        ));
+        let mut r = Self {
+            hosts: vec![],
+            path,
+            now,
+            fail_receipt: false,
+            _root: root,
+        };
+        r.launch();
+        r
+    }
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+    pub fn host(&mut self) -> &mut Host {
+        &mut self.hosts[0]
+    }
+    fn launch(&mut self) {
+        let clock = self.now.clone();
+        match Host::open_with_clock(&self.path, move || *clock.lock().unwrap()) {
+            Ok(host) => self.hosts.push(host),
+            Err(e) => assert_eq!(e.code, "ALREADY_OPEN"),
+        }
+    }
+    pub fn advance_days(&mut self, n: u32) {
+        *self.now.lock().unwrap() += time::Duration::days(n.into());
+    }
+    pub fn fail(&mut self, point: &str) {
+        assert_eq!(point, "receipt");
+        self.fail_receipt = true;
+    }
+    pub fn call(&mut self, op: &str, mut args: Value) -> Value {
+        if op == "host.launch" {
+            self.launch();
+            return json!({"workspace":self.path,"writers":self.hosts.len()});
+        }
+        let inject = std::mem::take(&mut self.fail_receipt).then(|| {
+            let db = rusqlite::Connection::open(self.path.join("axis.sqlite")).unwrap();
+            db.execute_batch("CREATE TRIGGER fail_receipt BEFORE INSERT ON receipts BEGIN SELECT RAISE(ABORT, 'receipt'); END;").unwrap();
+            db
+        });
+        let mut req = json!({"op":op});
+        for field in ["key", "revision"] {
+            if let Some(value) = args.as_object_mut().and_then(|a| a.remove(field)) {
+                req[field] = value;
+            }
+        }
+        req["args"] = args;
+        let result = self.host().dispatch(req);
+        if let Some(db) = inject {
+            db.execute_batch("DROP TRIGGER fail_receipt").unwrap();
+        }
+        result
+    }
+}

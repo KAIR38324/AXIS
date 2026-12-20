@@ -5,6 +5,7 @@ use std::path::Path;
 
 pub struct Store {
     pub(crate) session: String,
+    pub(crate) change: Option<Value>,
     pub(crate) root: std::path::PathBuf,
     pub(crate) db: Connection,
 }
@@ -35,11 +36,16 @@ impl Store {
         tx.commit()?;
         let store = Self {
             session,
+            change: None,
             db,
             root: dir.canonicalize().map_err(|_| Fault::storage())?,
         };
         let _ = crate::trash::cleanup(&store);
         Ok(store)
+    }
+    /// Change produced by the last execute call. Replays, reads and errors produce none.
+    pub fn take_change(&mut self) -> Option<Value> {
+        self.change.take()
     }
     pub fn revision(&self) -> Result<i64, Fault> {
         Ok(self

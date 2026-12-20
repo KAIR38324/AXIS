@@ -37,6 +37,10 @@ impl Lab {
             fail_receipt: false,
         }
     }
+    pub fn into_fixture(self) -> (TempDir, PathBuf) {
+        (self._root, self.dir)
+    }
+
     pub fn reopen(&mut self) {
         drop(self.store.take());
         self.store = Some(Store::open(&self.dir).unwrap())

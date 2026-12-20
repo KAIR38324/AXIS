@@ -446,9 +446,11 @@ pub(crate) fn commit(
     )
     .map_err(|_| Fault::new("WRITE_FAILED", "无法写入回执"))?;
     tx.commit()?;
-    if let Some(mut copy) = pending {
+    if let Some(copy) = &mut pending {
         copy.committed = true;
     }
+    drop(pending);
+    s.change = Some(json!({"opId": op_id, "revision": revision, "ids": change["affected"]}));
     if (purge || req["op"] == "history.clear") && crate::trash::cleanup(s).is_err() {
         result["cleanupPending"] = json!(true);
     }

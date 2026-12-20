@@ -12,3 +12,4 @@ output/
 dist/
 playwright-report/
 test-results/
+/desktop/gen/

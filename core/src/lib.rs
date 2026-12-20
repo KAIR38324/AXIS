@@ -52,6 +52,7 @@ impl From<rusqlite::Error> for Fault {
 }
 
 pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
+    s.change = None;
     dispatch(s, c, &req).unwrap_or_else(|e| {
         if e.code == "FORBIDDEN" {
             json!({"code":e.code})
