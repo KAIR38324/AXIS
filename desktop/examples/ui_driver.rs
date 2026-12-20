@@ -7,7 +7,11 @@ use std::io::{self, BufRead, Write};
 use std::sync::{Arc, Mutex};
 
 fn main() -> io::Result<()> {
-    let mut rig = support::Rig::demo();
+    let mut rig = if std::env::args().nth(1).as_deref() == Some("--empty") {
+        support::Rig::empty()
+    } else {
+        support::Rig::demo()
+    };
     let control = tempfile::tempdir()?;
     rig.host().enable_mcp(control.path()).unwrap();
     let changes = Arc::new(Mutex::new(Vec::new()));

@@ -16,7 +16,8 @@ interface Workspace {
 }
 type Reply = { data: Data; events: Change[] }
 
-export const test = base.extend<{ w: Workspace }, { driver: string }>({
+export const test = base.extend<{ w: Workspace; blank:boolean }, { driver: string }>({
+  blank: [false,{option:true}],
   driver: [async ({}, use) => {
     execFileSync('cargo', ['build', '--offline', '--locked', '-p', 'axis-desktop', '--example', 'ui_driver'])
     await use(join(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'examples',
@@ -35,10 +36,10 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
     }
   },
 
-  w: async ({ page, driver }, use, info) => {
+  w: async ({ page, driver, blank }, use, info) => {
     const temp = info.outputPath('host')
     mkdirSync(temp, { recursive: true })
-    const child = spawn(driver, [], {
+    const child = spawn(driver, blank?['--empty']:[], {
       windowsHide: true, env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp },
     })
     child.stderr.pipe(process.stderr)
@@ -98,6 +99,13 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          if(view==='overview')return
+          if(view!=='mixTree'){
+            await page.getByRole('button',{name:'切换项目',exact:true}).click()
+            await page.locator('.project-switch .axis-menu').getByRole('button',{name:'A',exact:true}).click()
+            await expect(page.locator('.project-switch > button')).toHaveText('A')
+            await expect(page.locator('[data-testid="project-A"]')).toHaveCount(0)
+          }
       if (view.startsWith('editor-')) {
         await page.getByTestId('row-'+view.slice(7)).locator('.task-name').click()
         await page.getByRole('button',{name:'打开完整页'}).click()

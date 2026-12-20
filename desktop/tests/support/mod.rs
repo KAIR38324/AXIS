@@ -21,6 +21,14 @@ pub struct Rig {
 impl Rig {
     pub fn demo() -> Self {
         let (root, path) = core_fixture::Lab::demo().into_fixture();
+        Self::start(root, path)
+    }
+    pub fn empty() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("empty");
+        Self::start(root, path)
+    }
+    fn start(root: tempfile::TempDir, path: PathBuf) -> Self {
         let now = Arc::new(Mutex::new(
             OffsetDateTime::parse("2026-12-21T08:00:00+08:00", &Rfc3339).unwrap(),
         ));

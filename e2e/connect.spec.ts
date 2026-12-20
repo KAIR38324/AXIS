@@ -1,31 +1,43 @@
 import {test,expect} from './fixtures'
 
-test('empty workspace stays empty until explicit demo import, one click only',async({page,w})=>{
-  await page.addInitScript(()=>{
-    const host=window as unknown as {axisDispatch:(req:{op:string})=>Promise<{data:unknown,events:unknown[]}>}
-    const send=host.axisDispatch
-    host.axisDispatch=async req=>{
-      const result=await send(req)
-      if(req.op==='tree.list'){
-        const catalog=result.data as {projects:Array<{name:string}>}
-        result.data={...catalog,projects:catalog.projects.filter(p=>p.name==='样机交付演练'),sets:[]}
-      }
-      return result
-    }
-  })
-  await w.open('gantt')
+test.describe('blank installation',()=>{
+test.use({blank:true})
+test('explicit demo starts on parallel projects, with a real daily plan after restart',async({page,w},info)=>{
+  await page.setViewportSize({width:985,height:889})
+  await page.clock.setFixedTime(new Date(2026,11,21,9))
+  await w.open('overview')
   const entry=page.getByRole('button',{name:'导入示范项目',exact:true})
   await expect(entry).toBeVisible()
   await expect(page.getByRole('button',{name:'样机交付演练'})).toHaveCount(0)
   await entry.click()
-  await expect(page.getByRole('button',{name:'样机交付演练'})).toHaveCount(1)
+  const picker=page.getByRole('button',{name:'切换项目',exact:true})
+  await expect(picker).toHaveText('总览')
+  await expect(page.locator('[data-testid^=project-].axis-group')).toHaveCount(3)
+  for(const name of ['样机交付演练','工作室改造','作品集上线']) {
+    const title=page.locator('.axis-group .task-name').filter({hasText:name})
+    await expect(title).toBeInViewport()
+    expect(await title.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
+  }
+  await expect(page.locator('.today')).toBeInViewport()
+  await page.waitForTimeout(270)
+  await page.screenshot({path:info.outputPath('audit-overview.png')})
+  await picker.click()
+  await page.locator('.project-switch').getByText('样机交付演练',{exact:true}).click()
+  await expect(picker).toHaveText('样机交付演练')
   await expect(page.locator('.axis-footer')).toContainText('20 项任务')
   await expect(page.locator('.axis-group')).toHaveCount(3)
   await expect(page.locator('[data-phase="1"] .plan-fill').first()).toBeVisible()
   await expect(page.getByTestId('dependency-links').locator('path[data-from]').first()).toHaveAttribute('stroke-dasharray','4 4')
   await expect(page.getByTestId('side')).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('button',{name:'样机交付演练'})).toHaveCount(1)
+  await expect(picker).toHaveText('总览')
+  await expect(page.locator('.axis-group[data-testid^=project-]')).toHaveCount(3)
+  await page.getByRole('button',{name:'我的一天',exact:true}).click()
+  await expect(page.locator('.daily-row')).toHaveCount(3)
+  await expect(page.getByTestId('planned')).toContainText('3 小时 15 分')
+  await page.waitForTimeout(270)
+  await page.screenshot({path:info.outputPath('audit-today.png')})
+})
 })
 for (const origin of ['row','tail'])test('draw '+origin+' dependency, cancel, persist and show dashed arrow',async({page,w})=>{
   await page.setViewportSize({width:1440,height:900})

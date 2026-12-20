@@ -113,6 +113,15 @@ svg { display: block; flex: none }
 .axis-top { height: 64px; border-bottom: 1px solid var(--rule); gap: 9px }
 .axis-top strong, .axis-tools b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis }
 .axis-top h1 { font-size: 16px; font-weight: 650 }
+.project-switch { position: relative; min-width: 0 }
+.axis-top .project-switch button:not(.primary) { width: 100%; color: var(--text); padding: 0 6px }
+.project-switch > button[aria-expanded=true] { background: var(--iris) }
+.project-switch .axis-menu { left: 0; right: auto; top: calc(100% + 6px); width: min(226px, 75vw); overflow: auto; max-height: min(580px, 80dvh) }
+.axis-top .project-switch .axis-menu button { height: 38px; gap: 10px; justify-content: start }
+.project-switch .axis-menu button[aria-pressed=true] { color: var(--violetDeep); background: var(--iris) }
+.project-switch .axis-menu button[aria-pressed=true] > svg:last-child { margin-left: auto }
+.axis-top .project-switch .axis-menu strong { font-size: 13px; font-weight: 500; max-width: none }
+.project-switch > button > svg { color: var(--muted) }
 .axis-slash { font-size: 18px; color: #c7cbdb; margin: 0 4px }
 .axis-shell .primary { font-size: 13px; margin-left: auto; height: 34px; color: white; padding: 0 13px; font-weight: 600; background: var(--violet) }
 .axis-shell .primary:hover { background: var(--violetDeep) }
@@ -239,6 +248,14 @@ svg { display: block; flex: none }
 .axis-lanes { width: max-content; min-width: 100% }
 .axis-lanes > [role=row] { width: 100% }
 .axis-sheet .axis-group { height: var(--group); background: #f7f8fd }
+.axis-sheet [data-kind=project] { background: linear-gradient(90deg,var(--soft),#f7f8fd 460px) }
+.axis-sheet [data-kind=project] .axis-fixed { background: var(--soft) }
+.axis-sheet [data-summary] .axis-name { flex-grow: 1; min-width: 0 }
+.axis-sheet [data-summary] .axis-values { width: 114px !important; max-width: 45% }
+.axis-sheet [data-summary] .axis-values .phase-progress > i { width: 36px }
+.axis-sheet [data-kind=project] .project-span { height: calc(var(--bar) - 5px); border-radius: 5px }
+.gantt:has([data-kind=project]) [data-kind=stage] { background: white }
+.gantt:has([data-kind=project]) [data-kind=stage] .axis-fold { margin-left: 12px }
 .axis-sheet .axis-group .axis-name button { font-weight: 650 }
 .axis-group small { background: var(--soft); color: var(--dark); padding: 1px 5px; border-radius: 5px }
 .axis-item .axis-name { gap: 5px }

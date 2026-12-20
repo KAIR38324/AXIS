@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
-import { serial } from './axis'
+import { iso, serial, today } from './axis'
 import {cell,groupedRows,type Bucket,type Column,type Layout} from './Table'
 import type {Field} from './Properties'
 import type {Project} from './TaskTree'
@@ -64,13 +64,14 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const { lanes, offsets } = useMemo(() => {
     const open = new Set<string>()
     for (const row of [...groups, ...rows]) {
-      if (filtered || (choices.get(row.id) ?? defaultOpen(row))) open.add(row.id)
+      const compact = kind==='gantt' && groups.length>1 && row.kind==='stage'
+      if (filtered || (choices.get(row.id) ?? (!compact && defaultOpen(row)))) open.add(row.id)
     }
     const lanes = buckets?.length ? groupedRows(buckets,rows,projects,definitions,choices) : visibleRows({ rows, partitions: groups }, open)
     const offsets = [0]
     for (const lane of lanes) offsets.push(offsets.at(-1)! + (isGroup(lane) ? group : line))
     return { lanes, offsets }
-  }, [rows, groups, choices, filtered, line, group,buckets,projects,definitions])
+  }, [rows, groups, choices, filtered, line, group,buckets,projects,definitions,kind])
 
   function remember(next: Map<string, boolean>) {
     setChoices(next)
@@ -135,10 +136,15 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const all = layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
   const gantt = kind === 'gantt'
-  const start = useMemo(() => rows.reduce<string | undefined>((min, row) => {
-    const day = row.start ?? row.end
-    return day && (!min || day < min) ? day : min
-  }, undefined), [rows])
+  const start = useMemo(() => {
+    const first=rows.reduce<string | undefined>((min, row) => {
+      const day = row.start ?? row.end
+      return day && (!min || day < min) ? day : min
+    }, undefined)
+    const now=today()
+    return groups.length && first && first<now && rows.some(r=>r.end && r.end>=now)
+      ? iso(serial(now)-2) : first
+  }, [rows,groups.length])
   // If the loose columns would cover the calendar, give them a separate
   // horizontal viewport. One native header scrollbar drives every virtual row.
   const split = gantt && !all && width - name - other < 96
@@ -239,6 +245,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const span = [...new Set(range.filter(Boolean))].join(' – ') || '未排期'
     const percent = row?.summary?.progress ?? row?.progress
     return <div role="row" key={row?String(row.groupKey??'')+row.id:'head'} data-task={row?.id} data-phase={row?.phase}
+      data-kind={row?.kind} data-summary={all && gantt && structural || undefined}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       data-link-target={row && dependency.draw?.target===row.id || undefined}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}

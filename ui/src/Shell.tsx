@@ -72,7 +72,7 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
           }
         }
         const groups = multi ? (view.projects as string[]).map(id => ({
-          id, project: id, kind: 'project', name: projects.find(p => p.id === id)?.name ?? id,
+          id, project: id, kind: 'project', phase:projects.findIndex(p=>p.id===id)%3, name: projects.find(p => p.id === id)?.name ?? id,
           summary: totals[id], icon:projects.find(p=>p.id===id)?.icon,
         })) : []
         if (version === current) {
@@ -157,8 +157,8 @@ function createProject() {
 }
 
 export function Shell(): ReactElement {
-  const [project, setProject] = useState('')
-  const [kind, setKind] = useState<View>(() => innerWidth < 620 ? 'table' : 'gantt')
+  const [project, setProject] = useState('*')
+  const [kind, setKind] = useState<View>('gantt')
   const [reload, setReload] = useState(0)
   const retry = () => setReload(n => n + 1)
   const [scope, setScope] = useState<Scope>()
@@ -199,9 +199,10 @@ export function Shell(): ReactElement {
     setDemoError('')
     setMenu('')
     try{
-      const result=await read('demo.import',{revision})
-      chooseProject(String(result.id))
+      await read('demo.import',{revision})
+      chooseProject('*')
       setKind('gantt')
+      refreshView(n=>n+1)
       showLinks(true)
     }catch(e){setDemoError(e instanceof Error?e.message:'导入失败，请重新尝试')}
     finally{setDemoBusy(false)}
@@ -390,11 +391,23 @@ export function Shell(): ReactElement {
       <header className="axis-top">
         {!shown && !focus && <button title="展开侧栏" aria-label="展开侧栏"
           onClick={() => mobile ? setPanel(true) : setCollapsed(false)}><Icon id="panel" /></button>}
-        {personal ? <Icon id="people"/> : active ? <button aria-label="编辑项目" title="项目属性" onClick={()=>editProject(active)}><Mark id={active.icon} size={26} /></button> : <Icon id="layers" />}
-        <strong title={personal?'个人工作区':active?.name}>{personal?'个人工作区':active?.name ?? '全部项目'}</strong>
+        {personal ? <><Icon id="people"/><strong>个人工作区</strong></> : <>
+          {active && <button aria-label="编辑项目" title="项目属性" onClick={()=>editProject(active)}><Mark id={active.icon} size={26} /></button>}
+          <div className="project-switch">
+            <button aria-label="切换项目" aria-haspopup="true" aria-expanded={menu==='switch'} onClick={()=>toggle('switch')}>
+              {!active && <Icon id="layers" size={19}/>}
+              <strong title={active?.name}>{active?.name ?? '总览'}</strong><Icon id="down" size={14}/>
+            </button>
+            {menu==='switch' && <div className="axis-menu" aria-label="项目列表">
+              <button aria-pressed={!active} onClick={()=>chooseProject('*')}><Icon id="layers" size={19}/>总览{!active&&<Icon id="check" size={15}/>}</button>
+              {projects.map(p=><button key={p.id} aria-pressed={active?.id===p.id} onClick={()=>chooseProject(p.id)}>
+                <Mark id={p.icon} size={20}/><strong>{p.name}</strong>{active?.id===p.id&&<Icon id="check" size={15}/>}
+              </button>)}
+            </div>}
+          </div>
+        </>}
         <span className="axis-slash">/</span>
         <h1>{personal?'我的一天':views[kind]}</h1>
-        {!personal&&<button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="down" size={14}/></button>}
         <Approval />
         {projects.length ? <div className="quick-actions">
           <button className="primary" onClick={()=>newItem()} aria-label="新建任务" title="新建任务 (N)">
@@ -413,9 +426,9 @@ export function Shell(): ReactElement {
           <Icon id="add" /><span>新建项目</span></button>}
       </header>
       {!personal && <div className="axis-tools">
-        {project === '*' && <button aria-label="选择项目" aria-haspopup="true"
+        {project === '*' && !!projects.length && <button aria-label="选择项目" title="选择项目组合" aria-haspopup="true"
           aria-expanded={menu === 'projects'} onClick={() => toggle('projects')}>
-          {scope ? '已选 ' + groups.length + ' 个项目' : '选择项目'}<Icon id="down" size={14} />
+          <Icon id="filter"/><span>{scope ? '已选 ' + groups.length + ' 个项目' : '选择项目'}</span>
         </button>}
         {kind === 'gantt' ? <div className="time-tools" ref={timeTools} /> : <b title={period}>{period}</b>}
         {(query || filter >= 0) && <button onClick={() => { setQuery(''); setFilter(-1) }}>清除筛选<Icon id="close" size={13} /></button>}
@@ -429,9 +442,10 @@ export function Shell(): ReactElement {
         <button onClick={() => toggle('density')} aria-haspopup="true" aria-label="密度" title="密度" aria-expanded={menu === 'density'}>
           <Icon id="sliders" />
         </button>
+        <button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="settings" /></button>
         {menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
           rows={rows} versions={versions} revision={revision} selected={selected} /> : menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
-          apply={next => { chooseProject('*'); setScope(next) }} /> : menu && <div className="axis-menu">
+          apply={next => { chooseProject('*'); setScope(next) }} /> : menu && menu!=='switch' && menu!=='create' && <div className="axis-menu">
           {menu==='density' && <button aria-pressed={links} onClick={()=>{showLinks(!links);setMenu('')}}>
             依赖连线{links && <Icon id="check"/>}</button>}
           {menu === 'density' ? densities.map((title, i) =>
@@ -475,7 +489,7 @@ export function Shell(): ReactElement {
             <rect x="41" y="51" width="33" height="10" rx="4" fill="#629ef4"/>
           </svg>
           <h2>从第一个项目开始</h2>
-          <p>新建一个空白项目，或用「样机交付演练」体验排期和任务依赖。</p>
+          <p>新建空白项目，或导入三个并行项目，体验跨项目排期和「我的一天」。</p>
           <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
           <button className="demo-import" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'导入示范项目'}</button></div>
         </section> :

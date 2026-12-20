@@ -98,6 +98,9 @@ export function PlanBar({ item }: { item: Data }): ReactElement {
     <span className={'schedule-landing' + (node ? ' node' : '')} style={{left:landing.left,width:landing.width}} />
     <DragTip motion={motion} row={row} />
   </>
+  if (row.kind==='project' && bar) return <>{feedback}<button {...props} className="plan-bar project-span"
+    aria-label={title} title={motion ? undefined : title} data-testid={test} data-dragging={!!motion}
+    style={{left:bar.left,width:bar.width}}><i className="plan-fill" style={{width:percent+'%'}}/></button></>
   if (group) return bar ? <>{feedback}<button {...props} className="plan-bracket" data-testid={test}
     aria-label={title} title={motion ? undefined : title} style={{ left: bar.left, width: bar.width }} /></> : empty
 
