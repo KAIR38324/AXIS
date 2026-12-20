@@ -49,7 +49,15 @@ svg { display: block; flex: none }
   border-radius: 0 5px 5px 0; transform: scaleY(0); transition: transform .22s var(--snap);
 }
 .axis-space:hover::before { transform: scaleY(.45) }
-.axis-space[aria-pressed=true]::before { transform: scaleY(1) }
+.axis-space[aria-pressed=true]::before { transform: scaleY(0) }
+.axis-rail, .axis-views { position: relative; isolation: isolate }
+.rail-glide, .nav-glide { position: absolute; left: 0; pointer-events: none; z-index: -1 }
+.rail-glide { width: 4px; border-radius: 0 5px 5px 0; background: var(--violet) }
+.nav-glide { inset-inline: 13px; border-radius: 10px; background: #e8e8ff }
+.nav-glide::before {
+  content: ""; position: absolute; left: -13px; top: calc(50% - 9px);
+  width: 3px; height: 18px; border-radius: 0 5px 5px 0; background: var(--violet);
+}
 .axis-space .flight { transition: transform .23s var(--snap) }
 .axis-space:is(:hover,:focus-visible) .flight { transform: translate(1.5px,-1.75px) }
 .axis-space:hover .project-art { scale: 1.05 }
@@ -77,8 +85,9 @@ svg { display: block; flex: none }
 }
 .axis-views button svg { color: #768097; transition: transform .2s var(--snap) }
 .axis-views button:hover svg { transform: translateY(-1px) }
-.axis-views button[aria-pressed=true] { background: #e8e8ff; color: var(--violetDeep); font-weight: 650 }
-.axis-views button[aria-pressed=true]::before {
+.axis-views button[aria-pressed=true] { background: transparent; color: var(--violetDeep); font-weight: 650 }
+.axis-views button:not([data-view])[aria-pressed=true] { background: #e8e8ff }
+.axis-views button:not([data-view])[aria-pressed=true]::before {
   content: ""; position: absolute; left: -13px; width: 3px; height: 18px;
   border-radius: 0 5px 5px 0; background: var(--violet);
 }
@@ -149,6 +158,15 @@ svg { display: block; flex: none }
 .done { color: white; background: #13a48c }
 .diamond { width: 10px; height: 10px; margin: 2px; transform: rotate(45deg); border-radius: 2px; background: #f4923e }
 .empty { text-align: center; color: var(--muted); margin-top: 36px; flex: 1 }
+[data-switch-placeholder] { flex: 1; overflow: hidden; --placeholder: #edf0f7 }
+[data-switch-placeholder] div {
+  display: grid; grid-template-columns: minmax(80px,21%) 52px 1fr; gap: 18px;
+  border-bottom: 1px solid var(--rule); align-items: center; height: var(--line); padding: 0 var(--pad)
+}
+[data-switch-placeholder] i { height: 9px; border-radius: 5px; background: var(--placeholder) }
+[data-switch-placeholder] div:nth-child(odd) i:first-child { width: 68% }
+[data-switch-placeholder] i:last-child { height: 16px; width: 22%; margin-left: 16% }
+[data-switch-placeholder] div:nth-child(3n) i:last-child { margin-left: 39% }
 [role=alert] { color: var(--red); padding: 8px }
 [role=alert] button { color: var(--violetDeep) }
 .project-form { padding: 24px; width: min(360px, 95vw); color: var(--text); border: 1px solid var(--border); border-radius: 17px; box-shadow: var(--shadow) }

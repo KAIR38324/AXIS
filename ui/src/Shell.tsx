@@ -5,7 +5,8 @@ import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
 import { Approval } from './Approval'
-import { Today } from './Today'
+import { Today, useOpeningDay } from './Today'
+import { LoadingRows, SelectionMarker, WorkspaceFrame } from './WorkspaceMotion'
 import { Details } from './Details'
 import { ProjectIcon,ProjectSettings } from './ProjectIcon'
 import { today } from './axis'
@@ -179,6 +180,8 @@ export function Shell(): ReactElement {
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
   const [personal,setPersonal] = useState(false)
+  const openingDate = planDay ?? today()
+  const opening = useOpeningDay(personal,openingDate)
   const [details,inspect]=useState('')
   const [settings,editProject]=useState<Project>()
   const [links,showLinks]=useState(false)
@@ -308,6 +311,7 @@ export function Shell(): ReactElement {
     {mobile && shown && <button aria-label="关闭导航" className="axis-scrim" onClick={() => setPanel(false)} />}
     <div hidden={focus || (mobile && !panel)} className="axis-nav">
       <nav className="axis-rail" aria-label="项目">
+        <SelectionMarker rail/>
         <div className="axis-brand"><img width={35} height={35} src={symbol} alt="AXIS" /></div>
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
           onContextMenu={e=>{e.preventDefault();editProject(p)}}
@@ -323,16 +327,17 @@ export function Shell(): ReactElement {
           <button title="收起侧栏" aria-label="收起侧栏" onClick={() => mobile ? setPanel(false) : setCollapsed(true)}><Icon id="panel" /></button>
         </div>
         <div className="axis-views">
+          <SelectionMarker/>
           <label className="axis-search"><Icon id="search" size={16} />
             <input ref={search} aria-label="搜索任务" type={library?'text':'search'} value={query} placeholder="搜索任务" onChange={e => {setPersonal(false);setQuery(e.target.value)}}
               onKeyDown={e=>{if(e.key==='Escape')setQuery('');if(e.key==='Enter')revealSearch()}}/>
             {!query && <kbd onClick={e=>{e.preventDefault();revealSearch()}}>Ctrl K</kbd>}
           </label>
-          <button aria-pressed={personal} onClick={()=>{setPersonal(true);setPanel(false);setMenu('');setFilter(-1);setQuery('')}}>
+          <button data-view="day" aria-pressed={personal} onClick={()=>{setPlanDay(undefined);setPersonal(true);setPanel(false);setMenu('');setFilter(-1);setQuery('')}}>
             <Icon id="calendar" size={18}/>我的一天</button>
           <h2>项目视图</h2>
           {(Object.keys(views) as View[]).map(key =>
-            <button key={key} aria-pressed={!personal && kind === key} onClick={() => { if(key!==kind)setLayout({});setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
+            <button data-view={key} key={key} aria-pressed={!personal && kind === key} onClick={() => { if(key!==kind)setLayout({});setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
               <Icon id={icons[key]} size={18} />{views[key]}</button>)}
           <button onClick={()=>browse('history')}><Icon id="history" size={18}/>变更历史</button>
           <button onClick={()=>browse('archived')}><Icon id="layers" size={18}/>归档与回收站</button>
@@ -358,7 +363,9 @@ export function Shell(): ReactElement {
           }} />}
       </aside>
     </div>
-    <div className="axis-work">
+    {/* Keep the sticky grid still when filtering within the same portfolio. */}
+    <WorkspaceFrame identity={personal?'day':JSON.stringify([kind, active?.id])} pending={personal?!opening:revision===undefined}
+      failed={personal?!!opening?.error:!!error}>
       <header className="axis-top">
         {!shown && !focus && <button title="展开侧栏" aria-label="展开侧栏"
           onClick={() => mobile ? setPanel(true) : setCollapsed(false)}><Icon id="panel" /></button>}
@@ -433,7 +440,8 @@ export function Shell(): ReactElement {
       {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
-      {personal?<Today key={planDay} day={planDay??today()} projects={projects} open={inspect}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
+      {personal ? (opening?<Today key={planDay} day={openingDate} initial={opening} projects={projects} open={inspect}/>:<LoadingRows/>) :
+        revision === undefined ? (!error && <LoadingRows/>) :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
       <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
@@ -445,6 +453,6 @@ export function Shell(): ReactElement {
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>
         <button onClick={() => setFocus(!focus)} title="专注模式 (F)" aria-label="专注模式" aria-pressed={focus}><Icon id="expand" size={15} /></button>
       </footer>}
-    </div>
+    </WorkspaceFrame>
   </main></Appearance.Provider>
 }

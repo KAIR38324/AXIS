@@ -99,9 +99,27 @@ function AddDaily({date,project,revision,close}:{date:string;project:string;revi
   </SheetDialog>
 }
 
-export function Today({day,projects=[],open}:{day:string;projects?:Project[];open?:(id:string)=>void}):ReactElement {
+async function readDay(date:string):Promise<Sheet>{
+  const [settings,list,timer]=await Promise.all([
+    request('day',{date,settings:true}),request('daily',{date,details:true}),request('timer.resumeCheck')])
+  return {settings,list,timer} as Sheet
+}
+// Prepare all three panels together before replacing the previous work surface.
+export function useOpeningDay(active:boolean,date:string){
+  const [opening,setOpening]=useState<{date:string;sheet?:Sheet;error?:string}>()
+  useEffect(()=>{
+    if(!active){setOpening(undefined);return}
+    let live=true
+    void readDay(date).then(sheet=>{if(live)setOpening({date,sheet})},
+      e=>{if(live)setOpening({date,error:(e as Error).message})})
+    return ()=>{live=false}
+  },[active,date])
+  return opening?.date===date?opening:undefined
+}
+
+export function Today({day,projects=[],open,initial}:{day:string;projects?:Project[];open?:(id:string)=>void;initial?:ReturnType<typeof useOpeningDay>}):ReactElement {
   const [date,go]=useState(day)
-  const [sheet,show]=useState<Sheet>()
+  const [sheet,show]=useState<Sheet|undefined>(initial?.sheet)
   const [scope,filter]=useState('')
   const [calendar,configure]=useState(false)
   const [adding,add]=useState(false)
@@ -114,13 +132,12 @@ export function Today({day,projects=[],open}:{day:string;projects?:Project[];ope
     async function refresh() {
       const requestId=++version
       try {
-        const [settings,list,timer]=await Promise.all([
-          request('day',{date,settings:true}),request('daily',{date,details:true}),request('timer.resumeCheck')])
-        if(requestId===version) show({settings,list,timer} as Sheet)
+        const next=await readDay(date)
+        if(requestId===version) show(next)
       } catch(e) { if(requestId===version)fail((e as Error).message) }
     }
     const off=subscribe(refresh)
-    void refresh()
+    if(!sheet || sheet.list.date!==date || retry) void refresh()
     return ()=>{++version;off()}
   },[date,retry])
   const list=sheet?.list.date===date?sheet.list:undefined
