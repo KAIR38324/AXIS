@@ -88,6 +88,16 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          if (view === 'mixTree') {
+            await page.getByRole('button', { name: '全部项目' }).click()
+            await page.getByRole('button', { name: '选择项目' }).click({ timeout: 4000 })
+            await page.getByLabel('全选项目').uncheck()
+            await page.getByLabel('G1', { exact: true }).check()
+            await page.getByLabel('G2', { exact: true }).check()
+            await page.getByRole('button', { name: '应用组合' }).click()
+            await expect(page.getByRole('button', { name: '选择项目' })).toHaveText('已选 2 个项目')
+            return
+          }
           const name = { gantt: '甘特图', table: '任务表格', milestones: '里程碑' }[view]
           if (!name) throw new Error('Unknown view: ' + view)
           if (!await page.getByRole('heading', { name }).isVisible()) {

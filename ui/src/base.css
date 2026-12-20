@@ -133,7 +133,7 @@ svg { display: block; flex: none }
 .axis-fixed, .axis-values, .axis-name, .axis-range { display: flex; align-items: center; flex: none; height: 100%; background: inherit }
 .axis-fixed { position: sticky; left: 0; z-index: 1; box-shadow: inset -1px 0 #dfe3ed }
 .axis-values { border-right: 1px solid #dfe3ed }
-.axis-values > div { text-align: center; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.axis-values > div { height: 100%; align-content: center; text-align: center; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .axis-values span { display: inline-block; padding: 0 5px; min-width: 32px; font-size: 11.5px; line-height: 20px; font-weight: 550; border-radius: 6px }
 .axis-values .early { background: #e4f8f4; color: var(--green) }
 .axis-name { padding: 0 7px 0 16px; gap: 7px }
@@ -188,3 +188,24 @@ svg { display: block; flex: none }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }
+
+.axis-lanes { width: max-content; min-width: 100% }
+.axis-lanes > [role=row] { width: 100% }
+.axis-sheet .axis-group { height: var(--group); background: #f7f8fd }
+.axis-sheet .axis-group .axis-name button { font-weight: 650 }
+.axis-group small { background: var(--iris); color: var(--violetDeep); padding: 1px 5px; border-radius: 5px }
+.axis-item .axis-name { gap: 5px }
+.axis-item .axis-name .axis-fold { flex: none; display: grid; place-items: center; width: 20px; height: 100%; color: var(--muted) }
+.axis-range, .axis-total, .axis-marker > button { display: flex; align-items: center; gap: 10px }
+.axis-total meter { width: 50px; height: 9px }
+.axis-total meter::-webkit-meter-optimum-value { background: var(--violet); border-radius: 4px }
+.axis-marker { position: relative }
+.axis-marker > button { padding: 4px; color: var(--body); gap: 6px }
+.axis-marker .axis-menu { left: 0; top: 100%; overflow: auto; max-height: 180px }
+.axis-tools .project-picker { left: var(--pad); width: 210px; max-height: 55vh; overflow: auto }
+.project-picker fieldset { border: none; margin: 8px 0; padding: 0 }
+.project-picker legend { font-size: 12px; color: var(--muted) }
+.project-picker label { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px; cursor: pointer }
+.project-picker input { accent-color: var(--violet) }
+.project-picker label:hover { background: var(--iris) }
+.axis-tools .project-picker button { background: var(--violet); justify-content: center; color: white }

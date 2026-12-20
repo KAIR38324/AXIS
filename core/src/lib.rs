@@ -106,6 +106,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("get" | "tree.list" | "compare" | "history") => {
             commit::authorize(s, c, req, "read")?;
             match req["op"].as_str() {
+                Some("tree.list") if req["args"]["catalog"] == true => {
+                    commit::require_all(c)?;
+                    tree::catalog(s)
+                }
                 Some("compare") => baseline::baseline(s, req),
                 Some("history") => {
                     commit::require_all(c)?;

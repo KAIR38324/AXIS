@@ -291,3 +291,25 @@ pub(crate) fn promote_parent(
     after.push(row);
     Ok(())
 }
+
+pub(crate) fn catalog(s: &Store) -> Result<Value, Fault> {
+    let mut stmt = s.db.prepare(
+        "SELECT data FROM objects WHERE data->>'kind' IN ('group','project') ORDER BY rowid",
+    )?;
+    let mut projects = vec![];
+    let mut sets = vec![];
+    for raw in stmt.query_map([], |r| r.get::<_, String>(0))? {
+        let row: Value = serde_json::from_str(&raw?).map_err(|_| Fault::storage())?;
+        if row["deleted"] == true || row["archived"] == true {
+            continue;
+        }
+        let mut item = json!({"id":row["id"],"name":row["name"]});
+        if row["kind"] == "project" {
+            item["icon"] = row["icon"].clone();
+            projects.push(item);
+        } else {
+            sets.push(item);
+        }
+    }
+    Ok(json!({"projects":projects,"sets":sets}))
+}

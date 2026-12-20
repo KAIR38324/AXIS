@@ -170,3 +170,31 @@ fn duplicate_groups() {
         "INVALID"
     );
 }
+
+#[test]
+fn portfolio_scope() {
+    let mut h = Lab::demo();
+    let catalog = h.call("tree.list", json!({"catalog":true}));
+    assert_eq!(catalog["sets"][0]["id"], "G1");
+    assert_eq!(catalog["projects"][1]["name"], "B独有");
+    h.context.projects = vec!["A".into()];
+    assert_eq!(
+        h.call("tree.list", json!({"catalog":true}))["code"],
+        "FORBIDDEN"
+    );
+    let view = h.call("view.read", json!({"compare":true,"portfolio":true}));
+    assert_eq!(view["projects"], json!(["A"]));
+    assert!(view["totals"]["A"]["range"].is_array());
+    assert!(view["totals"]["B"].is_null());
+    for id in ["DONE", "T2"] {
+        let row = view["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == id)
+            .unwrap();
+        let compare = h.call("compare", json!({"id":id}));
+        assert_eq!(row["delta"], compare["delta"]);
+        assert_eq!(row["actualDelta"], compare["actualDelta"]);
+    }
+}

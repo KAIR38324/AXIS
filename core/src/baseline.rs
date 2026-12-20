@@ -207,3 +207,46 @@ pub(crate) fn append(db: &Connection, c: &Context, draft: &mut Value) -> Result<
     }
     Ok(())
 }
+
+// One original-version lookup and snapshot scan per authorized project.
+// Index by project too: a task may since have moved to a different project.
+pub(crate) fn annotate(s: &Store, projects: &Value, rows: &mut [Value]) -> Result<(), Fault> {
+    let mut stmt =
+        s.db.prepare("SELECT object_id,data FROM snapshots WHERE baseline=? AND object_id<>''")?;
+    let mut originals = std::collections::HashMap::new();
+    for p in projects.as_array().ok_or_else(Fault::invalid)? {
+        let project = text(p)?;
+        let Some(base) = original(s, project)? else {
+            continue;
+        };
+        let mut items = std::collections::HashMap::new();
+        let mut cursor = stmt.query([base])?;
+        while let Some(record) = cursor.next()? {
+            items.insert(record.get::<_, String>(0)?, decode(record.get(1)?)?);
+        }
+        originals.insert(project, items);
+    }
+    for row in rows {
+        if !matches!(row["kind"].as_str(), Some("task" | "milestone")) {
+            continue;
+        }
+        let Some(old) = originals
+            .get(text(&row["project"])?)
+            .and_then(|items| items.get(row["id"].as_str()?))
+        else {
+            continue;
+        };
+        for field in ["start", "end"] {
+            row["baseline"][field] = old[field].clone();
+        }
+        if !old["end"].is_null() {
+            let end = crate::calendar::date(&old["end"])?;
+            for (key, out) in [("end", "delta"), ("actualEnd", "actualDelta")] {
+                if !row[key].is_null() {
+                    row[out] = json!((crate::calendar::date(&row[key])? - end).whole_days());
+                }
+            }
+        }
+    }
+    Ok(())
+}

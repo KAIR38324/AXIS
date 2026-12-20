@@ -1,0 +1,206 @@
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import type { Data } from './bridge'
+import { Icon, Mark } from './Marks'
+import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
+
+export const columns = [
+  { name: '负责人', width: 53 }, { name: '结束日', width: 53 }, { name: '偏差', width: 58 },
+  { name: '开始日', width: 66 }, { name: '完成度', width: 66 },
+]
+
+type Sheet = {
+  rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
+  selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
+  focusTarget?: { id: string }; density: number
+}
+
+function preferences(key: string) {
+  try {
+    return new Map<string, boolean>(JSON.parse(localStorage.getItem(key) ?? '[]'))
+  } catch {
+    return new Map<string, boolean>()
+  }
+}
+
+export function Portfolio({ view }: { view: Data }): ReactElement {
+  const { rows, groups, kind, label, preference, filtered, selected, visible, select,
+    toggleColumns, focusTarget, density } = view as Sheet
+  const scroll = useRef<HTMLDivElement>(null)
+  const [choices, setChoices] = useState(() => preferences(preference))
+  const [popup, setPopup] = useState('')
+  const [target, setTarget] = useState('')
+  const [width, setWidth] = useState(0)
+  const [height, setHeight] = useState(0)
+  const [top, setTop] = useState(0)
+  const [line, setLine] = useState(41)
+  const [group, setGroup] = useState(40)
+  useLayoutEffect(() => {
+    const el = scroll.current!
+    const css = getComputedStyle(el)
+    setLine(parseInt(css.getPropertyValue('--line')) + (kind === 'table' ? 4 : 0))
+    setGroup(parseInt(css.getPropertyValue('--group')))
+    const measure = () => { setWidth(el.clientWidth); setHeight(el.clientHeight) }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    measure()
+    return () => observer.disconnect()
+  }, [density, kind])
+
+  const { lanes, offsets } = useMemo(() => {
+    const open = new Set<string>()
+    for (const row of [...groups, ...rows]) {
+      if (filtered || (choices.get(row.id) ?? defaultOpen(row))) open.add(row.id)
+    }
+    const lanes = visibleRows({ rows, partitions: groups }, open)
+    const offsets = [0]
+    for (const lane of lanes) offsets.push(offsets.at(-1)! + (isGroup(lane) ? group : line))
+    return { lanes, offsets }
+  }, [rows, groups, choices, filtered, line, group])
+
+  function remember(next: Map<string, boolean>) {
+    setChoices(next)
+    try { localStorage.setItem(preference, JSON.stringify([...next])) } catch { /* session only */ }
+  }
+  function locate(id: string) {
+    const index = new Map([...groups, ...rows].map(row => [row.id, row]))
+    let current = index.get(id)
+    if (!current) return
+    const next = new Map(choices)
+    while (current.kind !== 'project') {
+      const parent: Task | undefined = index.get(current.parent ?? current.project) ?? index.get(current.project)
+      if (!parent) break
+      next.set(parent.id, true)
+      current = parent
+    }
+    remember(next)
+    setPopup('')
+    select(id)
+    setTarget(id)
+  }
+  useLayoutEffect(() => {
+    if (focusTarget) locate(focusTarget.id)
+  }, [focusTarget])
+  useLayoutEffect(() => {
+    if (!target) return
+    const el = scroll.current!
+    const index = lanes.findIndex(r => r.id === target)
+    if (index >= 0) {
+      el.scrollTop = offsets[index] - (height - 63 - line) / 2
+      setTop(el.scrollTop)
+      const row = el.querySelector<HTMLElement>('[data-task="' + CSS.escape(target) + '"]')
+      if (!row) return
+      row.focus({ preventScroll: true })
+    }
+    setTarget('')
+  }, [target, lanes, offsets, height, line, top])
+
+  function position(y: number) {
+    let low = 0, high = lanes.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (offsets[mid + 1] <= y) low = mid + 1
+      else high = mid
+    }
+    return low
+  }
+  const first = Math.max(0, position(top) - 3)
+  const last = Math.min(lanes.length, position(top + height) + 3)
+
+  const name = width < 550 ? 136 : width < 790 ? 150 : width < 980 ? 161 : width < 1120 ? 172 : 186
+  const other = columns.reduce((sum, c, i) => visible[i] ? sum + c.width : sum, 8)
+  const all = name + other <= Math.max(180, Math.floor(width * .59))
+  const fixed = all ? name + other : name
+  function fieldCells(row?: Task) {
+    const diff = row && delta(row)
+    const date = (value?: string) => value ? value.slice(5).replace('-', '/') : '—'
+    const values = row && [row.owner, date(row.summary?.range?.[1] ?? row.end),
+      diff == null ? '—' : !diff ? '0' : <span className={diff > 0 ? 'late' : 'early'}>{diff > 0 && '+'}{diff} 天</span>,
+      date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%']
+    return <div role="presentation" className="axis-values" style={{ width: other }}>
+      {columns.map((c, i) => visible[i] &&
+        <div key={c.name} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }}>
+          {values ? values[i] ?? '—' : c.name}</div>)}
+    </div>
+  }
+  function isGroup(row: Task) {
+    return row.kind === 'stage' || row.kind === 'project'
+  }
+  function markers(row: Lane) {
+    return Array.from(row.nodes, ([day, items]) => {
+      const key = row.id + '-' + day
+      return <span className="axis-marker" key={day}>
+        <button data-testid={'marker-' + key} aria-expanded={popup === key} onClick={e => {
+          e.stopPropagation()
+          if (items.length === 1) locate(items[0].id)
+          else setPopup(popup === key ? '' : key)
+        }}>
+          <i className="diamond" />{day.slice(5) || day} · {items.length > 1 ? items.length : items[0].name || items[0].id}
+        </button>
+        {popup === key && <span className="axis-menu">
+          {items.map(node => <button key={node.id} onClick={e => {
+            e.stopPropagation()
+            locate(node.id)
+          }}>定位 {node.name || node.id}</button>)}
+        </span>}
+      </span>
+    })
+  }
+  function render(row?: Lane) {
+    const fields = fieldCells(row)
+    const title = row?.name || row?.id
+    const structural = row && isGroup(row)
+    const milestone = row?.kind === 'milestone'
+    const range = row?.summary?.range ?? [row?.start, row?.end]
+    const span = [...new Set(range.filter(Boolean))].join(' – ') || '未排期'
+    const percent = row?.summary?.progress ?? row?.progress
+    return <div role="row" key={row?.id ?? 'head'} data-task={row?.id}
+      data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
+      aria-selected={row && row.id === selected} tabIndex={row ? -1 : undefined}
+      onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
+      className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
+      <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}>
+        <div className="axis-name" role={row ? 'gridcell' : 'columnheader'}
+          style={{ width: name, paddingLeft: row ? (row.count && !filtered ? 5 : 30) + Math.min(4, row.level) * 12 : undefined }}>
+          {row ? <>
+            {row.count > 0 && !filtered ?
+              <button className="axis-fold" data-testid={'fold-' + row.id} aria-expanded={row.expanded}
+                aria-label={(row.expanded ? '折叠 ' : '展开 ') + title}
+                onClick={e => {
+                  e.stopPropagation()
+                  setPopup('')
+                  remember(new Map(choices).set(row.id, !row.expanded))
+                }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
+            {structural ? <Mark id="folder" size={19} /> :
+              milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
+              progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
+              <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}
+            <button title={title}>{title}</button>
+            {structural && <small>{row.count}</small>}
+          </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}
+        </div>
+        {all && fields}
+      </div>
+      {!all && fields}
+      <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}>
+        {row ? <>
+          {span}
+          {(structural || row.count > 0 && !row.expanded) && <span className="axis-total">
+            {percent == null ? '—' : <><meter value={percent} max={100} />{percent}%</>}
+          </span>}
+          {markers(row)}
+        </> : '计划日期'}
+      </div>
+    </div>
+  }
+  return <div ref={scroll} className={'axis-sheet ' + kind} role="grid" aria-label={label}
+    onScroll={e => setTop(e.currentTarget.scrollTop)}
+    onKeyDown={e => { if (e.key === 'Escape') setPopup('') }}>
+    <div className="axis-lanes">
+      {render()}
+      <div style={{ height: offsets[first] }} />
+      {lanes.slice(first, last).map(render)}
+      <div style={{ height: offsets.at(-1)! - offsets[last] }} />
+    </div>
+    {!lanes.length && <p className="empty">暂无匹配任务</p>}
+  </div>
+}

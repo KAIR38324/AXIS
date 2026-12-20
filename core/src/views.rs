@@ -277,7 +277,13 @@ fn range(v: &Value, now: time::Date) -> Result<Value, Fault> {
     }
     Ok(json!({"start":start.to_string(),"end":end.to_string()}))
 }
-fn source(s: &Store, r: &Value, v: &Value, a: Value) -> Result<(Value, Vec<Value>), Fault> {
+fn source(
+    s: &Store,
+    r: &Value,
+    v: &Value,
+    a: Value,
+    totals: &mut Value,
+) -> Result<(Value, Vec<Value>), Fault> {
     let mut tree = crate::tree::tree(s, &json!({"op":"tree.list","args":a}))?;
     let projects = tree["projects"].take();
     let mut rows = vec![];
@@ -317,7 +323,17 @@ fn source(s: &Store, r: &Value, v: &Value, a: Value) -> Result<(Value, Vec<Value
         }
         _ => {
             let nodes = tree["rows"].as_array_mut().ok_or_else(Fault::storage)?;
-            let summary = crate::rollup::summaries(nodes)?;
+            let count = nodes.len();
+            if r["args"]["portfolio"] == true {
+                for id in projects.as_array().ok_or_else(Fault::storage)? {
+                    nodes.push(json!({"id":id,"kind":"project"}));
+                }
+            }
+            let mut summary = crate::rollup::summaries(nodes)?;
+            for project in nodes.drain(count..) {
+                let id = string(&project["id"])?;
+                totals[id] = summary.remove(id).ok_or_else(Fault::storage)?;
+            }
             for mut row in nodes.drain(..) {
                 let total = &summary[string(&row["id"])?];
                 row["direct"] = total["direct"].clone();
@@ -440,7 +456,8 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
     validate(&v)?;
     let a = scope(s, &v, &r["allowed"], false)?;
     let range = range(&v, crate::allocation::today(r)?)?;
-    let (projects, mut rows) = source(s, r, &v, a)?;
+    let mut totals = json!({});
+    let (projects, mut rows) = source(s, r, &v, a, &mut totals)?;
     let mut requested = BTreeSet::new();
     let mut group = vec![];
     let mut sort = vec![];
@@ -485,6 +502,14 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
             .as_object()
             .is_none_or(|filters| filters.iter().all(|(k, w)| matches_value(value(row, k), w)))
     });
+    if r["args"]["compare"] == true
+        && matches!(
+            v["kind"].as_str().unwrap_or("gantt"),
+            "gantt" | "table" | "milestones"
+        )
+    {
+        crate::baseline::annotate(s, &projects, &mut rows)?;
+    }
     rows.sort_by(|a, b| {
         for &(key, desc) in &sort {
             let cmp = compare(value(a, key), value(b, key));
@@ -507,9 +532,11 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
             members: 65536,
         },
     )?;
-    Ok(
-        json!({"projects":projects,"config":v,"range":range,"rows":rows,"count":rows.len(),"minutes":minutes,"groups":grouped,"selected":selected}),
-    )
+    let mut result = json!({"projects":projects,"config":v,"range":range,"rows":rows,"count":rows.len(),"minutes":minutes,"groups":grouped,"selected":selected});
+    if r["args"]["portfolio"] == true {
+        result["totals"] = totals;
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

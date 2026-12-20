@@ -1,0 +1,79 @@
+import type { Data } from './bridge'
+
+export type Project = { id: string; name: string; icon: string }
+export type Scope = { projects: string[]; sets: string[] }
+export type Task = Data & {
+  id: string; name: string; project: string; kind: string; parent?: string; depth?: number
+  progress?: number; start?: string; end?: string; owner?: string; delta?: number; actualDelta?: number
+  summary?: { range?: [string, string]; progress: number | null }
+}
+export type Lane = Task & {
+  level: number; count: number; expanded: boolean; nodes: Map<string, Task[]>
+}
+
+export const progress = (row: Task) => row.summary?.progress ?? row.progress ?? 0
+export const delta = (row: Task) => row.actualDelta ?? row.delta
+export const defaultOpen = (row: Task) => row.kind !== 'task' || (row.depth ?? 1) < 3
+
+// F2 supplies depth-first order. All hidden descendants share their nearest
+// visible ancestor, so a collapsed subtree costs one pass even at great depth.
+export function visibleRows(view: Data, open: Set<string>): Lane[] {
+  const rows = view.rows as Task[]
+  const groups = view.partitions as Task[] ?? []
+  const buckets = new Map<string, Task[]>()
+  for (const group of groups) buckets.set(group.id, [group])
+  const flat: Task[] = []
+  for (const row of rows) (buckets.get(row.project) ?? flat).push(row)
+  const lanes: Lane[] = []
+  const owners = new Map<string, Lane>()
+  function append(row: Task) {
+    // Milestone-only views omit task and stage parents.
+    const parentId = row.parent && owners.has(row.parent) ? row.parent : row.project
+    const parent = owners.get(parentId)
+    if (parent) {
+      if (parent.id === parentId) parent.count++
+      if (!parent.expanded) {
+        owners.set(row.id, parent)
+        if (row.kind === 'milestone') {
+          const day = row.end ?? '未排期'
+          if (!parent.nodes.has(day)) parent.nodes.set(day, [])
+          parent.nodes.get(day)!.push(row)
+        }
+        return
+      }
+    }
+    const lane = { ...row, level: parent && parent.kind !== 'project' ? parent.level + 1 : 0,
+      count: 0, expanded: open.has(row.id), nodes: new Map<string, Task[]>() }
+    owners.set(row.id, lane)
+    lanes.push(lane)
+  }
+  for (const bucket of buckets.values()) bucket.forEach(append)
+  flat.forEach(append)
+  return lanes
+}
+
+export function ProjectPicker({ projects, sets, scope, apply }: {
+  projects: Project[]; sets: Project[]; scope?: Scope; apply(scope?: Scope): void
+}) {
+  return <form className="axis-menu project-picker" onSubmit={event => {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const projects = data.getAll('projects').map(String)
+    const sets = data.getAll('sets').map(String)
+    apply(data.has('all') || !(sets.length || projects.length) ? undefined : { projects, sets })
+  }}>
+    <label><input type="checkbox" name="all" defaultChecked={!scope}
+      onChange={event => {
+        if (event.target.checked) for (const item of event.target.form!.querySelectorAll<HTMLInputElement>('input:not([name=all])')) item.checked = false
+      }} />全选项目</label>
+    {(['sets', 'projects'] as const).map(key => <fieldset key={key}>
+      <legend>{key === 'sets' ? '项目集' : '项目'}</legend>
+      {(key === 'sets' ? sets : projects).map(p => <label key={p.id}>
+        <input type="checkbox" name={key} value={p.id} defaultChecked={scope?.[key].includes(p.id)}
+          onChange={event => { event.target.form!.querySelector<HTMLInputElement>('[name=all]')!.checked = false }} />
+        {p.name || p.id}
+      </label>)}
+    </fieldset>)}
+    <button type="submit">应用组合</button>
+  </form>
+}
