@@ -94,20 +94,13 @@ impl Service {
         host: &mut dyn Runtime,
         c: &Context,
         op: &str,
-        mut args: Value,
+        args: Value,
     ) -> Result<Value, Fault> {
         if op == "backup.list" {
             return host.action(op, &json!({}));
         }
         let now = now(c)?;
         let rev = host.store().revision()?;
-        if op != "backup" {
-            let fields = args.as_object_mut().ok_or_else(invalid)?;
-            fields
-                .entry("key")
-                .or_insert_with(|| json!(Uuid::new_v4().to_string()));
-            fields.entry("revision").or_insert(json!(rev));
-        }
         let req = write::envelope(op, args)?;
         let a = &req["args"];
         if a.get("confirm").is_some() || a.get("cancel").is_some() || a.get("ticket").is_some() {

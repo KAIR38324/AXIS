@@ -43,7 +43,10 @@ fn revocation_denial_and_forgery_never_commit() {
         let a = json!({"ticket":p["ticket"]});
         assert_eq!(c.ask("approve", a.clone())["code"], "UNKNOWN_TOOL");
         assert_eq!(
-            c.ask("purge", json!({"id":"TRASH","confirm":"fake"}))["code"],
+            c.ask(
+                "purge",
+                json!({"id":"TRASH","confirm":"fake","key":"fake","revision":1})
+            )["code"],
             "INVALID"
         );
         if mode == "revoke" {
@@ -70,6 +73,7 @@ fn same_key_same_ticket_user_approves_once() {
     let result = c.local("approve", a.clone());
     assert_eq!(result["revision"], 2, "{result}");
     assert!(c.local("approve", a)["code"].is_string());
+    c.host = axis_mcp::Service::open(&c.home).unwrap();
     assert_eq!(
         c.ask("purge", json!({"id":"TRASH","key":"once","revision":1}))["opId"],
         result["opId"]
@@ -82,9 +86,31 @@ fn clear_history_requires_full_scope_and_local_approval() {
     assert_eq!(c.ask("history_clear", json!({}))["code"], "FORBIDDEN");
     c.local("rename", json!({"id":"T2","name":"设备"}));
     c.grant(json!(["*"]), json!(["read", "maintenance"]));
-    let p = c.ask("history_clear", json!({}));
+    let p = c.ask("history_clear", json!({"key":"clear","revision":2}));
     assert_eq!(p["code"], "CONFIRM_REQUIRED");
     let confirmed = c.local("approve", json!({"ticket":p["ticket"]}));
     assert_eq!(confirmed["revision"], 3, "{confirmed}");
     assert_eq!(c.local("history", json!({}))["count"], 0);
+}
+#[test]
+fn high_risk_calls_require_client_identity_and_revision() {
+    let mut c = lab();
+    for args in [
+        json!({"id":"TRASH","key":"missing"}),
+        json!({"id":"TRASH","revision":1}),
+    ] {
+        assert_eq!(c.ask("purge", args)["code"], "INVALID");
+    }
+    assert_eq!(c.local("pending", json!({}))["items"], json!([]));
+    let list = c.wire(json!({"jsonrpc":"2.0","method":"tools/list","id":2}));
+    let purge = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["name"] == "purge")
+        .unwrap();
+    assert_eq!(
+        purge["inputSchema"]["required"],
+        json!(["id", "key", "revision"])
+    );
 }

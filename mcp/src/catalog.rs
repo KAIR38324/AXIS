@@ -165,9 +165,7 @@ impl Tool {
                 json!({"type":"string","description":"本次操作的唯一键，重试时保持不变"});
             properties["revision"] =
                 json!({"type":"integer","description":"最近读取到的工作区版本"});
-            if self.kind == Write || self.op == "backup" {
-                required.extend(["key", "revision"])
-            }
+            required.extend(["key", "revision"]);
             if self.kind == Write {
                 properties["reason"] = json!({"type":"string"})
             }

@@ -40,7 +40,7 @@ test('整库备份不暴露路径，恢复后旧凭据立即作废',async({page,
 test('助手申请永久删除时只显示入口，本人核对后可拒绝',async({page,w})=>{
   await w.open('gantt')
   const {token}=await w.call('access.grant',{client:'本机助手',projects:['A'],scopes:['read','maintenance']})
-  const input={id:'TRASH',key:'request'}
+  const input={id:'TRASH',key:'request',revision:(await w.call('get',{id:'T2'})).revision}
   const reply=await w.call('driver.mcp',{token,name:'purge',input})
   expect(reply.code).toBe('CONFIRM_REQUIRED')
   await expect(page.getByRole('dialog')).toHaveCount(0)
