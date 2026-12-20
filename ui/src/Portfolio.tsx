@@ -9,6 +9,7 @@ import { BatchBar, Multi, useHierarchy, useSelection, type NewItem } from './Sel
 import { emptyLane } from './Timeline'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
+import {ease,reduced} from './Interaction'
 import { Deviation } from './PlanBar'
 import { route, useDependencies } from './Dependencies'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
@@ -130,6 +131,27 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   }
   const first = Math.max(0, position(top) - 3)
   const last = Math.min(lanes.length, position(top + height) + 3)
+  const previousRows=useRef<{line:number;group:number;y:Map<string,number>}|undefined>(undefined)
+  useLayoutEffect(()=>{
+    const prev=previousRows.current
+    const y=new Map(lanes.slice(first,Math.min(last,first+24)).map((r,i)=>[r.id,offsets[first+i]]))
+    previousRows.current={line,group,y}
+    if(!prev || reduced())return
+    const resized=prev.line!==line || prev.group!==group
+    if(!resized && !layout.sort?.length)return
+    scroll.current?.querySelectorAll<HTMLElement>('.axis-item[data-task]').forEach((el,i)=>{
+      if(i>=(resized?22:24))return
+      const id=el.dataset.task!
+      if(!y.has(id) || !prev.y.has(id))return
+      let delta=prev.y.get(id)!-y.get(id)!
+      if(!delta)return
+      for(const a of el.getAnimations())if(a.id==='reorder'){
+        delta+=parseFloat(getComputedStyle(el).translate.split(' ')[1])||0
+        a.cancel()
+      }
+      el.animate([{translate:'0 '+delta+'px'},{translate:'0 0'}],{duration:resized?200:220,easing:ease}).id='reorder'
+    })
+  },[line,group,offsets,first,last,layout.sort])
 
   const name = width < 550 ? 136 : width < 790 ? 150 : width < 980 ? 161 : width < 1120 ? 172 : 186
   const other = fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)

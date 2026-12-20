@@ -217,7 +217,7 @@ export function Today({day,projects=[],open,initial}:{day:string;projects?:Proje
           </div>}
         </div>
       })}
-      {!rows.length && <p className="empty">当天没有安排</p>}
+      {!rows.length && <p className="empty">{scope?'所选项目当天没有安排':'当天没有安排'}。点击「加入任务」分配当天工时，无需指定时段。</p>}
       {!!unapplied.length && <section className="balances"><h3>未分配 · {formatTime(unapplied.reduce((a,r)=>a+Number(r.minutes),0))}</h3>
         {unapplied.map(r=><button key={r.id} onClick={()=>open?open(r.id):edit(r)}>{r.name} · {formatTime(r.minutes)}</button>)}</section>}
       {calendar && <Calendar date={date} settings={sheet.settings} close={()=>configure(false)}/>}

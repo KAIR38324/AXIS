@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
+import {useModal} from './Interaction'
 import { call, type Data } from './bridge'
 import { Icon } from './Marks'
 
@@ -18,10 +19,7 @@ export async function request(op:string,args:Data={}) {
 }
 
 export function SheetDialog({title,close,children,busy=false}:{title:string;close():void;children:ReactNode;busy?:boolean}) {
-  const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
-    ref.current?.showModal()
-  },[])
+  const ref=useModal()
   return <dialog className="personal-dialog" aria-label={title} ref={ref}
     onCancel={e=>{e.preventDefault(); e.stopPropagation();if(!busy)close()}}>
     <header><h2>{title}</h2><button aria-label="关闭" type="button" disabled={busy} onClick={close}><Icon id="close"/></button></header>

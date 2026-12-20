@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as Press } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as Press } from 'react'
+import {ease,reduced} from './Interaction'
 import { call, type Data } from './bridge'
 import { iso, serial } from './axis'
 import type { Lane } from './TaskTree'
@@ -8,7 +9,8 @@ type Edit = { op: string; args: Data }
 type Confirm = { edit: Edit; message: string; label: string }
 type Stamp = { opId: string; revision: number }
 type Segment = [string, string]
-export type Motion = { start: string; end: string; dx: number; edge: Edge; x: number; y: number; detail?: string }
+export type Motion = { start: string; end: string; dx: number; edge: Edge; x: number; y: number; detail?: string
+  release?:{revision:number;remainder:number} }
 const isText = (target: EventTarget | null) => target instanceof Element &&
   !!target.closest('input,textarea,select,[contenteditable],dialog[open]')
 
@@ -104,6 +106,7 @@ export function beginDrag(e: PointerEvent, id: string, edge: Edge): void {
   const grip = bar && bindings.get(bar)
   if (!bar || !grip || grip.row.id !== id || !e.isPrimary || e.button !== 0 || grip.model.busy) return
   abortGesture?.()
+  for(const a of bar.getAnimations())if(a.id==='drop')a.cancel()
   const { row, step, span, model, show } = grip
   const { pointerId, clientX } = e
   const rect = bar.getBoundingClientRect()
@@ -149,8 +152,12 @@ export function beginDrag(e: PointerEvent, id: string, edge: Edge): void {
     if (bar!.hasPointerCapture(pointerId)) bar!.releasePointerCapture(pointerId)
     if (!active) return
     grip!.stopped.current = performance.now() + 150
-    show()
-    if (commit && change) model.commit(row, change)
+    if(commit && change && preview){
+      // Keep the snapped geometry until the host publishes the new schedule.
+      const dx=(edge==='end'?serial(preview.end)-serial(span[1]):serial(preview.start)-serial(span[0]))*step
+      show({...preview,dx,release:{revision:model.revision,remainder:preview.dx-dx}})
+      model.commit(row, change)
+    }else show()
   }
   function cancel() { finish(false) }
   abortGesture = cancel
@@ -171,13 +178,31 @@ export function beginDrag(e: PointerEvent, id: string, edge: Edge): void {
 
 export function useDrag(row: Lane, step: number, start?: string, end?: string) {
   const model = useContext(Scheduling)!
-  const [motion,show] = useState<Motion>()
+  const [preview,show] = useState<Motion>()
+  const elementRef=useRef<HTMLElement|null>(null)
+  const release=preview?.release
+  const settled=release && (release.revision!==model.revision || !!model.question || !!model.error)
+  const motion=settled?undefined:preview
+  useLayoutEffect(()=>{
+    if(settled)show(undefined)
+  },[settled])
+  useLayoutEffect(()=>{
+    const bar=elementRef.current
+    if(!bar || !release || !preview || reduced())return
+    const dx=release.remainder
+    const body=preview.edge==='body'
+    const scale=body?1:Math.max(.05,1+(preview.edge==='start'?-dx:dx)/Math.max(1,bar.offsetWidth))
+    const align=bar.animate([{transform:'translateX('+(body?dx:dx/2)+'px) scaleX('+scale+')'},{transform:'none'}],{duration:165,easing:ease})
+    const settle=bar.animate([{scale:'1 1.19'},{scale:'1 .96',offset:.6},{scale:'1 1'}],{duration:250,easing:ease})
+    align.id=settle.id='drop'
+  },[release])
   const stopped = useRef(0)
   const span: Segment = [start ?? end!,end ?? start!]
   const fixed = row.kind === 'task' && (row.completed || row.progress === 100 || row.status === 'done')
   const canResize = row.kind === 'task' && !row.summary?.hasTaskChildren && !fixed
   const props = {
     ref: (element: HTMLElement | null) => {
+      elementRef.current=element
       if (element) bindings.set(element, {row,step,span,model,show,stopped})
     },
     'data-plan':row.id, 'aria-disabled':fixed ? true : undefined,

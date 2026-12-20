@@ -1,0 +1,38 @@
+.axis-hint {
+  position:fixed; pointer-events:none; z-index:110; max-width:min(340px,100vw - 16px);
+  white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.6;
+  padding:6px 10px; border:1px solid var(--border); border-radius:9px;
+  background:white; color:var(--body); box-shadow:var(--shadow); animation:layer-in .16s var(--ease);
+}
+[data-exiting], [data-exiting] * { pointer-events:none !important; transition:none !important }
+.axis-shell .axis-menu { animation:layer-in .16s var(--ease) }
+.axis-tools > .axis-menu:not(.date-picker,.project-picker,.base-menu) { max-height:min(580px,100dvh - 148px); overflow:auto }
+.axis-shell .axis-tools > .axis-menu:not(.base-menu,.date-picker,.project-picker) { width:min(226px,100vw - 28px) }
+.axis-shell .axis-menu button { padding-inline:10px }
+dialog[open]:not(.details) { animation:layer-in .2s var(--ease) }
+.axis-shell dialog:not(.details), .axis-shell dialog:not(.details)::backdrop {
+  transition:opacity .145s var(--ease),translate .145s var(--ease),display .145s allow-discrete,overlay .145s allow-discrete
+}
+.axis-shell dialog:not([open]),.axis-shell dialog:not([open])::backdrop { opacity:0 }
+.axis-shell dialog:not([open]) { translate:0 5px }
+dialog[open]::backdrop { animation:veil-in .15s var(--ease) }
+@keyframes layer-in { from { opacity:0; transform:translateY(5px) scale(.984) } }
+@keyframes veil-in { from { opacity:.1 } }
+.axis-sheet .axis-item { transition:background-color .12s var(--ease) }
+.axis-sheet .axis-item:hover { background-color:#f7f8fe }
+.axis-sheet .axis-item[aria-selected=true] { background-color:#f0f1ff }
+.axis-sheet .plan-bar { transition:scale .15s var(--ease),background-color .18s var(--ease) }
+.axis-sheet .plan-fill { transition:background-color .18s var(--ease) }
+.axis-sheet .plan-bar [data-edge] { transition:opacity .14s var(--ease) }
+.axis-rail .axis-space:hover .project-art { scale:1.06; border-radius:11px }
+.axis-space .shade + .mini { transform-box:fill-box; transform-origin:center; transition:transform .24s var(--snap) }
+.axis-space:is(:hover,:focus-visible) .shade + .mini { transform:scale(1.35) rotate(20deg) }
+.axis-views button:active, .axis-tools button:active { transform:scale(.96) }
+.axis-work .axis-sheet .plan-bar[data-dragging=true], .axis-work .axis-sheet .plan-bar[data-dragging=true] * { transition:none }
+
+.axis-toast { position:fixed; bottom:54px; left:50%; translate:-50% 0; z-index:70; pointer-events:none;
+  background:white; color:var(--body); border:1px solid var(--border); box-shadow:var(--shadow);
+  border-radius:11px; padding:9px 14px; font-weight:500; font-size:13px; animation:toast-in .2s var(--ease) }
+.axis-toast.closing {animation:toast-out .15s var(--ease) both}
+@keyframes toast-in { from {transform:translateY(10px);opacity:0} }
+@keyframes toast-out { to {transform:translateY(6px);opacity:0} }

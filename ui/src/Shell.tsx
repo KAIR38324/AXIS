@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { call, subscribe, onNavigate, type Args } from './bridge'
 import { Icon, Mark, marks } from './Marks'
+import {menuMotion,notifySaved,useInteraction} from './Interaction'
 import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
@@ -157,6 +158,7 @@ function createProject() {
 }
 
 export function Shell(): ReactElement {
+  useInteraction()
   const [project, setProject] = useState('*')
   const [kind, setKind] = useState<View>('gantt')
   const [reload, setReload] = useState(0)
@@ -204,6 +206,7 @@ export function Shell(): ReactElement {
       setKind('gantt')
       refreshView(n=>n+1)
       showLinks(true)
+      notifySaved('已导入 3 个示范项目，今日安排可在「我的一天」查看')
     }catch(e){setDemoError(e instanceof Error?e.message:'导入失败，请重新尝试')}
     finally{setDemoBusy(false)}
   }
@@ -266,20 +269,24 @@ export function Shell(): ReactElement {
       if (innerWidth > 900) setPanel(false)
     }
     function onKey(e: KeyboardEvent) {
-      if (e.isComposing || document.querySelector('dialog[open]')) return
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
-        if (menu) setMenu('')
+        if (menu) {
+          document.querySelector<HTMLElement>('.axis-work [aria-haspopup][aria-expanded=true]')?.focus({preventScroll:true})
+          setMenu('')
+        }
         else if (panel) setPanel(false)
         else if (focus) setFocus(false)
         else select('')
         return
       }
-      if (e.ctrlKey && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         revealSearch()
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat ||
           (e.target as Element).closest('input,textarea,select,[contenteditable]')) return
+      if(e.key==='/'){e.preventDefault();revealSearch();return}
       if (e.key.toLowerCase()==='n') {
         e.preventDefault()
         setMenu('')
@@ -398,7 +405,7 @@ export function Shell(): ReactElement {
               {!active && <Icon id="layers" size={19}/>}
               <strong title={active?.name}>{active?.name ?? '总览'}</strong><Icon id="down" size={14}/>
             </button>
-            {menu==='switch' && <div className="axis-menu" aria-label="项目列表">
+            {menu==='switch' && <div className="axis-menu" ref={menuMotion} aria-label="项目列表">
               <button aria-pressed={!active} onClick={()=>chooseProject('*')}><Icon id="layers" size={19}/>总览{!active&&<Icon id="check" size={15}/>}</button>
               {projects.map(p=><button key={p.id} aria-pressed={active?.id===p.id} onClick={()=>chooseProject(p.id)}>
                 <Mark id={p.icon} size={20}/><strong>{p.name}</strong>{active?.id===p.id&&<Icon id="check" size={15}/>}
@@ -414,7 +421,7 @@ export function Shell(): ReactElement {
             <Icon id="add" /><span>新建任务</span></button>
           <button aria-label="更多新建方式" aria-haspopup="true" aria-expanded={menu==='create'}
             onClick={()=>toggle('create')}><Icon id="down" size={14}/></button>
-          {menu==='create' && <div className="axis-menu">
+          {menu==='create' && <div className="axis-menu" ref={menuMotion}>
             <button onClick={()=>{setMenu('');newItem({kind:'stage'})}}>新建阶段</button>
             <button onClick={()=>{setMenu('');newItem({kind:'milestone'})}}>新建里程碑</button>
             {rows.some(r=>r.id===selected && r.kind==='task') &&
@@ -445,7 +452,7 @@ export function Shell(): ReactElement {
         <button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="settings" /></button>
         {menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
           rows={rows} versions={versions} revision={revision} selected={selected} /> : menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
-          apply={next => { chooseProject('*'); setScope(next) }} /> : menu && menu!=='switch' && menu!=='create' && <div className="axis-menu">
+          apply={next => { chooseProject('*'); setScope(next) }} /> : menu && menu!=='switch' && menu!=='create' && <div className="axis-menu" ref={menuMotion}>
           {menu==='density' && <button aria-pressed={links} onClick={()=>{showLinks(!links);setMenu('')}}>
             依赖连线{links && <Icon id="check"/>}</button>}
           {menu === 'density' ? densities.map((title, i) =>
@@ -465,6 +472,7 @@ export function Shell(): ReactElement {
         rows={rows} revision={revision!} finish={(id,type)=>{
           create(undefined)
           if (id) {
+            notifySaved('已创建'+(type==='stage'?'阶段':type==='milestone'?'里程碑':'任务'))
             setPersonal(false);setQuery('');setFilter(-1)
             if (kind==='milestones' && type!=='milestone') setKind('gantt')
             setTarget({id});select(id)

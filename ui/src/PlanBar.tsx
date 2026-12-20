@@ -34,9 +34,11 @@ function manualStyle(color: unknown): CSSProperties | undefined {
   // Normalize CSS named colors and short hex before choosing a contrasting label.
   const ctx = document.createElement('canvas').getContext('2d')!
   ctx.fillStyle = color
-  const [r, g, b] = ctx.fillStyle.slice(1).match(/../g)!.map(c => parseInt(c,16))
-  const light = r * .299 + g * .587 + b * .114 > 158
-  return { '--tone': color, '--past': color, '--ink': light ? '#20243a' : 'white',
+  ctx.fillRect(0,0,1,1)
+  const [r,g,b]=Array.from(ctx.getImageData(0,0,1,1).data,c=>c/255)
+    .map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+  const lum=.2126*r+.7152*g+.0722*b
+  return { '--tone': color, '--past': color, '--ink': lum>.179 ? '#000' : '#fff',
     '--tint': 'color-mix(in srgb, var(--tone) 36%,white)' } as CSSProperties
 }
 
@@ -94,7 +96,7 @@ export function PlanBar({ item }: { item: Data }): ReactElement {
   const test = 'bar-' + row.id
   const title = [row.name, start, end !== start && end, !node && percent + '%'].filter(Boolean).join('  ')
   const empty = <span className="time-none" style={{ left: grid.scroll + 12 }}>待排期</span>
-  const feedback = motion && landing && <>
+  const feedback = motion && !motion.release && landing && <>
     <span className={'schedule-landing' + (node ? ' node' : '')} style={{left:landing.left,width:landing.width}} />
     <DragTip motion={motion} row={row} />
   </>

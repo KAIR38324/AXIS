@@ -1,0 +1,142 @@
+import { test,expect } from './fixtures'
+
+test.beforeEach(async({page})=>{
+  await page.setViewportSize({width:1280,height:800})
+  await page.addInitScript(()=>{
+    const animate=Element.prototype.animate
+    Element.prototype.animate=function(frames,opts){
+      const a=animate.call(this,frames,opts)
+      const time=Number(a.effect!.getTiming().duration)
+      const d=document.documentElement
+      d.dataset.times=(d.dataset.times??'')+' '+time
+      return a
+    }
+  })
+})
+test('hover waits, dragging suppresses ordinary tips, release stays at pointer until readback',async({page,w})=>{
+  await w.open('gantt')
+  const bar=page.getByTestId('bar-T2')
+  await bar.hover()
+  const hint=page.locator('.axis-hint')
+  await page.waitForTimeout(100)
+  await expect(hint).toHaveCount(0)
+  await expect(hint).toContainText('设备选型',{timeout:1200})
+  const box=(await bar.boundingBox())!
+  const x=box.x+box.width/2, y=box.y+box.height/2
+  const hold=w.hold('view.read')
+  await page.mouse.down()
+  await page.mouse.move(x+67,y,{steps:5})
+  await expect(hint).toHaveCount(0)
+  await expect(page.getByRole('tooltip')).toHaveCount(1)
+  await page.mouse.up()
+  try{
+    await hold.pending
+    await page.waitForTimeout(90)
+    expect((await bar.boundingBox())!.x-box.x).toBeGreaterThan(60)
+  }finally{hold.release()}
+  await expect(bar).toHaveAttribute('data-end','2026-12-09')
+  await expect(page.locator('html')).toHaveAttribute('data-times',/250/)
+  await expect(page.locator('html')).toHaveAttribute('data-times',/165/)
+  await page.mouse.move(1,1)
+  await page.getByRole('button',{name:'密度'}).hover()
+  await expect(hint).toContainText('密度',{timeout:1300})
+})
+test('keyboard search, modal tab cycle, layered escape and drawer return',async({page,w})=>{
+  await w.open('gantt')
+  const opener=page.getByRole('button',{name:'密度'})
+  await opener.focus()
+  await page.keyboard.press('/')
+  const search=page.getByLabel('搜索所有记录')
+  await expect(search).toBeFocused({timeout:1500})
+  const modal=page.locator('dialog[open]').last()
+  expect(await modal.evaluate(el=>getComputedStyle(el).animationDuration)).toBe('0.2s')
+  await search.fill('设备选型')
+  await expect(page.getByTestId('search-T2')).toBeVisible()
+  await search.press('Enter')
+  await expect(page.getByRole('dialog',{name:'任务详情'})).toBeVisible()
+  if(await page.locator('.details.full-page').count()){
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.details:not(.full-page)')).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(search).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('data-times',/145/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.axis-item[aria-selected=true]')).toBeFocused()
+  await opener.focus()
+  await page.keyboard.press('Control+k')
+  await expect(search).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+  await opener.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.locator('.axis-menu button').first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+  await opener.press('Enter')
+  await expect(page.locator('.axis-menu')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('n')
+  const create=page.getByRole('dialog',{name:'新建任务'})
+  await expect(create).toBeVisible()
+  const first=create.locator('button:enabled,input:enabled,select:enabled').first()
+  await first.focus()
+  await page.keyboard.press('Shift+Tab')
+  expect(await create.evaluate(d=>d.contains(document.activeElement))).toBeTruthy()
+  await page.keyboard.press('Escape')
+  await expect(create).toHaveCount(0)
+})
+test('Ctrl+Enter saves the active detail without completing the task',async({page,w})=>{
+  await w.open('gantt')
+  await page.getByTestId('row-T2').locator('.task-name').click()
+  const title=page.getByRole('textbox',{name:'标题',exact:true})
+  await title.fill('设备选型 · 内审')
+  await title.press('Control+Enter')
+  await expect(page.getByTestId('row-T2')).toContainText('设备选型 · 内审',{timeout:2000})
+  expect((await w.call('get',{id:'T2'})).completed).not.toBe(true)
+})
+for(const reduce of [false,true])test('density, zoom and today respect motion preference '+reduce,async({page,w})=>{
+  await page.emulateMedia({reducedMotion:reduce?'reduce':'no-preference'})
+  await w.open('gantt')
+  const root=page.locator('html')
+  await page.getByRole('button',{name:'密度'}).click()
+  await page.getByRole('button',{name:'紧凑',exact:true}).click()
+  await expect(page.getByTestId('row-T2')).toHaveCSS('height','32px')
+  await page.getByRole('button',{name:'月',exact:true}).click()
+  await page.locator('.time-today').click()
+  await expect(page.locator('.today')).toBeInViewport()
+  const times=(await root.getAttribute('data-times')??'').split(' ').map(Number)
+  for(const t of [200,220,360,600])expect(times.includes(t),'motion '+t).toBe(!reduce)
+  await page.waitForTimeout(670)
+  expect(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').length)).toBe(0)
+})
+
+test('empty days explain allocation and in-bar progress is readable on all three phase fills',async({page,w})=>{
+  await w.open('gantt')
+  await expect(page.getByTestId('bar-T2')).toBeVisible()
+  const ratios=await page.getByTestId('bar-T2').evaluate(bar=>{
+    const row=bar.closest<HTMLElement>('[data-phase]')!
+    const label=document.createElement('b')
+    bar.append(label)
+    function light(rgb:string){
+      return rgb.match(/\d+/g)!.slice(0,3).map(v=>Number(v)/255)
+        .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+        .reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0)
+    }
+    const result=[0,1,2].map(p=>{
+      row.dataset.phase=String(p)
+      const a=light(getComputedStyle(label).color)
+      const fill=bar.querySelector<HTMLElement>('.plan-fill')!
+      fill.style.transition='none'
+      const b=light(getComputedStyle(fill).backgroundColor)
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+    })
+    label.remove()
+    return result
+  })
+  console.log('phase label contrast',ratios)
+  expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5)
+  await page.getByRole('button',{name:'我的一天'}).click()
+  await page.getByLabel('清单日期').fill('2030-01-03')
+  await expect(page.locator('.personal .empty')).toContainText('工时')
+})

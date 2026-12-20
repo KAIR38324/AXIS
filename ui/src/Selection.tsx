@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { call, type Data } from './bridge'
 import { Scheduling } from './drag'
+import {useModal} from './Interaction'
 import type { Project, Task } from './TaskTree'
 import { Icon } from './Marks'
 
@@ -21,11 +22,10 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
   const [error, setError] = useState('')
   const [initial] = useState(revision)
   const dirty = name.length > 0
-  const dialog = useRef<HTMLDialogElement>(null)
+  const dialog = useModal()
   const choices = rows.filter(r=>r.project === project && (r.kind === 'stage' || (kind !== 'stage' && r.kind==='task')))
   const container = choices.find(r=>r.id===parent)?.id ?? project
   useEffect(()=>{
-    dialog.current?.showModal()
     dialog.current?.querySelector('input')?.focus()
     return () => { void call('ui.draft',{dirty:false}).catch(()=>{}) }
   },[])

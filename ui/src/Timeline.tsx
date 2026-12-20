@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { call, type Data } from './bridge'
 import { createAxis, iso, scaleOf, scales, serial, today, type Position, type Scale } from './axis'
 import { PlanBar } from './PlanBar'
+import {ease,reduced,menuMotion} from './Interaction'
 import type { Lane } from './TaskTree'
 import type { NewItem } from './Selection'
 
@@ -31,7 +32,41 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
   const viewport = Math.max(1, width - fixed - loose + covered)
   const scroll = offset - covered
   const axis = createAxis(position, scroll, setPosition)
-  const { step, left, dayAt, zoomAt } = axis
+  const { step, left, dayAt } = axis
+  const pivot=useRef(0)
+  const zoomAt=(x:number,ratio:number)=>{pivot.current=x;axis.zoomAt(x,ratio)}
+  const lastStep=useRef(step)
+  const [pulse,highlight]=useState(0)
+  useLayoutEffect(()=>{
+    const ratio=lastStep.current/step
+    lastStep.current=step
+    if(ratio===1 || reduced() || !sheet.current)return
+    const nodes=sheet.current.querySelectorAll<HTMLElement>('.tick,.today,[data-plan],.plan-label,.plan-base,.plan-join,.plan-old-node,.axis-marker')
+    nodes.forEach(el=>{
+      const headerItem=el.matches('.tick,.today')
+      const x=parseFloat(el.style.left)-(headerItem?0:scroll)
+      const width=parseFloat(el.style.width)||0
+      if(!Number.isFinite(x) || x+width<0 || x>viewport)return
+      let shift=(x+width/2-pivot.current)*(ratio-1)
+      let scale=width && !el.matches('.tick,.plan-node')?ratio:1
+      for(const anim of el.getAnimations())if(anim.id==='zoom'){
+        const weight=1-Number(anim.effect?.getComputedTiming().progress??1)
+        const from=(anim.effect as KeyframeEffect).getKeyframes()[0]
+        shift+=parseFloat(String(from.translate))*weight
+        scale*=1+(parseFloat(String(from.scale))-1)*weight
+        anim.cancel()
+      }
+      el.animate([{translate:shift+'px',scale:scale+' 1'},{translate:'0px',scale:'1 1'}],{duration:220,easing:ease}).id='zoom'
+    })
+  },[step])
+  useLayoutEffect(()=>{
+    if(!pulse || reduced())return
+    const pill=header.current?.querySelector<HTMLElement>('.today')
+    if(!pill)return
+    const a=pill.animate([{scale:1},{scale:1.24,offset:.36},{scale:1}],{duration:360,easing:ease})
+    const b=pill.querySelector('i')?.animate([{backgroundColor:'#5b57e938'},{backgroundColor:'transparent'}],{duration:600,easing:ease})
+    return ()=>{a.cancel();b?.cancel()}
+  },[pulse])
   const center = viewport / 2
 
   useLayoutEffect(() => {
@@ -72,6 +107,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
       if (e.clientX < rect.left || e.clientX >= rect.right) return
       e.preventDefault()
       const x = e.clientX - rect.left
+      pivot.current=x
       const ratio = Math.exp(-e.deltaY * (e.deltaMode ? .06 : .002))
       const actual = el.scrollLeft - covered
       setPosition(p => {
@@ -102,6 +138,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
 
   function jump(date: string) {
     if (!date || date.length !== 10) return
+    if(date===now)highlight(n=>n+1)
     const el = sheet.current!
     el.scrollLeft = middle + loose
     setHidden(loose)
@@ -164,7 +201,7 @@ function Controls({ grid }: { grid: Grid }) {
   return <>
     <button className="time-period" title={period} aria-label="选择日期" aria-expanded={editing}
       onClick={() => setEditing(!editing)}>{period}</button>
-    {editing && <form className="axis-menu date-picker"
+    {editing && <form className="axis-menu date-picker" ref={menuMotion}
       onSubmit={e => {
         e.preventDefault()
         jump(String(new FormData(e.currentTarget).get('date')))

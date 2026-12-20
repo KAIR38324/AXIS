@@ -350,7 +350,8 @@ svg { display: block; flex: none }
 .plan-fill { pointer-events: none; position: absolute; left: 0; height: 100%; background: var(--tone); border-radius: inherit }
 .plan-bar[data-complete=true] .plan-fill { background: var(--past) }
 .plan-bar b, .plan-bar svg { position: absolute; pointer-events: none; z-index: 2 }
-.plan-bar b { left: 0; font-size: 11px; text-shadow: 0 1px 2px #20243a55 }
+.plan-bar b { left: 0; font-size: 11px; color:var(--ink,#070916) }
+.plan-bar svg { color:var(--ink,var(--text)) }
 .plan-bar [data-edge] { z-index: 2; width: 7px; position: absolute; height: 100%; cursor: ew-resize; opacity: 0; transition: opacity .12s }
 .plan-bar [data-edge=l] { left: 0 }
 .plan-bar [data-edge=r] { right: 0 }

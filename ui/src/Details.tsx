@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState,type ReactElement} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState,type ReactElement} from 'react'
+import {useModal} from './Interaction'
 import {subscribe,type Data} from './bridge'
 import {request,formatTime} from './Calendar'
 import {Icon,Mark} from './Marks'
@@ -124,16 +125,16 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
   const [note,write]=useState('')
   const [confirm,ask]=useState(false)
   const [full,expand]=useState(match?.kind==='block'&&!readOnly)
-  const dialog=useRef<HTMLDialogElement>(null)
+  const dialog=useModal()
+  useLayoutEffect(()=>{
+    const el=dialog.current
+    if(el && !el.contains(document.activeElement)){
+      el.querySelector<HTMLElement>('header button:enabled')?.focus({preventScroll:true})
+    }
+  },[full])
   const revision=useRef(0)
   const queue=useRef(Promise.resolve(true))
   const saving=useRef(0)
-  const initial=useRef(document.activeElement)
-  useEffect(()=>{
-    const d=dialog.current!
-    d.showModal()
-    return ()=>{d.close();if(initial.current instanceof HTMLElement)initial.current.focus({preventScroll:true})}
-  },[])
   useEffect(()=>{
     let token=0
     async function refresh(){
@@ -186,6 +187,18 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
     void flush(current).then(()=>expand(false)).catch(()=>{})
   }
   return <dialog className={full?'details full-page':'details'} ref={dialog} aria-label="任务详情"
+    onKeyDown={e=>{
+      if(full || readOnly || busy || e.nativeEvent.isComposing || e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return
+      const field=e.target as HTMLElement
+      if(field.closest('dialog')!==dialog.current)return
+      e.preventDefault()
+      const form=field.closest('form')
+      if(form?.classList.contains('detail-dates') || (form?.closest('.detail-log') && note.trim()))form.requestSubmit()
+      else if(field.matches('input,textarea')){
+        field.blur()
+        if(field.isConnected)field.focus({preventScroll:true})
+      }
+    }}
     onCancel={e=>{e.preventDefault();e.stopPropagation();if(full)compact();else if(confirm)ask(false);else leave()}}>
     {full?<Editor key={current} id={current} projects={projects} back={compact} navigate={jump} match={id===current?match?.index:undefined}/>:<>
     <header>{stack.length>1&&<button aria-label="返回上一项" onClick={()=>jump()}>‹</button>}
