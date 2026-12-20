@@ -45,11 +45,15 @@ impl Rig {
             Err(e) => assert_eq!(e.code, "ALREADY_OPEN"),
         }
     }
+    pub fn restart(&mut self) {
+        self.hosts.clear();
+        self.launch();
+    }
     pub fn advance_days(&mut self, n: u32) {
         *self.now.lock().unwrap() += time::Duration::days(n.into());
     }
     pub fn fail(&mut self, point: &str) {
-        assert_eq!(point, "receipt");
+        assert!(matches!(point, "receipt" | "flush"));
         self.fail_receipt = true;
     }
     pub fn call(&mut self, op: &str, mut args: Value) -> Value {

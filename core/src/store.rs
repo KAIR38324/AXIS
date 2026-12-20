@@ -3,7 +3,9 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 use std::path::Path;
 
+pub type LocalOffset = fn(time::OffsetDateTime) -> Result<time::UtcOffset, Fault>;
 pub struct Store {
+    pub(crate) local_offset: Option<LocalOffset>,
     pub(crate) session: String,
     pub(crate) change: Option<Value>,
     pub(crate) root: std::path::PathBuf,
@@ -36,6 +38,7 @@ impl Store {
         tx.commit()?;
         let store = Self {
             session,
+            local_offset: None,
             change: None,
             db,
             root: dir.canonicalize().map_err(|_| Fault::storage())?,
@@ -46,6 +49,9 @@ impl Store {
     /// Change produced by the last execute call. Replays, reads and errors produce none.
     pub fn take_change(&mut self) -> Option<Value> {
         self.change.take()
+    }
+    pub fn set_local_offset(&mut self, resolve: LocalOffset) {
+        self.local_offset = Some(resolve);
     }
     pub fn revision(&self) -> Result<i64, Fault> {
         Ok(self

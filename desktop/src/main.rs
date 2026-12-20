@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tray;
 use axis_desktop::Host;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Mutex};
@@ -15,8 +16,15 @@ fn local(url: &tauri::Url) -> bool {
 }
 
 #[tauri::command]
-async fn dispatch(window: WebviewWindow, req: Value) -> Value {
+fn dispatch(window: WebviewWindow, req: Value) -> Value {
     if window.label() != "main" || !window.url().is_ok_and(|url| local(&url)) {
+        return json!({"code":"FORBIDDEN"});
+    }
+    // Native transitions also control visibility, menu state and process exit.
+    if matches!(
+        req["op"].as_str(),
+        Some("hide" | "reopen" | "quit" | "login")
+    ) {
         return json!({"code":"FORBIDDEN"});
     }
     let host = window.state::<Mutex<Host>>();
@@ -35,8 +43,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => return Err(e.message.into()),
     };
     tauri::Builder::default()
+        .on_window_event(tray::window_event)
         .invoke_handler(tauri::generate_handler![dispatch])
         .setup(move |app| {
+            tray::install(app, &mut host)?;
+            let hidden = std::env::args_os()
+                .nth(1)
+                .is_some_and(|arg| arg == "--tray")
+                && axis_desktop::lifecycle::transition(&mut host, "hide").is_ok();
             let handle = app.handle().clone();
             host.on_change(move |change| {
                 if let Some(main) = handle.get_webview_window("main") {
@@ -47,6 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let activation = host.activation();
             app.manage(Mutex::new(host));
             let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .visible(!hidden)
                 .title("AXIS")
                 .inner_size(1120., 740.)
                 .min_inner_size(600., 420.)
@@ -59,9 +74,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             std::thread::spawn(move || {
                 while activation.wait() {
-                    let _ = main.show();
-                    let _ = main.unminimize();
-                    let _ = main.set_focus();
+                    let app = main.app_handle().clone();
+                    let _ = main.run_on_main_thread(move || tray::act(&app, "reopen"));
                 }
             });
             Ok(())

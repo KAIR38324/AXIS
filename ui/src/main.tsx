@@ -38,6 +38,14 @@ function Projects() {
     return () => { ++version; unsubscribe() }
   }, [reload])
 
+  const dirty = name.trim().length > 0
+  useEffect(() => {
+    // New projects require explicit submission. Only send the draft flag to the host.
+    void call('ui.draft', { dirty }).then(checked).catch(() => {
+      setError('无法同步输入状态，请先处理项目名称再退出。')
+    })
+  }, [dirty])
+
   async function create(event: FormEvent) {
     event.preventDefault()
     if (!name.trim() || saving || revision === undefined) return

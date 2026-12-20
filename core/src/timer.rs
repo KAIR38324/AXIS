@@ -1,5 +1,4 @@
-//! Midnight splits use the workspace offset at timer start. Across DST changes,
-//! correct local dates require the D2 host to supply zone-aware day boundaries.
+//! Use host-provided local dates when available, otherwise retain the workspace offset.
 
 use crate::{Context, Fault, Store, calendar, commit};
 use rusqlite::OptionalExtension;
@@ -98,14 +97,17 @@ fn timestamp(v: &Value) -> Result<OffsetDateTime, Fault> {
         .map_err(|_| Fault::invalid())
 }
 
-// Keep the workspace offset and round cumulative elapsed minutes only once.
-fn settle(row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault> {
-    let start = timestamp(&active["start"])?
-        .checked_to_offset(timestamp(&active["clock"])?.offset())
-        .ok_or_else(Fault::invalid)?;
-    let end = timestamp(at)?
-        .checked_to_offset(start.offset())
-        .ok_or_else(Fault::invalid)?;
+fn settle(s: &Store, row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault> {
+    let fixed = timestamp(&active["clock"])?.offset();
+    let local = |instant: OffsetDateTime| {
+        let offset = match s.local_offset {
+            Some(resolve) => resolve(instant)?,
+            None => fixed,
+        };
+        instant.checked_to_offset(offset).ok_or_else(Fault::invalid)
+    };
+    let start = local(timestamp(&active["start"])?)?;
+    let end = local(timestamp(at)?)?;
     if end < start || (end - start).whole_days() > 3660 {
         return Err(Fault::invalid());
     }
@@ -118,13 +120,22 @@ fn settle(row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault
         let next = if cursor.date() == end.date() {
             end
         } else {
-            cursor
-                .date()
-                .next_day()
-                .ok_or_else(Fault::invalid)?
-                .midnight()
-                .assume_offset(start.offset())
+            // Search by instant to handle both repeated and missing local hours.
+            // A transition can also move midnight itself.
+            let mut low = cursor.unix_timestamp();
+            let mut high = end.unix_timestamp();
+            while high - low > 1 {
+                let mid = low + (high - low) / 2;
+                let t = OffsetDateTime::from_unix_timestamp(mid).map_err(|_| Fault::invalid())?;
+                if local(t)?.date() == cursor.date() {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            local(OffsetDateTime::from_unix_timestamp(high).map_err(|_| Fault::invalid())?)?
         };
+        // Round cumulative elapsed minutes only once.
         let elapsed = (next - start).whole_minutes();
         let minutes = elapsed - credited;
         let entry_id = format!(
@@ -140,8 +151,11 @@ fn settle(row: &mut Value, active: &Value, at: &Value) -> Result<Vec<i64>, Fault
             let sign = if offset < 0 { '-' } else { '+' };
             let minutes = offset.unsigned_abs();
             json!(format!(
-                "{}T00:00:00{sign}{:02}:{:02}",
+                "{}T{:02}:{:02}:{:02}{sign}{:02}:{:02}",
                 next.date(),
+                next.hour(),
+                next.minute(),
+                next.second(),
                 minutes / 60,
                 minutes % 60
             ))
@@ -197,7 +211,7 @@ pub fn timer(s: &Store, req: &Value) -> Result<Value, Fault> {
     if running {
         let mut row = task(s, &active["id"])?;
         before.push(row.clone());
-        minutes = settle(&mut row, &active, at)?;
+        minutes = settle(s, &mut row, &active, at)?;
         after.push(row);
     }
     let next = if start {

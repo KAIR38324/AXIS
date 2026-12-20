@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 #[cfg(windows)]
 mod activation;
+pub mod lifecycle;
 
 fn storage() -> Fault {
     Fault::new("STORAGE", "无法打开工作区")
@@ -16,6 +17,7 @@ fn storage() -> Fault {
 
 pub struct Host {
     store: Store,
+    lifecycle: lifecycle::Lifecycle,
     clock: Box<dyn Fn() -> OffsetDateTime + Send>,
     changed: Option<Box<dyn Fn(Value) + Send>>,
     #[cfg(windows)]
@@ -26,9 +28,14 @@ pub struct Host {
 
 impl Host {
     pub fn open(path: &Path) -> Result<Host, Fault> {
-        Self::open_with_clock(path, || {
+        let mut host = Self::open_with_clock(path, || {
             OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc())
-        })
+        })?;
+        host.set_local_offset(|instant| {
+            time::UtcOffset::local_offset_at(instant)
+                .map_err(|_| Fault::new("CLOCK", "无法读取本地时区"))
+        });
+        Ok(host)
     }
 
     pub fn open_with_clock(
@@ -62,6 +69,7 @@ impl Host {
             store: Store::open(path)?,
             clock: Box::new(clock),
             changed: None,
+            lifecycle: lifecycle::Lifecycle::default(),
             #[cfg(windows)]
             activation,
             _lease: lease,
@@ -71,6 +79,25 @@ impl Host {
     #[cfg(windows)]
     pub fn activation(&self) -> activation::Activation {
         self.activation.clone()
+    }
+
+    pub fn set_local_offset(
+        &mut self,
+        resolve: fn(OffsetDateTime) -> Result<time::UtcOffset, Fault>,
+    ) {
+        self.store.set_local_offset(resolve);
+    }
+    pub fn on_login(
+        &mut self,
+        enabled: bool,
+        register: impl Fn(bool) -> Result<(), Fault> + Send + 'static,
+    ) {
+        self.lifecycle.login = enabled;
+        self.lifecycle.register = Box::new(register);
+    }
+
+    pub fn login_enabled(&self) -> bool {
+        self.lifecycle.login
     }
 
     pub fn on_change(&mut self, callback: impl Fn(Value) + Send + 'static) {
@@ -86,6 +113,41 @@ impl Host {
         if !req["args"].is_object() || !req["op"].is_string() {
             return Err(Fault::new("INVALID", "参数无效"));
         }
+        let action = req["op"].as_str().unwrap();
+        if self.lifecycle.closed {
+            return lifecycle::transition(self, action);
+        }
+        match action {
+            "quit" | "hide" | "reopen" | "status" => lifecycle::transition(self, action),
+            "login" => {
+                let enabled = req["args"]["enabled"]
+                    .as_bool()
+                    .ok_or_else(|| Fault::new("INVALID", "请指定登录启动选项"))?;
+                lifecycle::transition(
+                    self,
+                    if enabled == self.lifecycle.login {
+                        "status"
+                    } else {
+                        "login"
+                    },
+                )
+            }
+            "ui.draft" => {
+                self.lifecycle.draft = req["args"]["dirty"]
+                    .as_bool()
+                    .ok_or_else(|| Fault::new("INVALID", "缺少输入状态"))?;
+                Ok(json!({"draft":self.lifecycle.draft}))
+            }
+            "document.stage" => lifecycle::stage(self, req),
+            "document.flush" => {
+                lifecycle::flush(self)?;
+                Ok(json!({"pending":false,"revision":self.store.revision()?}))
+            }
+            _ => self.command(req),
+        }
+    }
+
+    fn command(&mut self, req: Value) -> Result<Value, Fault> {
         let revision = self.store.revision()?;
         let mut command = json!({"op":req["op"],"args":req["args"]});
         command["key"] = req
