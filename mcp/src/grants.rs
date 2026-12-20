@@ -16,6 +16,7 @@ pub const SCOPES: &[&str] = &[
     "structure",
     "baseline",
     "files",
+    "history",
     "maintenance",
     "window",
 ];

@@ -1,6 +1,8 @@
+mod catalog;
 mod grants;
 #[cfg(windows)]
 mod pipe;
+mod query;
 use axis_core::{Context, Fault, Store, execute};
 use grants::Grants;
 #[cfg(windows)]
@@ -55,7 +57,7 @@ impl Service {
             }
             "ping" => json!({}),
             "tools/list" => {
-                json!({"tools":[{"name":"get_project","description":"读取项目","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}]})
+                json!({"tools":catalog::catalog(auth.as_ref().unwrap())})
             }
             "tools/call" => {
                 if !p["name"].is_string() || p.get("arguments").is_some_and(|v| !v.is_object()) {
@@ -78,13 +80,38 @@ impl Service {
         json!({"jsonrpc":"2.0","id":id,"result":result})
     }
     fn call(&self, s: &mut Store, c: &Context, name: &str, args: Value) -> Result<Value, Fault> {
-        if name != "get_project" {
-            return Err(Fault::new("UNKNOWN_TOOL", "未知能力"));
+        let tool = catalog::TOOLS
+            .iter()
+            .find(|t| t.name == name)
+            .ok_or_else(|| Fault::new("UNKNOWN_TOOL", "未知能力"))?;
+        if !tool.allowed(c) {
+            return Err(denied());
         }
-        let d = execute(s, c, json!({"op":"get","args":{"id":args["id"]}}));
-        if d["kind"] != "project" {
-            return Err(Fault::new("FORBIDDEN", "不可读取该项目"));
+        if args.as_object().unwrap().keys().any(|k| {
+            matches!(
+                k.as_str(),
+                "path"
+                    | "location"
+                    | "actor"
+                    | "scopes"
+                    | "workspace"
+                    | "allowed"
+                    | "origin"
+                    | "session"
+                    | "token"
+            )
+        }) {
+            return Err(invalid());
         }
-        Ok(json!({"id":d["id"],"name":d["name"],"revision":s.revision()?}))
+        match tool.kind {
+            catalog::Kind::Read => query::query(s, c, tool.op, args),
+            _ => Err(Fault::new("UNAVAILABLE", "该功能不可用")),
+        }
     }
+}
+fn denied() -> Fault {
+    Fault::new("FORBIDDEN", "没有访问权限")
+}
+fn invalid() -> Fault {
+    Fault::new("INVALID", "参数无效")
 }

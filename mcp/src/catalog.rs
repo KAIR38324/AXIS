@@ -1,0 +1,193 @@
+use axis_core::Context;
+use serde_json::{Value, json};
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub enum Kind {
+    Read,
+    Write,
+    Approve,
+    Window,
+    Backup,
+}
+use Kind::*;
+pub struct Tool {
+    pub name: &'static str,
+    pub op: &'static str,
+    pub kind: Kind,
+    pub scope: &'static str,
+    domain: &'static str,
+    desc: &'static str,
+    fields: &'static str,
+}
+macro_rules! tools {
+ ($(($name:literal,$op:literal,$kind:ident,$scope:literal,$domain:literal,$desc:literal,$fields:literal)),* $(,)?)=>{
+  pub static TOOLS:&[Tool]=&[$(Tool{name:$name,op:$op,kind:$kind,scope:$scope,domain:$domain,desc:$desc,fields:$fields}),*];
+ };
+}
+#[rustfmt::skip]
+tools![
+ ("list_projects","list_projects",Read,"read","项目与组织","项目和项目集目录",""),
+ ("get_project","get_project",Read,"read","项目与组织","项目详情","id"),
+ ("project_create","project.create",Write,"write","项目与组织","新建项目","name ?priority ?icon"),
+ ("project_edit","project.edit",Write,"write","项目与组织","编辑项目","id ?name ?priority ?icon"),
+ ("set_create","set.create",Write,"write","项目与组织","新建项目集","name projects"),
+ ("set_edit","set.edit",Write,"write","项目与组织","编辑项目集","id ?projects ?name"),
+ ("template_list","template.list",Read,"read","项目与组织","列出模板",""),
+ ("template_save","template.save",Write,"structure","项目与组织","保存模板","source ?id ?name ?project"),
+ ("template_apply","template.apply",Write,"structure","项目与组织","从模板复制","id target ?start ?name ?includeAttachments ?includeExternal"),
+ ("archive","archive",Write,"write","项目与组织","归档","id"),
+ ("unarchive","unarchive",Write,"write","项目与组织","取消归档","id"),
+ ("tree_list","tree.list",Read,"read","任务与阶段","查看任务树","?projects ?sets ?offset ?limit"),
+ ("get","get",Read,"read","任务与阶段","查看条目","id"),
+ ("rollup","rollup",Read,"read","任务与阶段","汇总子项","id"),
+ ("stage_create","stage.create",Write,"write","任务与阶段","新建阶段","name project"),
+ ("stage_edit","stage.edit",Write,"write","任务与阶段","编辑阶段","id name"),
+ ("task_create","task.create",Write,"write","任务与阶段","新建任务","name parent ?start ?end ?owner ?priority ?status"),
+ ("task_edit","task.edit",Write,"write","任务与阶段","编辑任务","id ?name ?owner ?priority ?status ?progress"),
+ ("rename","rename",Write,"write","任务与阶段","重命名","id name"),
+ ("tree_move","tree.move",Write,"write","任务与阶段","排序或改父级","id parent ?before"),
+ ("move_preview","move.preview",Read,"read","任务与阶段","预览跨项目移动","id target"),
+ ("move_commit","move.commit",Write,"write","任务与阶段","按预览移动","id target confirm"),
+ ("batch","batch",Write,"write","任务与阶段","原子批量操作_每步含核心op与平铺参数","ops"),
+ ("trash","trash",Write,"write","任务与阶段","移入回收站","id"),
+ ("restore","restore",Write,"write","任务与阶段","从回收站恢复","id"),
+ ("preview","preview",Read,"read","日期和关系","预览改期","?id ?ids ?action ?days ?start ?end"),
+ ("shift","shift",Write,"write","日期和关系","整组或单项平移","days ?id ?ids ?confirm"),
+ ("resize","resize",Write,"write","日期和关系","调整任务时段","id ?start ?end ?edge ?date"),
+ ("unschedule","unschedule",Write,"write","日期和关系","取消排期","id"),
+ ("override_parent","override.parent",Write,"write","日期和关系","指定父任务汇总值","id ?range ?progress"),
+ ("clear_parent","clear.parent",Write,"write","日期和关系","恢复自动汇总","id field"),
+ ("node_list","node.list",Read,"read","日期和关系","里程碑列表","?project ?parent"),
+ ("node_create","node.create",Write,"write","日期和关系","新建里程碑","parent name ?date"),
+ ("node_bind","node.bind",Write,"write","日期和关系","绑定任务边界","id target edge"),
+ ("node_detach","node.detach",Write,"write","日期和关系","取消绑定","id"),
+ ("node_move","node.move",Write,"write","日期和关系","移动里程碑","id date"),
+ ("node_edit","node.edit",Write,"write","日期和关系","编辑里程碑","id name"),
+ ("dependency_set","dependency.set",Write,"write","日期和关系","设置依赖","id target ?remove"),
+ ("compare","compare",Read,"read","计划快照","比较基线","id base"),
+ ("freeze","freeze",Write,"baseline","计划快照","冻结原始基线","project base"),
+ ("snapshot","snapshot",Write,"baseline","计划快照","保存快照","project base name"),
+ ("supplement","supplement",Write,"baseline","计划快照","补录缺失项","id base"),
+ ("day","day",Read,"calendar","个人时间","查询工作日","date ?settings ?count"),
+ ("duration","duration",Read,"calendar","个人时间","计算工期","end ?start ?kind"),
+ ("daily","daily",Read,"calendar","个人时间","每日清单","date"),
+ ("allocation","allocation",Read,"calendar","个人时间","查看分配","id"),
+ ("timer_resumeCheck","timer.resumeCheck",Read,"calendar","个人时间","查看计时状态",""),
+ ("calendar_set","calendar.set",Write,"write+calendar","个人时间","配置大小周","weekStart anchor anchorWeek big small"),
+ ("calendar_override","override",Write,"write+calendar","个人时间","调休例外","date ?work ?available ?reset"),
+ ("allocate","allocate",Write,"write+calendar","个人时间","分配预计分钟","id min"),
+ ("lock","lock",Write,"write+calendar","个人时间","锁定投入","id date min"),
+ ("unlock","unlock",Write,"write+calendar","个人时间","解除锁定","id date"),
+ ("block_set","block.set",Write,"write+calendar","个人时间","安排时间段","id date slots"),
+ ("block_remove","block.remove",Write,"write+calendar","个人时间","移除时间段","id date"),
+ ("daily_check","daily.check",Write,"write+calendar","个人时间","每日勾选","id date"),
+ ("complete","complete",Write,"write","个人时间","标记完成","id ?date"),
+ ("reopen","reopen",Write,"write","个人时间","重新开启","id"),
+ ("actual_add","actual.add",Write,"write+calendar","个人时间","记录实际投入","id date minutes"),
+ ("actual_correct","actual.correct",Write,"write+calendar","个人时间","修正实际工时","id entryId minutes"),
+ ("timer_start","timer.start",Write,"write+calendar","个人时间","开始计时","id"),
+ ("timer_stop","timer.stop",Write,"write+calendar","个人时间","停止计时",""),
+ ("field_list","field.list",Read,"read","字段和视图","字段结构","project ?includeArchived"),
+ ("value_get","value.get",Read,"read","字段和视图","读取属性","id field"),
+ ("color_resolve","color.resolve",Read,"read","字段和视图","解析颜色","id field ?colors"),
+ ("view_list","view.list",Read,"read","字段和视图","已存视图",""),
+ ("view_read","view.read",Read,"read","字段和视图","打开视图数据","?id ?project ?projects ?kind ?where ?group ?columns ?date"),
+ ("field_define","field.define",Write,"structure","字段和视图","定义属性","name type inherit ?project ?options"),
+ ("field_edit","field.edit",Write,"structure","字段和视图","编辑字段选项","field ?name ?options ?inherit"),
+ ("field_archive","field.archive",Write,"structure","字段和视图","停用字段","field"),
+ ("field_convert","field.convert",Approve,"structure","字段和视图","转换字段类型","field type ?options"),
+ ("value_set","value.set",Write,"write","字段和视图","赋予属性","id field value"),
+ ("view_save","view.save",Write,"write","字段和视图","保存筛选和显示列","name ?id ?kind ?project ?projects ?where ?columns ?group"),
+ ("view_copy","view.copy",Write,"write","字段和视图","复制视图","id newId name"),
+ ("view_delete","view.delete",Write,"write","字段和视图","删除视图","id"),
+ ("search","search",Read,"read","内容与资料","搜索可见内容","?text ?project ?scope ?browse ?limit ?offset"),
+ ("document_get","document.get",Read,"read","内容与资料","读取正文和记录","id"),
+ ("reference_list","reference.list",Read,"read","内容与资料","查询反向引用","id"),
+ ("attachment_list","attachment.list",Read,"read","内容与资料","查看附件元数据","id"),
+ ("get_attachment","get_attachment",Read,"files","内容与资料","分段读取托管附件_base64","id ?offset ?length"),
+ ("document_save","document.save",Write,"write","内容与资料","保存正文","id blocks"),
+ ("log_append","log.append",Write,"write","内容与资料","追加进展","id kind text"),
+ ("attachment_remove","attachment.remove",Write,"write+files","内容与资料","移除附件引用","id ref"),
+ ("history","history",Read,"history","历史与维护","查看操作历史","?offset ?limit"),
+ ("undo","undo",Write,"write+history","历史与维护","撤销操作","opId"),
+ ("redo","redo",Write,"write+history","历史与维护","重做操作","opId"),
+ ("backup_list","backup.list",Backup,"maintenance","历史与维护","查看本地备份",""),
+ ("backup","backup",Backup,"maintenance","历史与维护","生成工作区备份",""),
+ ("restore_backup","restore_backup",Approve,"maintenance","历史与维护","申请覆盖恢复","backupId"),
+ ("purge","purge",Approve,"maintenance","历史与维护","申请永久删除","id"),
+ ("history_clear","history.clear",Approve,"maintenance","历史与维护","申请清空历史",""),
+ ("navigate","navigate",Window,"window","界面控制","打开主窗口并定位","?project ?id ?view ?date"),
+];
+pub fn has(ctx: &Context, scope: &str) -> bool {
+    ctx.scopes.iter().any(|s| s == scope)
+}
+pub fn all(ctx: &Context) -> bool {
+    ctx.projects.iter().any(|p| p == "*")
+}
+impl Tool {
+    pub fn allowed(&self, ctx: &Context) -> bool {
+        let global = matches!(
+            self.op,
+            "project.create"
+                | "history"
+                | "history.clear"
+                | "backup"
+                | "backup.list"
+                | "restore_backup"
+        );
+        (!global || all(ctx)) && self.scope.split('+').all(|k| has(ctx, k))
+    }
+    fn schema(&self) -> Value {
+        let mut properties = json!({});
+        let mut required = vec![];
+        for key in self.fields.split_whitespace() {
+            let k = key.trim_start_matches('?');
+            if key == k {
+                required.push(k)
+            }
+            properties[k] = match k {
+                "available" | "offset" | "length" | "count" | "limit" | "weekStart" | "days"
+                | "minutes" | "min" | "progress" => json!({"type":"integer"}),
+                "work" | "browse" | "includeAttachments" | "includeExternal"
+                | "includeArchived" | "inherit" | "remove" | "settings" | "reset" => {
+                    json!({"type":"boolean"})
+                }
+                "confirm" if self.op == "shift" => json!({"type":"boolean"}),
+                "where" | "colors" => json!({"type":"object"}),
+                "big" | "small" | "blocks" | "columns" | "slots" | "ops" | "options" | "sets"
+                | "ids" | "projects" | "range" => json!({"type":"array","items":{}}),
+                "value" | "group" | "owner" => json!({}),
+                _ => json!({"type":"string"}),
+            };
+        }
+        if matches!(self.kind, Write | Approve) || self.op == "backup" {
+            properties["key"] =
+                json!({"type":"string","description":"本次操作的唯一键，重试时保持不变"});
+            properties["revision"] =
+                json!({"type":"integer","description":"最近读取到的工作区版本"});
+            if self.kind == Write || self.op == "backup" {
+                required.extend(["key", "revision"])
+            }
+            if self.kind == Write {
+                properties["reason"] = json!({"type":"string"})
+            }
+        }
+        let mode = match self.kind {
+            Read => "只读",
+            Write => "提交变更",
+            Approve => "仅申请，由本人在桌面确认",
+            Window => "显式唤起",
+            Backup => "本机备份",
+        };
+        json!({"name":self.name,"description":format!("{} · {}（{}）",self.domain,self.desc,mode),
+    "inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false},
+    "_meta":{"axis/domain":self.domain,"axis/scopes":self.scope,"axis/operation":self.op}})
+    }
+}
+pub fn catalog(ctx: &Context) -> Vec<Value> {
+    TOOLS
+        .iter()
+        .filter(|t| t.allowed(ctx))
+        .map(Tool::schema)
+        .collect()
+}

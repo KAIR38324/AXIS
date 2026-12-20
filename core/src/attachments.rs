@@ -91,6 +91,39 @@ pub(crate) fn validate(s: &Store, c: &Context, d: &Value) -> Result<(), Fault> {
 fn denied() -> Fault {
     Fault::new("FORBIDDEN", "没有附件访问权限")
 }
+/// Return only a bounded slice of a verified managed file. A caller never supplies a path.
+pub fn read_chunk(
+    s: &Store,
+    c: &Context,
+    id: &str,
+    offset: u64,
+    length: usize,
+) -> Result<(Vec<u8>, u64), Fault> {
+    if !c.scopes.iter().any(|v| v == "files") || !(1..=1024 * 1024).contains(&length) {
+        return Err(denied());
+    }
+    let record = s.get(id).map_err(|_| denied())?;
+    commit::check_object(c, &record)?;
+    if record["kind"] != "file" || record["deleted"] == true || record["id"] != id {
+        return Err(denied());
+    }
+    let expected = trash::managed_identity(s, &record)?.ok_or_else(denied)?;
+    let mut file = fs::File::open(s.root.join("attachments").join(id)).map_err(|_| denied())?;
+    if trash::file_identity(&file)? != expected {
+        return Err(denied());
+    }
+    let size = file.metadata().map_err(|_| denied())?.len();
+    if offset > size {
+        return Err(Fault::invalid());
+    }
+    file.seek(io::SeekFrom::Start(offset))
+        .map_err(|_| denied())?;
+    let mut data = Vec::new();
+    file.take(length as u64)
+        .read_to_end(&mut data)
+        .map_err(|_| denied())?;
+    Ok((data, size))
+}
 
 fn available(s: &Store, file: &Value) -> Result<bool, Fault> {
     if file["mode"] == "link" {

@@ -3,7 +3,7 @@ import { call, type Args, type Data } from './bridge'
 
 const rights: Record<string, string> = {
   read: '读取', write: '编辑任务与文档', calendar: '个人日历', structure: '结构与属性',
-  baseline: '基线', files: '附件内容', maintenance: '数据维护', window: '窗口定位',
+  baseline: '基线', files: '附件内容', history: '变更历史', maintenance: '数据维护', window: '窗口定位',
 }
 type Grant = {client: string; projects: string[]; scopes: string[]}
 type Project = {id:string; name:string}
