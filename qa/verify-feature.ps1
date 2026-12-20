@@ -29,6 +29,31 @@ try{
   } 'No painted empty state'
   Invoke-AxisButton '导入示范项目'
   $null=Get-AxisControl '样机交付演练'
+  $null=Get-AxisControl '工作室改造'
+  $null=Get-AxisControl '作品集上线'
+  $null=Get-AxisControl '切换项目'
+  $null=Get-AxisControl '展开 需求与选型'
+  Start-Sleep -Milliseconds 340
+  Save-AxisFrame $window.Current.NativeWindowHandle 'overview'
+  Invoke-AxisButton '我的一天'
+  $null=Get-AxisControl '当日完成 性能测试' 'CheckBox'
+  $null=Get-AxisControl '当日完成 确认照明布局' 'CheckBox'
+  $null=Get-AxisControl '当日完成 校对项目文案' 'CheckBox'
+  $null=Get-AxisControl '3 小时 15 分' 'Text'
+  Start-Sleep -Milliseconds 300
+  Save-AxisFrame $window.Current.NativeWindowHandle 'daily'
+  Invoke-AxisButton '甘特图'
+  $null=Get-AxisControl '展开 需求与选型'
+  Invoke-AxisButton '切换项目'
+  # The rail, switcher and task grid share the same text. Only the rail
+  # and the open switcher expose a pressed state. Select the latter.
+  $choice=Wait-AxisResult {
+    $options=@(Get-AxisElements | Where-Object {
+      $_.Current.Name -eq '样机交付演练' -and $_.GetSupportedPatterns() -contains [System.Windows.Automation.TogglePattern]::Pattern
+    })
+    if($options.Count -eq 2){$options[1]}
+  } 'Project picker entry missing'
+  $choice.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
   $null=Get-AxisControl '设备选型'
   $null=Get-AxisControl '从「设备选型」条尾拖出依赖'
   $null=Get-AxisControl '从「设备选型」任务行拖出依赖'
@@ -41,10 +66,14 @@ try{
   $proc=Start-AxisTestWindow
   Open-AxisWindow $proc
   $null=Get-AxisControl '样机交付演练'
-  $null=Get-AxisControl '设备选型'
+  $null=Get-AxisControl '展开 需求与选型'
+  $null=Get-AxisControl '展开 空间与照明'
+  $null=Get-AxisControl '展开 内容与发布'
+  Invoke-AxisButton '我的一天'
+  $null=Get-AxisControl '3 小时 15 分' 'Text'
   if(Find-AxisControl '新建空白项目'){throw 'Unexpected welcome surface'}
   Invoke-AxisButton '设置'
   Invoke-AxisButton '完全退出'
   if(!$proc.WaitForExit(9000)){throw 'Incomplete reopen exit'}
-  Write-Output "PASS empty > import > both ports > resize > relaunch"
+  Write-Output "PASS empty > import > portfolio > daily > both ports > resize > relaunch > daily"
 }finally{if(!$proc.HasExited){$proc.Kill();$proc.WaitForExit()}}

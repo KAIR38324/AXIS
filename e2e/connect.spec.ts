@@ -22,6 +22,7 @@ test('explicit demo starts on parallel projects, with a real daily plan after re
   await page.waitForTimeout(270)
   await page.screenshot({path:info.outputPath('audit-overview.png')})
   await picker.click()
+  await expect(page.locator('.project-switch .axis-menu button').last()).toBeInViewport({ratio:1})
   await page.locator('.project-switch').getByText('样机交付演练',{exact:true}).click()
   await expect(picker).toHaveText('样机交付演练')
   await expect(page.locator('.axis-footer')).toContainText('20 项任务')
@@ -37,6 +38,10 @@ test('explicit demo starts on parallel projects, with a real daily plan after re
   await expect(page.getByTestId('planned')).toContainText('3 小时 15 分')
   await page.waitForTimeout(270)
   await page.screenshot({path:info.outputPath('audit-today.png')})
+  await page.setViewportSize({width:390,height:844})
+  await expect(page.locator('.daily-row').first()).toBeVisible()
+  expect(await page.locator('.day-scroll').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+  await page.screenshot({path:info.outputPath('audit-day-390.png')})
 })
 })
 for (const origin of ['row','tail'])test('draw '+origin+' dependency, cancel, persist and show dashed arrow',async({page,w})=>{
