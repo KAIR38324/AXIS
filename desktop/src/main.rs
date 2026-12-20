@@ -16,7 +16,7 @@ fn local(url: &tauri::Url) -> bool {
 }
 
 #[tauri::command]
-fn dispatch(window: WebviewWindow, req: Value) -> Value {
+async fn dispatch(window: WebviewWindow, req: Value) -> Value {
     if window.label() != "main" || !window.url().is_ok_and(|url| local(&url)) {
         return json!({"code":"FORBIDDEN"});
     }
@@ -27,11 +27,40 @@ fn dispatch(window: WebviewWindow, req: Value) -> Value {
     ) {
         return json!({"code":"FORBIDDEN"});
     }
-    let host = window.state::<Mutex<Host>>();
-    match host.lock() {
-        Ok(mut host) => host.dispatch(req),
-        Err(_) => json!({"code":"STORAGE","message":"无法访问工作区"}),
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let host = window.state::<Mutex<Host>>();
+        match host.lock() {
+            Ok(mut host) => host.dispatch(req),
+            Err(_) => json!({"code":"STORAGE","message":"无法访问工作区"}),
+        }
+    })
+    .await
+    .unwrap_or_else(|_| json!({"code":"STORAGE"}))
+}
+
+// The tray and foreground share one writer. Skip busy ticks. Quit owns
+// the same mutex, draining in-flight I/O and fencing future ticks.
+fn start_daily(app: tauri::AppHandle) -> std::io::Result<()> {
+    std::thread::Builder::new()
+        .name("axis-daily".into())
+        .spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(15));
+                let state = app.state::<Mutex<Host>>();
+                let Ok(mut host) = state.try_lock() else {
+                    continue;
+                };
+                let result = host.dispatch(json!({"op":"backup.idle","args":{}}));
+                drop(host);
+                if result["code"] == "CLOSED" {
+                    break;
+                }
+                if result["code"].is_string() {
+                    let _ = app.emit_to("main", "axis-backup-error", result);
+                }
+            }
+        })?;
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -60,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(windows)]
             let activation = host.activation();
             app.manage(Mutex::new(host));
+            start_daily(app.handle().clone())?;
             let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(!hidden)
                 .title("AXIS")

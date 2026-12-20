@@ -13,6 +13,7 @@ pub struct Rig {
     path: PathBuf,
     now: Arc<Mutex<OffsetDateTime>>,
     fail_receipt: bool,
+    fail_verify: bool,
     _root: tempfile::TempDir,
 }
 
@@ -27,6 +28,7 @@ impl Rig {
             path,
             now,
             fail_receipt: false,
+            fail_verify: false,
             _root: root,
         };
         r.launch();
@@ -53,6 +55,10 @@ impl Rig {
         *self.now.lock().unwrap() += time::Duration::days(n.into());
     }
     pub fn fail(&mut self, point: &str) {
+        if point == "backup.verify" {
+            self.fail_verify = true;
+            return;
+        }
         assert!(matches!(point, "receipt" | "flush"));
         self.fail_receipt = true;
     }
@@ -73,7 +79,18 @@ impl Rig {
             }
         }
         req["args"] = args;
+        // Introduce a dangling link in this isolated database. The snapshot
+        // must fail its real foreign_key_check before the old backup is pruned.
+        let broken=std::mem::take(&mut self.fail_verify).then(||{
+ let db=rusqlite::Connection::open(self.path.join("axis.sqlite")).unwrap();
+ db.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO link_locations VALUES('broken','absent','missing');").unwrap();
+ db
+});
         let result = self.host().dispatch(req);
+        if let Some(db) = broken {
+            db.execute("DELETE FROM link_locations WHERE token='broken'", [])
+                .unwrap();
+        }
         if let Some(db) = inject {
             db.execute_batch("DROP TRIGGER fail_receipt").unwrap();
         }

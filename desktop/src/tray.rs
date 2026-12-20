@@ -117,13 +117,14 @@ fn request_quit(app: &AppHandle) {
             .recv_timeout(Duration::from_secs(3))
             .ok()
             .and_then(|s| serde_json::from_str::<bool>(&s).ok());
+        // Wait for any in-flight snapshot away from the WebView message loop.
+        let result = handle
+            .state::<Mutex<Host>>()
+            .lock()
+            .map_err(|_| Fault::new("STORAGE", "无法访问工作区"))
+            .and_then(|mut host| lifecycle::checked_quit(&mut host, draft));
         let _ = handle.run_on_main_thread(move || {
             let app = window.app_handle();
-            let result = app
-                .state::<Mutex<Host>>()
-                .lock()
-                .map_err(|_| Fault::new("STORAGE", "无法访问工作区"))
-                .and_then(|mut host| lifecycle::checked_quit(&mut host, draft));
             match result {
                 Ok(_) => app.exit(0),
                 Err(error) => {

@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 #[cfg(windows)]
 mod activation;
+pub mod backup;
 pub mod lifecycle;
 
 fn storage() -> Fault {
@@ -17,6 +18,8 @@ fn storage() -> Fault {
 
 pub struct Host {
     store: Store,
+    root: std::path::PathBuf,
+    last_daily: Option<time::Date>,
     lifecycle: lifecycle::Lifecycle,
     clock: Box<dyn Fn() -> OffsetDateTime + Send>,
     changed: Option<Box<dyn Fn(Value) + Send>>,
@@ -67,6 +70,8 @@ impl Host {
         }
         Ok(Self {
             store: Store::open(path)?,
+            root: path.to_owned(),
+            last_daily: None,
             clock: Box::new(clock),
             changed: None,
             lifecycle: lifecycle::Lifecycle::default(),
@@ -118,6 +123,18 @@ impl Host {
             return lifecycle::transition(self, action);
         }
         match action {
+            "backup.idle" => {
+                let date = (self.clock)().date();
+                if self.last_daily == Some(date) {
+                    return Ok(json!({"created":0}));
+                }
+                let result = backup::backup(self, "daily")?;
+                self.last_daily = Some(date);
+                Ok(result)
+            }
+            "backup" => backup::create(self, &req["args"]),
+            "backup.list" => backup::list(self),
+            "backup.settings" => backup::settings(self, &req["args"]),
             "quit" | "hide" | "reopen" | "status" => lifecycle::transition(self, action),
             "login" => {
                 let enabled = req["args"]["enabled"]
