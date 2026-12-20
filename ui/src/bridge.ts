@@ -22,7 +22,7 @@ function openSession(): Promise<string> {
 export async function call(op: string, args: Args): Promise<Data> {
   // Bind the request before any async wait. Never replay a write after a restore.
   const current = session ??= openSession()
-  const [id] = await Promise.all([current, ready])
+  const [id] = await Promise.all([current, subscribers.size ? ensureListener() : ready])
   const { key, revision, ...payload } = args
   const result = await invoke<Data>('dispatch', { req: { op, args: payload, key, revision, session: id } })
   if ((op === 'restore.confirm' && result.restored === true) || (op === 'storage.move' && result.moved === true)) {
@@ -32,11 +32,19 @@ export async function call(op: string, args: Args): Promise<Data> {
   return result
 }
 
+// One listener per webview. A failed attempt rejects waiting calls without replaying them.
+function ensureListener() {
+  if (!ready) {
+    ready = listen<Change>('axis-change', ({ payload }) => {
+      subscribers.forEach(subscriber => subscriber(payload))
+    })
+    void ready.catch(() => { ready = undefined })
+  }
+  return ready
+}
+
 export function subscribe(fn: (event: Change) => void): () => void {
   subscribers.add(fn)
-  // One listener for the lifetime of this webview. Install before the first snapshot.
-  ready ??= listen<Change>('axis-change', ({ payload }) => {
-    subscribers.forEach(subscriber => subscriber(payload))
-  })
+  ensureListener()
   return () => { subscribers.delete(fn) }
 }

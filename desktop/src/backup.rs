@@ -293,8 +293,8 @@ pub(crate) fn create(host: &mut Host, args: &Value) -> Result<Value, Fault> {
     io(fs::rename(p, &path))?;
     let _ = stage.keep();
     let mut retained = vec![];
-    for old in expired {
-        if prune(&old).is_err() {
+    for mut old in expired {
+        if prune(&mut old).is_err() {
             retained.push(old)
         }
     }
@@ -336,9 +336,16 @@ pub(crate) fn write_snapshot(
 }
 
 // Remove only known members. Never recursively delete a user-populated tree.
-fn prune(old: &Path) -> Result<(), Fault> {
+fn prune(old: &mut PathBuf) -> Result<(), Fault> {
     let m = verify(old)?;
     if m["kind"] != "daily" {
+        return Err(invalid());
+    }
+    // Unpublish atomically. Report the actual location if cleanup is interrupted.
+    let retired = old.with_file_name(format!(".pruning-{}", Uuid::new_v4()));
+    io(fs::rename(&*old, &retired))?;
+    *old = retired;
+    if verify(old)? != m {
         return Err(invalid());
     }
     for name in m["sha256"].as_object().ok_or_else(invalid)?.keys() {

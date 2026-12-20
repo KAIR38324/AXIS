@@ -122,3 +122,53 @@ fn cleanup_preserves_unrecognized_content() {
     assert_eq!(next["created"], 1);
     assert!(p.exists());
 }
+
+#[cfg(windows)]
+#[test]
+fn locked_manifest_never_leaves_a_partial_published_package() {
+    let mut r = Rig::demo();
+    r.call("backup", json!({"kind":"manual"}));
+    let b = r.call("backup", json!({"kind":"daily"}));
+    let old = std::path::Path::new(b["path"].as_str().unwrap());
+    let manifest = old.join("manifest.json");
+    use std::os::windows::fs::OpenOptionsExt;
+    let lock = std::fs::File::options()
+        .read(true)
+        .share_mode(windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ)
+        .open(manifest)
+        .unwrap();
+    r.advance_days(33);
+    let next = r.call("backup", json!({"kind":"daily"}));
+    let failed = std::path::Path::new(next["cleanupFailed"][0].as_str().unwrap());
+    drop(lock);
+    let listed = r.call("backup.list", json!({}));
+    assert_eq!(listed["manual"], 1);
+    assert_eq!(listed["items"][0]["path"], next["path"]);
+    if failed == old {
+        // Windows can block the directory rename while a child is open.
+        assert!(old.join("axis.sqlite").is_file());
+        assert!(old.join("attachments/SHARED").is_file());
+        assert_eq!(listed["daily"], 2);
+        r.advance_days(1);
+        let retry = r.call("backup", json!({"kind":"daily"}));
+        assert_eq!(retry["cleanupFailed"], json!([]));
+    } else {
+        assert_eq!(listed["daily"], 1);
+    }
+    assert!(!old.exists());
+}
+
+#[test]
+fn interrupted_prune_is_neither_listed_nor_swept() {
+    let mut r = Rig::demo();
+    let b = r.call("backup", json!({"kind":"daily"}));
+    let old = std::path::Path::new(b["path"].as_str().unwrap());
+    let retired = old.with_file_name(format!(".pruning-{}", uuid::Uuid::new_v4()));
+    std::fs::rename(old, &retired).unwrap();
+    std::fs::remove_file(retired.join("axis.sqlite")).unwrap();
+    std::fs::write(retired.join("personal"), b"keep").unwrap();
+    r.advance_days(33);
+    assert_eq!(r.call("backup", json!({"kind":"daily"}))["created"], 1);
+    assert_eq!(r.call("backup.list", json!({}))["daily"], 1);
+    assert_eq!(std::fs::read(retired.join("personal")).unwrap(), b"keep");
+}
