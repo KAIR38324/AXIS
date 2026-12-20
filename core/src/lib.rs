@@ -199,7 +199,9 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         return timer::timer(s, &timed(c, req));
     }
     let change = match req["op"].as_str() {
-        Some("demo.import") if c.origin == "ui" => return demo::project(s),
+        Some("demo.import") if c.origin == "ui" => {
+            return demo::portfolio(s, allocation::today(&timed(c, req))?);
+        }
         Some("attachment.add" | "attachment.remove" | "attachment.relink") => {
             return attachments::attachments(s, req);
         }

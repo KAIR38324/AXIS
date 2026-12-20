@@ -1,15 +1,27 @@
-//! One local, explicit import. The project, tasks and baseline share a transaction.
-use crate::{Fault, Store};
+//! One local, explicit import. All three schedules and the sample baseline share a transaction.
+use crate::{Fault, Store, allocation, calendar::Calendar};
 use serde_json::{Value, json};
+use time::{Date, Duration};
 
-pub(super) fn project(s: &Store) -> Result<Value, Fault> {
+fn plan_today(row: &mut Value, cal: &Calendar, today: Date, minutes: i64) -> Result<(), Fault> {
+    row["minutes"] = json!(minutes);
+    // A rest day can have an explicit commitment without changing the user's calendar.
+    if !cal.day(today).work {
+        row["locks"] = json!({(today.to_string()):minutes});
+    }
+    allocation::recompute(row, cal, today)
+}
+
+pub(super) fn portfolio(s: &Store, today: Date) -> Result<Value, Fault> {
+    let cal = Calendar::load(s)?;
     let id: String =
         s.db.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?;
     let mut rows = vec![
         json!({"id":id,"kind":"project","name":"样机交付演练","icon":"launch","priority":"high"}),
     ];
     let mut snapshots = vec![json!({"id":"","project":id,"original":true,"name":"原始基线"})];
-    let date = |day: u8| format!("2026-12-{day:02}");
+    // The sample's day 21 always falls on the importer's local date.
+    let date = |day: i64| (today + Duration::days(day - 21)).to_string();
     let task = |n: usize| format!("{id}-t{n}");
     let data = [
         ("需求确认", 1, 2, 1, 2, 100),
@@ -62,6 +74,12 @@ pub(super) fn project(s: &Store) -> Result<Value, Fault> {
         if i == 9 {
             row["dependencies"] = json!([task(8)]);
         }
+        if !node && i != 4 {
+            row["owner"] = json!(["林夏", "陈晨", "陆宁", "许言"][i % 4]);
+        }
+        if i == 11 {
+            plan_today(&mut row, &cal, today, 90)?;
+        }
         if i == 16 {
             row["dependencies"] = json!([task(15)]);
         }
@@ -71,6 +89,63 @@ pub(super) fn project(s: &Store) -> Result<Value, Fault> {
             );
         }
         rows.push(row);
+    }
+    for (suffix, name, icon, priority, stage, first, work, next, milestone, minutes, finish) in [
+        (
+            "studio",
+            "工作室改造",
+            "lamp",
+            "medium",
+            "空间与照明",
+            "测量工位",
+            "确认照明布局",
+            "灯具安装",
+            "工位验收",
+            60,
+            26,
+        ),
+        (
+            "site",
+            "作品集上线",
+            "planet",
+            "low",
+            "内容与发布",
+            "整理素材",
+            "校对项目文案",
+            "移动端适配",
+            "正式上线",
+            45,
+            24,
+        ),
+    ] {
+        let project = format!("{id}-{suffix}");
+        let group = format!("{project}-stage");
+        rows.push(
+            json!({"id":project,"kind":"project","name":name,"icon":icon,"priority":priority}),
+        );
+        rows.push(
+            json!({"id":group,"kind":"stage","project":project,"parent":project,"name":stage}),
+        );
+        for (i, (name, start, end, percent)) in [
+            (first, 16, 18, 100),
+            (work, 19, 21, 50),
+            (next, 22, finish - 1, 0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut row = json!({"id":format!("{project}-{i}"),"kind":"task","name":name,"parent":group,"project":project,
+                "start":date(start),"end":date(end),"progress":percent,"owner":"林夏"});
+            if i == 1 {
+                plan_today(&mut row, &cal, today, minutes)?;
+            }
+            if i == 2 {
+                row["dependencies"] = json!([format!("{project}-1")]);
+            }
+            rows.push(row);
+        }
+        rows.push(json!({"id":format!("{project}-node"),"kind":"milestone","name":milestone,"end":date(finish),
+            "parent":group,"project":project,"minutes":0,"progress":0}));
     }
     Ok(
         json!({"before":[],"after":rows,"base":format!("{id}-original"),"snapshots":snapshots,"result":{"id":id}}),
