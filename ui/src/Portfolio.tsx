@@ -122,18 +122,36 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const day = row.start ?? row.end
     return day && (!min || day < min) ? day : min
   }, undefined), [rows])
-  const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height, fixed, loose: all ? 0 : other, start })
+  // If the loose columns would cover the calendar, give them a separate
+  // horizontal viewport. One native header scrollbar drives every virtual row.
+  const split = gantt && !all && width - name - other < 96
+  const fieldWidth = split ? Math.max(0, width - name - 96) : other
+  const fieldScroll = useRef<HTMLDivElement>(null)
+  const [fieldOffset, setFieldOffset] = useState(0)
+  useLayoutEffect(() => {
+    setFieldOffset(fieldScroll.current?.scrollLeft ?? 0)
+  }, [split, fieldWidth, other])
+  const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height,
+    fixed: split ? name + fieldWidth : fixed, loose: all || split ? 0 : other, start })
   function fieldCells(row?: Task) {
     const diff = row && delta(row)
     const date = (value?: string) => value ? value.slice(5).replace('-', '/') : '—'
     const values = row && [row.owner, date(row.summary?.range?.[1] ?? row.end),
       diff == null ? '—' : !diff ? '0' : <span className={diff > 0 ? 'late' : 'early'}>{diff > 0 && '+'}{diff} 天</span>,
       date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%']
-    return <div role="presentation" className="axis-values"
-      style={{ width: other, ...(!all && gantt ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
+    const cells = <div role="presentation" className="axis-values"
+      style={{ width: other, marginLeft: split && row ? -fieldOffset : 0,
+        ...(!all && gantt && !split ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
       {columns.map((c, i) => visible[i] &&
         <div key={c.name} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }}>
           {values ? values[i] ?? '—' : c.name}</div>)}
+    </div>
+    if (!split) return cells
+    return <div className="axis-field-window" style={{ left: name, width: fieldWidth }}
+      role={row ? 'presentation' : 'region'} aria-label={row ? undefined : '任务字段'}
+      tabIndex={row ? undefined : 0} ref={row ? undefined : fieldScroll}
+      onScroll={row ? undefined : e => setFieldOffset(e.currentTarget.scrollLeft)}>
+      {cells}
     </div>
   }
   function isGroup(row: Task) {
@@ -213,7 +231,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       if (gantt) grid.pan(e.currentTarget)
     }}
     onKeyDown={e => { if (e.key === 'Escape') setPopup('') }}>
-    <div className="axis-lanes" style={gantt ? { width: runway + name + other } : undefined}>
+    <div className="axis-lanes" style={gantt ? { width: runway + name + fieldWidth } : undefined}>
       {render()}
       <div style={{ height: offsets[first] }} />
       {lanes.slice(first, last).map(render)}

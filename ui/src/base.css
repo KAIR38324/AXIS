@@ -222,6 +222,11 @@ svg { display: block; flex: none }
 .time-more:focus-within, .time-more:hover { background: var(--iris) }
 .time-more select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
 .gantt .axis-fixed { z-index: 2 }
+.axis-field-window {
+  position: sticky; z-index: 1; flex: none; height: 100%; overflow: clip; background: inherit;
+  box-shadow: inset -1px 0 #dfe3ed;
+}
+.axis-head .axis-field-window { overflow: auto hidden; overscroll-behavior-x: contain }
 .gantt .axis-range { position: relative; padding: 0 }
 .gantt .axis-marker { z-index: 1; transform: translateX(-10px) }
 .gantt .axis-marker:has(.axis-menu) { z-index: 3 }
