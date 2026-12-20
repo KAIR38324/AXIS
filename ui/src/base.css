@@ -291,6 +291,22 @@ svg { display: block; flex: none }
 .plan-bar [data-edge=r] { right: 0 }
 .plan-bar [data-edge]::before { content: ''; height: 40%; border-left: 2px solid #ffffffc9 }
 .plan-bar:hover [data-edge] { opacity: 1 }
+.axis-sheet .plan-bracket { cursor: grab; touch-action: none; padding: 0; transition: none; background: transparent }
+.axis-sheet [data-plan]:active, .axis-sheet [data-dragging=true] { scale: 1; cursor: grabbing; transition: none }
+.axis-sheet [data-plan][aria-disabled=true] { cursor: default }
+.schedule-tip, .schedule-error { display: flex; align-items: center; gap: 10px; background: #fff; color: var(--body);
+  border: 1px solid var(--border); border-radius: 11px; padding: 8px 12px; font-size: 12px; box-shadow: var(--shadow) }
+.schedule-tip { position: fixed; pointer-events: none; z-index: 200; max-width: calc(100vw - 16px);
+  flex-wrap: wrap; font-variant-numeric: tabular-nums; line-height: 20px }
+.schedule-tip span { color: var(--muted) }
+.schedule-error { position: absolute; z-index: 55; bottom: 50px; right: 16px }
+.schedule-landing { position: absolute; height: calc(var(--bar) + 4px); border: 1px dashed var(--violetDeep);
+  background: #5b57e914; pointer-events: none; border-radius: 7px; z-index: 2 }
+.schedule-landing.node { transform: rotate(45deg) scale(.75); height: 22px; border-radius: 4px }
+.schedule-dialog { width: min(420px, 94vw); padding: 22px; border: 1px solid var(--border);
+  border-radius: 18px; color: var(--body); box-shadow: var(--shadow) }
+.schedule-dialog h3 { margin: 0 }
+.schedule-dialog::backdrop { background: #20243a36 }
 .plan-node, .plan-node:hover, .plan-old-node { background: transparent; display: grid; place-items: center; width: 22px; height: 22px }
 .plan-node i, .plan-old-node i { transform: rotate(45deg); border-radius: 2.5px; width: 12px; height: 12px; pointer-events: none }
 .plan-node i { transition: scale .18s var(--ease); background: #ee9648 }

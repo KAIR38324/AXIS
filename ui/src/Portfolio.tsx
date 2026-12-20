@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { serial } from './axis'
 import { Timeline, runway, useTimeline } from './Timeline'
+import { Scheduling, useSchedule } from './drag'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
 import { Deviation } from './PlanBar'
@@ -233,7 +234,21 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </div>
     </div>
   }
-  return <div ref={scroll} className={'axis-sheet ' + kind} role="grid" aria-label={label}
+  const schedule = useSchedule(revision)
+  return <Scheduling.Provider value={schedule}>
+    {schedule.error && <div role="alert" className="schedule-error">{schedule.error}
+      <button onClick={() => schedule.fail('')}>关闭</button></div>}
+    {schedule.question && <dialog className="schedule-dialog" ref={el => { if (el && !el.open) el.showModal() }}
+      onCancel={() => schedule.ask(undefined)}>
+      <h3>确认改期</h3><p>{schedule.question.message}</p>
+      <div className="form-actions"><button autoFocus onClick={() => schedule.ask(undefined)}>取消</button>
+        <button className="primary" onClick={() => {
+          void schedule.save(schedule.question!.edit)
+          schedule.ask(undefined)
+        }}>{schedule.question.label}</button></div>
+    </dialog>}
+    <div ref={scroll} className={'axis-sheet ' + kind} role="grid" aria-label={label}
+    data-schedule-busy={schedule.busy || undefined}
     onScroll={e => {
       setTop(e.currentTarget.scrollTop)
       if (gantt) grid.pan(e.currentTarget)
@@ -246,5 +261,5 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       <div style={{ height: offsets.at(-1)! - offsets[last] }} />
     </div>
     {!lanes.length && <p className="empty">暂无匹配任务</p>}
-  </div>
+  </div></Scheduling.Provider>
 }

@@ -7,7 +7,7 @@ export type Task = Data & {
   id: string; name: string; project: string; kind: string; parent?: string; depth?: number
   phase?: number; paint?: CSSProperties; baseline?: { start?: string; end?: string }
   progress?: number; start?: string; end?: string; owner?: string; delta?: number; actualDelta?: number
-  summary?: { range?: [string, string]; progress: number | null }
+  summary?: { range?: [string, string]; progress: number | null; hasTaskChildren?: boolean }
 }
 export type Lane = Task & {
   level: number; count: number; expanded: boolean; nodes: Map<string, Task[]>
