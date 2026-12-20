@@ -89,6 +89,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
 
   function pan(el: HTMLDivElement) {
     let x = el.scrollLeft
+    if(x===offset)return
     setHidden(Math.min(loose, Math.max(0, covered + x - offset)))
     if (x > runway - 4096 || x < 4096) {
       const delta = x - middle

@@ -129,8 +129,18 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     }
     return low
   }
-  const first = Math.max(0, position(top) - 3)
-  const last = Math.min(lanes.length, position(top + height) + 3)
+  // Native scrolling owns the pixels. Move the rendered window only when
+  // crossing a band of rows, keeping enough overscan for both directions.
+  const unit=Math.min(line,group)
+  const band=unit*3
+  const compactList=height>=490 && offsets[lanes.length]<=height+unit*11
+  const first=compactList?0:Math.max(0,position(top)-3)
+  const last=compactList?lanes.length:Math.min(lanes.length,position(top+height)+5)
+  function updateWindow(el:HTMLDivElement){
+    const next=compactList?0:Math.floor(el.scrollTop/band)*band
+    if(next!==top)setTop(next)
+  }
+  useLayoutEffect(()=>{if(scroll.current)updateWindow(scroll.current)},[compactList,band,height,offsets])
   const previousRows=useRef<{line:number;group:number;y:Map<string,number>}|undefined>(undefined)
   useLayoutEffect(()=>{
     const prev=previousRows.current
@@ -180,7 +190,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     fixed: split ? name + fieldWidth : fixed, loose: all || split ? 0 : other, start })
   function connections() {
     const index=new Map(lanes.map((t,i)=>[t.id,i]))
-    const center=(i:number)=>(offsets[i]+offsets[i+1])/2-top
+    const origin=offsets[first]
+    const center=(i:number)=>(offsets[i]+offsets[i+1])/2-origin
     const lines=lanes.flatMap((t,i)=>{
       const start=t.summary?.range?.[0]??t.start
       if(!start||!Array.isArray(t.dependencies))return []
@@ -197,8 +208,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         </g>
       })
     })
-    return <svg data-testid="dependency-links" aria-hidden="true" width={grid.viewport} height={Math.max(0,height-63)}
-      style={{position:'absolute',pointerEvents:'none',top:63+top,left:name+fieldWidth+grid.scroll,zIndex:1}}
+    return <svg data-testid="dependency-links" aria-hidden="true" width={grid.viewport} height={offsets[last]-origin}
+      style={{position:'absolute',pointerEvents:'none',top:63+origin,left:name+fieldWidth+grid.scroll,zIndex:1}}
       fill="none" stroke="#858da9" strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round">{lines}</svg>
   }
   function fieldCells(row?: Task) {
@@ -338,7 +349,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     <div ref={scroll} className={'axis-sheet ' + kind} data-connecting={!!dependency.draw || undefined} role="grid" aria-label={label}
     data-schedule-busy={schedule.busy || undefined}
     onScroll={e => {
-      setTop(e.currentTarget.scrollTop)
+        updateWindow(e.currentTarget)
       if (gantt) grid.pan(e.currentTarget)
     }}
     onKeyDown={e => { if (e.key === 'Escape') {

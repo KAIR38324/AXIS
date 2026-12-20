@@ -43,6 +43,7 @@ async function read(op: string, args: Args) {
 }
 
 function useWorkspace(project: string, kind: View, reload: number, bases: Choices, layout:Layout,scope?: Scope) {
+  const catalog=useRef<{projects:Project[];sets:Project[];revision:number;reload:number}|null>(null)
   const [snapshot, setSnapshot] = useState<{
     buckets:Bucket[]
     project: string; kind: View; scope?: Scope; versions: Catalog; projects: Project[]; sets: Project[]; groups: Task[]; rows: Task[]; revision: number
@@ -51,17 +52,23 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
   useEffect(() => {
     let version = 0
     setError('')
-    async function refresh() {
+    async function refresh(reuse=false):Promise<void> {
       const current = ++version
       try {
-        const tree = await read('tree.list', { catalog: true })
-        const projects = (tree.projects as Project[]).map((p, i) => ({
+        // A pure navigation usually has the same catalog. Changes and retries
+        // always read it again; reject a cache hit across workspace revisions.
+        const cached=reuse && catalog.current?.reload===reload ? catalog.current : null
+        const tree = cached ?? await read('tree.list', { catalog: true })
+        if(current!==version)return
+        const projects = cached?.projects ?? (tree.projects as Project[]).map((p, i) => ({
           ...p, name: p.name || p.id, icon: p.icon ?? marks[i % marks.length],
         }))
         const id = projects.find(p => p.id === project)?.id ?? projects[0]?.id
         const multi = project === '*'
         const view = await read('view.read', { ...viewArgs(layout), kind, compare: true, bases, portfolio: multi,
           ...(multi ? scope : { project: id }) })
+        if(current!==version)return
+        if(cached && Number(view.revision)!==cached.revision)return refresh()
         const rows = view.rows as Task[]
         colorStages(rows)
         const totals = view.totals as Record<string, Task['summary']>
@@ -77,6 +84,7 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
           summary: totals[id], icon:projects.find(p=>p.id===id)?.icon,
         })) : []
         if (version === current) {
+          catalog.current={projects,sets:tree.sets as Project[],revision:Number(view.revision),reload}
           setSnapshot({ project, kind, scope, buckets:view.groups as Bucket[],versions: view.versions as Catalog, projects, sets: tree.sets as Project[], groups, rows, revision: Number(view.revision) })
           setError('')
         }
@@ -84,8 +92,8 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
         if (version === current) setError('无法读取本地项目，请重新加载。')
       }
     }
-    const off = subscribe(refresh)
-    void refresh()
+    const off = subscribe(()=>{catalog.current=null;void refresh()})
+    void refresh(true)
     return () => { ++version; off() }
   }, [project, kind, reload, bases, scope,layout])
   // Keep project navigation available while a different selection is loading.
