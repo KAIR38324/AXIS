@@ -202,6 +202,8 @@ export function Shell(): ReactElement {
     try{localStorage.setItem('axis-show-dependencies',enabled?'1':'0')}catch{/* session only */}
   }
   const [demoBusy,setDemoBusy]=useState(false)
+  const startPage=useRef<HTMLDialogElement>(null)
+  const hasExample=['样机交付演练','工作室改造','作品集上线'].every(n=>projects.some(p=>p.name===n))
   const [demoError,setDemoError]=useState('')
   async function importDemo(){
     if(demoBusy || revision===undefined)return
@@ -349,7 +351,7 @@ export function Shell(): ReactElement {
     <div hidden={focus || (mobile && !panel)} className="axis-nav">
       <nav className="axis-rail" aria-label="项目">
         <SelectionMarker rail/>
-        <div className="axis-brand"><img width={35} height={35} src={symbol} alt="AXIS" /></div>
+        <button className="axis-brand" aria-label="开始" title="开始" onClick={()=>startPage.current?.showModal()}><img width={30} height={30} src={symbol} alt="AXIS" />开始</button>
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
           onContextMenu={e=>{e.preventDefault();editProject(p)}}
           aria-pressed={!personal && p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
@@ -474,6 +476,11 @@ export function Shell(): ReactElement {
       </div>}
       {error && <p role="alert">{error} <button onClick={retry}>重新加载</button></p>}
       <ProjectForm revision={revision} created={chooseProject} reload={reload} retry={retry} />
+      <dialog ref={startPage} className="project-form start-page" aria-label="开始">
+        <h2><img width={26} src={symbol} alt="AXIS"/>开始<button aria-label="关闭" onClick={()=>startPage.current?.close()}>×</button></h2>
+        <button onClick={()=>{startPage.current?.close();createProject()}}><Icon id="add" size={22}/><span>新建项目<small>从空白甘特图开始安排任务</small></span></button>
+        <button disabled={demoBusy || revision===undefined} onClick={()=>{startPage.current?.close();if(hasExample){chooseProject('*');setKind('gantt')}else void importDemo()}}><Icon id="layers" size={22}/><span>从参考样式开始<small>{hasExample?'打开已有示范项目总览':'导入三个并行项目和今天的任务清单'}</small></span></button>
+      </dialog>
       {settings&&<ProjectSettings project={settings} initial={marks[Math.max(0,projects.findIndex(p=>p.id===settings.id))%marks.length]}
         revision={revision} close={()=>editProject(undefined)} inspect={()=>{inspect(settings.id);editProject(undefined)}}/>}
       {draft && <QuickCreate seed={draft} projects={active?[active]:projects.filter(p=>groups.some(g=>g.id===p.id))}
@@ -507,7 +514,7 @@ export function Shell(): ReactElement {
           <h2>从第一个项目开始</h2>
           <p>新建空白项目，或导入三个并行项目，体验跨项目排期和「我的一天」。</p>
           <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
-          <button className="demo-import" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'导入示范项目'}</button></div>
+          <button className="demo-import" aria-label="导入示范项目" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'从参考样式开始'}</button></div>
         </section> :
       <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,

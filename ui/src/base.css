@@ -211,6 +211,12 @@ svg { display: block; flex: none }
 .project-form { padding: 24px; width: min(360px, 95vw); color: var(--text); border: 1px solid var(--border); border-radius: 17px; box-shadow: var(--shadow) }
 .project-form[open] { animation: axis-rise .16s var(--ease) }
 .project-form::backdrop { background: #20243a45 }
+.axis-rail button.axis-brand { width:48px; align-content:center; gap:3px; font-size:11px; color:var(--violetDeep); font-weight:600 }
+.start-page h2 button { margin-left:auto; width:28px; height:28px; font-size:20px; color:var(--muted) }
+.start-page > button { display:flex; gap:14px; align-items:center; text-align:left; margin-top:14px; width:100%; padding:16px; border:1px solid var(--border); border-radius:12px; font-size:15px; font-weight:600 }
+.start-page > button svg { color:var(--violetDeep) }
+.start-page > button:hover { background:var(--iris); border-color:var(--violetDeep) }
+.start-page small { display:block; color:var(--muted); font-weight:400; margin-top:5px; font-size:12px }
 .project-form h2, .form-actions { display: flex; align-items: center; gap: 12px; font-size: 16px }
 .project-form input { width: 100%; border: 1px solid var(--border); padding: 10px; border-radius: 8px; margin: 20px 0 }
 .presets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px }

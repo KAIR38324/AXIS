@@ -2,6 +2,27 @@ import {test,expect} from './fixtures'
 
 test.describe('blank installation',()=>{
 test.use({blank:true})
+test('start page offers a blank project or a reference workspace',async({page,w})=>{
+  await w.open('overview')
+  await page.getByRole('button',{name:'开始',exact:true}).click()
+  const start=page.getByRole('dialog',{name:'开始'})
+  await expect(start.getByText('从参考样式开始')).toBeVisible()
+  await start.getByText('新建项目').click()
+  await expect(page.getByLabel('项目名称')).toBeVisible()
+})
+test('reference start opens the existing demo on the next visit without adding duplicates',async({page,w})=>{
+  await w.open('overview')
+  for(const visit of [1,2]){
+    await page.getByRole('button',{name:'开始',exact:true}).click()
+    const start=page.getByRole('dialog',{name:'开始'})
+    await expect(start).toContainText(visit===1?'导入三个并行项目':'打开已有示范项目总览')
+    await start.getByText('从参考样式开始').click()
+    await expect(start).not.toBeVisible()
+    await expect(page.locator('[data-testid^=project-].axis-group')).toHaveCount(3)
+    await page.getByRole('button',{name:'我的一天',exact:true}).click()
+    await expect(page.getByText('3 小时 15 分',{exact:true})).toBeVisible()
+  }
+})
 test('explicit demo starts on parallel projects, with a real daily plan after restart',async({page,w},info)=>{
   await page.setViewportSize({width:985,height:889})
   await page.clock.setFixedTime(new Date(2026,11,21,9))
