@@ -9,7 +9,7 @@ import './editor.css'
 type Block=Data&{type:string;text?:string;checked?:boolean;target?:string;rows?:string[][];children?:Block[];name?:string}
 type FileRef={ref:string;name:string;mode:string;available:boolean}
 type Doc={blocks:Block[];revision:number;text:string}
-type Props={id:string;projects?:Project[];navigate?:(id:string)=>void;back?:()=>void}
+type Props={id:string;projects?:Project[];navigate?:(id:string)=>void;back?:()=>void;match?:number}
 const tools=[['heading','标题'],['paragraph','段落'],['list','列表'],['checkbox','清单'],['quote','引用'],['code','代码'],['table','表格'],['divider','分隔线']]
 const md:Record<string,string>={'#':'heading','##':'heading','-':'list','*':'list','>':'quote','[]':'checkbox','- [ ]':'checkbox','```':'code','---':'divider'}
 const empty=():Block=>({type:'paragraph',text:''})
@@ -43,7 +43,7 @@ function Text({value,change,focus,keys,paste,first,tag='div'}:{
     onFocus={focus} onKeyDown={keys} onPaste={paste} onInput={e=>change(e.currentTarget.innerText)}/>
 }
 
-export function Editor({id,projects=[],back,navigate}:Props):ReactElement{
+export function Editor({id,projects=[],back,navigate,match}:Props):ReactElement{
   const [blocks,show]=useState<Block[]>([])
   const content=useRef<Block[]>([])
   const [files,list]=useState<FileRef[]>([])
@@ -209,7 +209,8 @@ export function Editor({id,projects=[],back,navigate}:Props):ReactElement{
           </div>}
         </div>
         <div className="body-blocks">
-        {blocks.map((b,i)=><div key={i+'-'+b.type} data-block={i} className={'body-block '+b.type}>
+        {blocks.map((b,i)=><div key={i+'-'+b.type} data-block={i} data-match={match===i?'':undefined}
+          ref={el=>{if(el&&match===i&&message==='已保存')el.scrollIntoView({block:'nearest'})}} className={'body-block '+b.type}>
           {b.type==='checkbox'&&<input aria-label="正文勾选" type="checkbox" checked={!!b.checked} onChange={e=>patch(i,{checked:e.target.checked})}/>}
           {b.type==='list'&&<span>•</span>}
           {b.type==='divider'?<hr/>:b.type==='table'?<div className="doc-table">

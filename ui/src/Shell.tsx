@@ -16,6 +16,8 @@ import './selection.css'
 import { Table,columnList,viewArgs,type Layout,type Bucket } from './Table'
 import { useFields } from './Properties'
 import { ViewMenu } from './ViewMenu'
+import {Find} from './Find'
+import {History} from './History'
 import { QuickCreate, type NewItem } from './Selection'
 import { delta, progress, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
 
@@ -162,6 +164,7 @@ export function Shell(): ReactElement {
   const comparison = useComparison()
   const [layout,setLayout]=useState<Layout>({})
   const [config,configure]=useState(false)
+  const [library,browse]=useState<''|'active'|'archived'|'history'>('')
   const [epoch,refreshView]=useState(0)
   const { buckets,versions, projects = [], sets = [], groups = [], rows = [], revision, error } =
     useWorkspace(project, kind, reload, comparison.bases, layout,scope)
@@ -212,10 +215,8 @@ export function Shell(): ReactElement {
     setPanel(false)
   }
   function revealSearch() {
-    setFocus(false)
-    if (mobile) setPanel(true)
-    else setCollapsed(false)
-    requestAnimationFrame(() => search.current?.focus())
+    setMenu('')
+    browse('active')
   }
 
   useEffect(() => {
@@ -307,8 +308,9 @@ export function Shell(): ReactElement {
         </div>
         <div className="axis-views">
           <label className="axis-search"><Icon id="search" size={16} />
-            <input ref={search} aria-label="搜索任务" type="search" value={query} placeholder="搜索任务" onChange={e => {setPersonal(false);setQuery(e.target.value)}} />
-            {!query && <kbd>Ctrl K</kbd>}
+            <input ref={search} aria-label="搜索任务" type={library?'text':'search'} value={query} placeholder="搜索任务" onChange={e => {setPersonal(false);setQuery(e.target.value)}}
+              onKeyDown={e=>{if(e.key==='Escape')setQuery('');if(e.key==='Enter')revealSearch()}}/>
+            {!query && <kbd onClick={e=>{e.preventDefault();revealSearch()}}>Ctrl K</kbd>}
           </label>
           <button aria-pressed={personal} onClick={()=>{setPersonal(true);setPanel(false);setMenu('');setFilter(-1);setQuery('')}}>
             <Icon id="calendar" size={18}/>我的一天</button>
@@ -316,6 +318,8 @@ export function Shell(): ReactElement {
           {(Object.keys(views) as View[]).map(key =>
             <button key={key} aria-pressed={!personal && kind === key} onClick={() => { if(key!==kind)setLayout({});setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
               <Icon id={icons[key]} size={18} />{views[key]}</button>)}
+          <button onClick={()=>browse('history')}><Icon id="history" size={18}/>变更历史</button>
+          <button onClick={()=>browse('archived')}><Icon id="layers" size={18}/>归档与回收站</button>
           <h2>重点关注</h2>
           {filters.map((f, i) => <button className={f.icon} key={i} aria-pressed={filter === i}
             onClick={() => { setPersonal(false); setFilter(i === filter ? -1 : i); setPanel(false) }}>
@@ -407,6 +411,8 @@ export function Shell(): ReactElement {
           }
         }}/>}
       {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
+      {library==='history'?<History close={()=>browse('')}/>:library&&<Find initial={library} projects={projects}
+        close={id=>{browse('');if(id&&!personal&&tasks.some(t=>t.id===id)){setTarget({id});select(id)}}}/>}
       {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}

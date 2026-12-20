@@ -7,6 +7,7 @@ import type {Choices} from './Baselines'
 import './details.css'
 import {Editor} from './Editor'
 import {Properties} from './Properties'
+import type {Location} from './Find'
 import {flush} from './SaveQueue'
 
 type Row=Task & {minutes?:number;actualEnd?:string;completed?:boolean;dependencies?:string[];bind?:string;
@@ -14,13 +15,14 @@ type Row=Task & {minutes?:number;actualEnd?:string;completed?:boolean;dependenci
 type Log={kind:string;text:string;at:string}
 type Roll={range?:(string|null)[];progress?:number;direct?:number;descendants?:number;hasChildren?:boolean}
 type RecordData={row:Row;logs:Log[];tree:Row[];roll:Roll;comparison:Task}
-type Props={id:string;close?:()=>void;projects?:Project[];bases?:Choices}
+type Props={id:string;close?:()=>void;projects?:Project[];bases?:Choices;match?:Location;readOnly?:boolean}
 type Save=(op:string,args:Data)=>Promise<boolean>
 const kinds:Record<string,string>={work:'工作日志',note:'备注',progress:'进展'}
 const diff=(d?:number)=>d==null?'—':(d>0?'+':'')+d+' 天'
 const span=(dates?:(string|null|undefined)[])=>[...new Set(dates?.filter(Boolean))].join(' – ')||'—'
-async function read(id:string,bases?:Choices):Promise<RecordData> {
+async function read(id:string,bases?:Choices,readOnly=false):Promise<RecordData> {
   const row=await request('get',{id}) as Row
+  if(readOnly)return {row,tree:[],logs:(row.logs??[]) as Log[],roll:{},comparison:{} as Task}
   const [tree,doc,roll,comparison]=await Promise.all([
     request('tree.list'), request('document.get',{id}),
     row.kind==='milestone'?{}:request('rollup',{id}),
@@ -112,7 +114,7 @@ function Relations({row,tree,save,jump,projects}:{row:Row;tree:Row[];save:Save;j
       {bound&&<button onClick={()=>jump(bound.id)}>跳转</button>}<button onClick={()=>void save('node.detach',{})}>解除绑定</button></div>}
   </dd></>
 }
-export function Details({id,projects=[],bases,close}:Props):ReactElement {
+export function Details({id,projects=[],bases,close,match,readOnly}:Props):ReactElement {
   const [stack,setStack]=useState([id])
   const current=stack.at(-1)!
   const [record,show]=useState<RecordData>()
@@ -121,7 +123,7 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
   const [retry,reload]=useState(0)
   const [note,write]=useState('')
   const [confirm,ask]=useState(false)
-  const [full,expand]=useState(false)
+  const [full,expand]=useState(match?.kind==='block'&&!readOnly)
   const dialog=useRef<HTMLDialogElement>(null)
   const revision=useRef(0)
   const queue=useRef(Promise.resolve(true))
@@ -137,7 +139,7 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
     async function refresh(){
       const version=++token
       try{
-        const data=await read(current,bases)
+        const data=await read(current,bases,readOnly)
         if(version!==token)return
         if(!saving.current)revision.current=data.row.revision
         show(data)
@@ -146,7 +148,7 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
     void refresh()
     const off=subscribe(()=>{if(!full&&!saving.current)void refresh()})
     return ()=>{++token;off()}
-  },[current,bases,retry,full])
+  },[current,bases,retry,full,readOnly])
   const data=record?.row.id===current?record:undefined
   const row=data?.row
   const project=projects.find(p=>p.id===(row?.project??current))
@@ -184,25 +186,31 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
     void flush(current).then(()=>expand(false)).catch(()=>{})
   }
   return <dialog className={full?'details full-page':'details'} ref={dialog} aria-label="任务详情"
-    onCancel={e=>{e.preventDefault();if(full)compact();else if(confirm)ask(false);else leave()}}>
-    {full?<Editor key={current} id={current} projects={projects} back={compact} navigate={jump}/>:<>
+    onCancel={e=>{e.preventDefault();e.stopPropagation();if(full)compact();else if(confirm)ask(false);else leave()}}>
+    {full?<Editor key={current} id={current} projects={projects} back={compact} navigate={jump} match={id===current?match?.index:undefined}/>:<>
     <header>{stack.length>1&&<button aria-label="返回上一项" onClick={()=>jump()}>‹</button>}
       {project&&<Mark id={project.icon} size={22}/>}<span title={path.join(' / ')}>{[project?.name,...path].filter(Boolean).join(' / ')}</span>
       {busy&&<small>保存中…</small>}
-      <button aria-label="打开完整页" disabled={busy} onClick={()=>{if(note.trim())fail('请先写入日志或清空草稿。');else expand(true)}}><Icon id="expand" size={15}/>打开完整页</button>
+      {!readOnly&&<button aria-label="打开完整页" disabled={busy} onClick={()=>{if(note.trim())fail('请先写入日志或清空草稿。');else expand(true)}}><Icon id="expand" size={15}/>打开完整页</button>}
       <button aria-label="关闭详情" onClick={leave}><Icon id="close"/></button>
     </header>
     {error&&<p role="alert">{error}<button onClick={()=>{fail('');reload(n=>n+1)}}>重新读取</button></p>}
     {confirm&&<div className="detail-confirm">尚有未写入的日志。<button onClick={()=>ask(false)}>继续编辑</button>
       <button onClick={close}>放弃并关闭</button></div>}
-    {data&&row&&<div key={current} className="detail-scroll">
+    {readOnly&&row?<div className="detail-scroll">
+      <input aria-label="标题" className="detail-title" readOnly value={row.name}/>
+      <p>{row.deleted?'回收站':'已归档'} · {span([row.start,row.end])}</p>
+      <p style={{overflowWrap:'anywhere'}}>{row.name}</p>
+      {((row.document as Data)?.blocks as Data[]??[]).map((b,i)=><p key={i}>{String(b.text??'')}</p>)}
+      {data?.logs.map((l,i)=><article key={i}>{l.text}</article>)}
+    </div>:data&&row&&<div key={current} className="detail-scroll">
       <input aria-label="标题" className="detail-title" defaultValue={row.name} key={row.name}
         onBlur={e=>{const name=e.target.value.trim();if(!name)e.target.value=row.name
           else if(name!==row.name)void save(row.kind==='milestone'?'node.edit':'rename',{name})}}/>
       <dl><Plan {...data} save={save}/>
         <Relations row={row} tree={data.tree} save={save} jump={jump} projects={projects}/>
       </dl>
-      <Properties id={row.id} project={row.project??row.id} kind={row.kind}/>
+      <Properties id={row.id} project={row.project??row.id} kind={row.kind} match={current===id?match?.field:undefined}/>
       <section className="detail-log">
         <h2>工作日志</h2>
         <form onSubmit={e=>{
@@ -215,12 +223,18 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
           <select name="kind" aria-label="记录类型">{Object.entries(kinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
           <button disabled={busy||!note.trim()}>写入日志</button>
         </form>
-        {data.logs.slice().reverse().map((l,i)=><article key={i}>
+        {data.logs.slice().reverse().map((l,i)=><article key={i}
+          data-match={current===id&&match?.kind===l.kind&&match.index===data.logs.length-1-i?'':undefined}
+          ref={el=>{if(el?.hasAttribute('data-match'))el.scrollIntoView({block:'nearest'})}}>
           <small>{kinds[l.kind]} · {new Date(l.at).toLocaleString('zh-CN')}</small><p>{l.text}</p>
         </article>)}
       </section>
+      <div className="record-actions">
+        {['archive','trash'].map(op=><button key={op} className={op==='trash'?'danger':''} disabled={busy||!!note}
+          onClick={()=>void save(op,{}).then(ok=>{if(ok)close?.()})}>{op==='archive'?'归档':'移入回收站'}</button>)}
+      </div>
     </div>}
-    {row?.kind==='task'&&<footer><small>当日勾选只标记当天。{row.completed?'重开恢复未来安排。':'完成整项会移除未来安排。'}</small>
+    {!readOnly&&row?.kind==='task'&&<footer><small>当日勾选只标记当天。{row.completed?'重开恢复未来安排。':'完成整项会移除未来安排。'}</small>
       <button className="primary" disabled={busy} data-testid={(row.completed?'reopen-':'complete-')+current}
         onClick={()=>void save(row.completed?'reopen':'complete',{})}>
         <Icon id="check" size={15}/>{row.completed?'重新打开':'完成整项'}</button></footer>}

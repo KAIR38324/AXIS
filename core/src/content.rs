@@ -238,8 +238,13 @@ fn matches_text(value: &Value, text: &str) -> bool {
     }
 }
 fn search(s: &Store, rows: &Rows, a: &Value) -> Result<Value, Fault> {
-    let text = string(&a["text"])?.trim().to_lowercase();
     let range = a.get("scope").map(string).transpose()?.unwrap_or("active");
+    let browse = a["browse"] == true && matches!(range, "archived" | "trash");
+    let text = if browse {
+        String::new()
+    } else {
+        string(&a["text"])?.trim().to_lowercase()
+    };
     if !matches!(range, "active" | "archived" | "trash") {
         return Err(Fault::invalid());
     }
@@ -247,6 +252,25 @@ fn search(s: &Store, rows: &Rows, a: &Value) -> Result<Value, Fault> {
     let mut hits = Vec::new();
     for (id, r) in rows {
         if scope(rows, r)? != range || a.get("project").is_some_and(|p| p != owner(r)) {
+            continue;
+        }
+        let mut root = r;
+        if range == "archived" {
+            while root["archived"] != true {
+                let parent = root
+                    .get("parent")
+                    .filter(|v| v.is_string())
+                    .unwrap_or(owner(root));
+                root = rows.get(string(parent)?).ok_or_else(Fault::invalid)?;
+            }
+        }
+        let action_id = root["trashRoot"].as_str().unwrap_or(string(&root["id"])?);
+        if browse {
+            if action_id == id {
+                hits.push(
+                    json!({"id":id,"root":id,"name":r["name"],"project":owner(r),"locations":[]}),
+                );
+            }
             continue;
         }
         let mut locations = Vec::new();
@@ -283,7 +307,12 @@ fn search(s: &Store, rows: &Rows, a: &Value) -> Result<Value, Fault> {
             }
         }
         if !locations.is_empty() {
-            hits.push(json!({"id":id,"name":r["name"],"project":owner(r),"locations":locations}))
+            let mut hit =
+                json!({"id":id,"name":r["name"],"project":owner(r),"locations":locations});
+            if range != "active" {
+                hit["root"] = json!(action_id)
+            }
+            hits.push(hit)
         }
     }
     hits.sort_by_key(|hit| {

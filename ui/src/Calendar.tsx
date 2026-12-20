@@ -23,7 +23,7 @@ export function SheetDialog({title,close,children,busy=false}:{title:string;clos
     ref.current?.showModal()
   },[])
   return <dialog className="personal-dialog" aria-label={title} ref={ref}
-    onCancel={e=>{e.preventDefault(); if(!busy)close()}}>
+    onCancel={e=>{e.preventDefault(); e.stopPropagation();if(!busy)close()}}>
     <header><h2>{title}</h2><button aria-label="关闭" type="button" disabled={busy} onClick={close}><Icon id="close"/></button></header>
     {children}
   </dialog>

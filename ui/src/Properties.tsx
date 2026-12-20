@@ -108,7 +108,7 @@ function Input({def,raw,files,set}:{def:Field;raw:unknown;files:Data[];set:(valu
       set(text===''?null:numeric?+text:type==='link'?{url:text}:text)
     }}/>
 }
-export function Properties({id,project,kind='task'}:{id:string;project?:string;kind?:string}):ReactElement{
+export function Properties({id,project,kind='task',match}:{id:string;project?:string;kind?:string;match?:string}):ReactElement{
   const defs=useFields([project??id])
   const [editing,edit]=useState<Field>()
   const [values,show]=useState<Record<string,Value>>({})
@@ -131,7 +131,8 @@ export function Properties({id,project,kind='task'}:{id:string;project?:string;k
     <div className="day-title"><h2>属性</h2><button onClick={()=>edit(blank)}>＋ <span>添加属性</span></button></div>
     {defs.map(f=>{
       const v=values[f.id]
-      return <div className="property" key={f.id}>
+      return <div className="property" key={f.id} data-match={match===f.id?'':undefined}
+        ref={el=>{if(el&&match===f.id)el.scrollIntoView({block:'nearest'})}}>
         <button title="编辑字段" onClick={()=>edit(f)}>{f.name}</button>
         {v&&<Input def={f} raw={v.raw} files={files} set={value=>void save(f.id,{value})}/>}
         <div>{f.inherit&&<button title={v?.source??''} onClick={()=>void save(f.id,{inherit:true})}>{v?.source&&v.source!==id?'已继承':'继承'}</button>}

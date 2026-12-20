@@ -7,6 +7,38 @@ fn ok(h: &mut Lab, op: &str, args: Value) -> Value {
     v
 }
 #[test]
+fn browse_only_roots_in_archive_and_bin() {
+    let mut h = Lab::demo();
+    ok(&mut h, "archive", json!({"id":"P"}));
+    let q = json!({"browse":true,"scope":"archived"});
+    let items = ok(&mut h, "search", q.clone());
+    assert!(
+        items["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "P")
+    );
+    assert!(
+        !items["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v["id"] == "D2")
+    );
+    ok(&mut h, "unarchive", json!({"id":"P"}));
+    ok(&mut h, "trash", json!({"id":"P"}));
+    let hits = ok(&mut h, "search", json!({"scope":"trash","text":"设备选型"}));
+    assert_eq!(hits["hits"][0]["root"], "P");
+    h.context.projects = vec!["B".into()];
+    assert!(
+        ok(&mut h, "search", json!({"browse":true,"scope":"trash"}))["hits"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+#[test]
 fn f4() {
     let mut h = Lab::demo();
     ok(
