@@ -11,7 +11,7 @@ export const columns = [
 type Sheet = {
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
-  focusTarget?: { id: string }; density: number
+  focusTarget?: { id: string }; consumeFocus(): void; density: number
 }
 
 function preferences(key: string) {
@@ -24,7 +24,7 @@ function preferences(key: string) {
 
 export function Portfolio({ view }: { view: Data }): ReactElement {
   const { rows, groups, kind, label, preference, filtered, selected, visible, select,
-    toggleColumns, focusTarget, density } = view as Sheet
+    toggleColumns, focusTarget, consumeFocus, density } = view as Sheet
   const scroll = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState(() => preferences(preference))
   const [popup, setPopup] = useState('')
@@ -78,7 +78,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     setTarget(id)
   }
   useLayoutEffect(() => {
-    if (focusTarget) locate(focusTarget.id)
+    if (!focusTarget) return
+    locate(focusTarget.id)
+    consumeFocus()
   }, [focusTarget])
   useLayoutEffect(() => {
     if (!target) return

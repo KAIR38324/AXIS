@@ -323,7 +323,7 @@ export function Shell(): ReactElement {
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, label: views[kind], visible, selected, select, focusTarget, density,
-          toggleColumns: () => toggle('columns') }} />}
+          consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}
         <span><i className="diamond" />里程碑</span>
