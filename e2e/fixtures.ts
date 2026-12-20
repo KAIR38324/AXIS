@@ -1,0 +1,133 @@
+import { test as base, chromium, expect } from '@playwright/test'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import type { Args, Change, Data } from '../ui/src/bridge'
+
+export { expect }
+
+interface Workspace {
+  open(view: string): Promise<void>
+  call(op: string, args: Args): Promise<Data>
+  drag(id: string, days: number, mode: string): Promise<Data>
+}
+type Reply = { data: Data; events: Change[] }
+
+export const test = base.extend<{ w: Workspace }, { driver: string }>({
+  driver: [async ({}, use) => {
+    execFileSync('cargo', ['build', '--offline', '--locked', '-p', 'axis-desktop', '--example', 'ui_driver'])
+    await use(join(process.env.CARGO_TARGET_DIR ?? 'target', 'debug', 'examples',
+      process.platform === 'win32' ? 'ui_driver.exe' : 'ui_driver'))
+  }, { scope: 'worker' }],
+
+  context: async ({ baseURL }, use, info) => {
+    const context = await chromium.launchPersistentContext(info.outputPath('profile'), {
+      baseURL, channel: 'chrome', headless: true, serviceWorkers: 'block',
+      args: ['--disable-background-networking', '--disable-sync', '--no-first-run'],
+    })
+    try {
+      await context.route('**/*', route => new URL(route.request().url()).origin === baseURL
+        ? route.continue() : route.abort())
+      await use(context)
+    } finally {
+      await context.close()
+    }
+  },
+
+  w: async ({ page, driver }, use, info) => {
+    const temp = info.outputPath('host')
+    mkdirSync(temp, { recursive: true })
+    const child = spawn(driver, [], {
+      windowsHide: true, env: { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp },
+    })
+    child.stderr.pipe(process.stderr)
+    const closed = once(child, 'close')
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+    // One request at a time so a subscription refresh cannot steal another reply.
+    let pending = Promise.resolve()
+    function dispatch(req: Data) {
+      const next = pending.then(async () => {
+        child.stdin.write(JSON.stringify(req) + '\n')
+        const line = await lines.next()
+        if (line.done) throw new Error('Host driver closed')
+        return JSON.parse(line.value) as Reply
+      })
+      pending = next.then(() => {}, () => {})
+      return next
+    }
+    try {
+      await page.exposeFunction('axisDispatch', dispatch)
+      await page.addInitScript(() => {
+        const host = window as unknown as {
+          axisDispatch(req: Data): Promise<Reply>
+          __TAURI_INTERNALS__: unknown
+        }
+        const handlers: ((e: { payload: Change }) => void)[] = []
+        const listeners = new Set<number>()
+        host.__TAURI_INTERNALS__ = {
+          transformCallback: (callback: typeof handlers[number]) => handlers.push(callback) - 1,
+          async invoke(cmd: string, args: { req: Data; handler: number; event: string }) {
+            if (cmd === 'plugin:event|listen' && args.event === 'axis-change') {
+              listeners.add(args.handler)
+              return args.handler
+            }
+            if (cmd !== 'dispatch') throw new Error('Unexpected IPC command ' + cmd)
+            const { data, events } = await host.axisDispatch(args.req)
+            for (const payload of events) listeners.forEach(id => handlers[id]({ payload }))
+            return data
+          },
+        }
+      })
+      const call: Workspace['call'] = (op, args) => page.evaluate(async ([op, args]) => {
+        const path = '/src/bridge.ts'
+        return (await import(path)).call(op, args)
+      }, [op, args] as const)
+      await use({
+        async open(view) {
+          await page.goto('/')
+          await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          const name = { gantt: '甘特图', table: '任务表格', milestones: '里程碑' }[view]
+          if (!name) throw new Error('Unknown view: ' + view)
+          if (!await page.getByRole('heading', { name }).isVisible()) {
+            const button = page.getByRole('button', { name, exact: true })
+            if (!await button.isVisible()) await page.getByRole('button', { name: '展开侧栏' }).click()
+            await button.click()
+            await expect(page.getByRole('heading', { name })).toBeVisible()
+          }
+        },
+        call,
+        async drag(id, days, mode) {
+          const bar = page.getByTestId('bar-' + id)
+          await bar.scrollIntoViewIfNeeded()
+          const box = await bar.boundingBox()
+          if (!box) throw new Error('No visible bar: ' + id)
+          const step = Number(await page.getByTestId('axis').getAttribute('data-day-width'))
+          if (!(step > 0)) throw new Error('Missing timeline scale')
+          const x = box.x + box.width / 2
+          const y = box.y + box.height / 2
+          const before = await call('get', { id })
+          await page.mouse.move(x, y)
+          await page.mouse.down()
+          await page.mouse.move(x + days * step, y, { steps: 4 })
+          const tips = await page.getByRole('tooltip').count()
+          if (mode === 'reverse-cancel') {
+            await page.mouse.move(x - days * step, y, { steps: 6 })
+            await page.keyboard.press('Escape')
+          }
+          await page.mouse.up()
+          const after = await call('get', { id })
+          const comparison = await call('compare', { id })
+          return { tips, writes: Number(after.revision) - Number(before.revision), end: after.end, delta: comparison.delta }
+        },
+      })
+    } finally {
+      // Reload can still have pending view or draft calls when an assertion passes.
+      await page.close()
+      await pending
+      child.stdin.end()
+      await closed
+    }
+  },
+})
