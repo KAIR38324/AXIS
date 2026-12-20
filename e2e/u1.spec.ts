@@ -106,3 +106,54 @@ test('table and project switch', async ({ page, w }) => {
   await expect(page.getByRole('button', { name: '开始日' })).toBeHidden()
   await expect(page.getByRole('columnheader', { name: '开始日' })).toBeVisible()
 })
+
+test('a slow or failed read cannot show rows from another project or view', async ({ page, w }) => {
+  await w.open('gantt')
+  const oldRow = page.getByRole('row').filter({ hasText: '设备选型' })
+  const newRow = page.getByRole('row').filter({ hasText: 'B-task' })
+  const count = page.locator('footer').getByText(/项任务/)
+  await expect(oldRow).toBeVisible()
+  await expect(count).toBeVisible()
+
+  // Hold the actual Host reply at the IPC boundary, then drop it once.
+  async function holdRead() {
+    await page.evaluate(() => {
+      const ipc = window as unknown as { axisDispatch(req: { op: string }): Promise<unknown> }
+      const send = ipc.axisDispatch
+      ipc.axisDispatch = async req => {
+        const reply = await send(req)
+        if (req.op !== 'view.read') return reply
+        ipc.axisDispatch = send
+        await new Promise<void>(resolve => {
+          window.addEventListener('drop-read', () => resolve(), { once: true })
+          document.body.dataset.held = 'true'
+        })
+        delete document.body.dataset.held
+        throw new Error('Interrupted view.read')
+      }
+    })
+  }
+  async function checkAndRetry() {
+    await expect(page.locator('body')).toHaveAttribute('data-held', 'true')
+    await expect(page.getByRole('row')).toHaveCount(0)
+    await expect(count).toBeHidden()
+    await page.evaluate(() => window.dispatchEvent(new Event('drop-read')))
+    await expect(page.getByRole('alert')).toContainText('无法读取本地项目')
+    await expect(page.getByRole('row')).toHaveCount(0)
+    await expect(count).toBeHidden()
+    await page.getByRole('button', { name: '重新加载' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(newRow).toBeVisible()
+    await expect(count).toHaveText('1 项任务')
+  }
+
+  await holdRead()
+  await page.getByRole('button', { name: 'B独有' }).click()
+  await expect(page.locator('header')).toContainText('B独有')
+  await checkAndRetry()
+  await expect(oldRow).toHaveCount(0)
+  await holdRead()
+  await page.getByRole('button', { name: '任务表格' }).click()
+  await expect(page.locator('header')).toContainText('任务表格')
+  await checkAndRetry()
+})

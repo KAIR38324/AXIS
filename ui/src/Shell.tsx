@@ -38,10 +38,13 @@ async function read(op: string, args: Args) {
 }
 
 function useWorkspace(project: string, kind: View, reload: number) {
-  const [snapshot, setSnapshot] = useState<{ projects: Project[]; rows: Task[]; revision: number }>()
+  const [snapshot, setSnapshot] = useState<{
+    project: string; kind: View; projects: Project[]; rows: Task[]; revision: number
+  }>()
   const [error, setError] = useState('')
   useEffect(() => {
     let version = 0
+    setError('')
     async function refresh() {
       const current = ++version
       try {
@@ -59,7 +62,7 @@ function useWorkspace(project: string, kind: View, reload: number) {
           row.actualDelta = result.actualDelta as number
         }))
         if (version === current) {
-          setSnapshot({ projects, rows, revision: Number(view.revision) })
+          setSnapshot({ project, kind, projects, rows, revision: Number(view.revision) })
           setError('')
         }
       } catch {
@@ -70,7 +73,9 @@ function useWorkspace(project: string, kind: View, reload: number) {
     void refresh()
     return () => { ++version; off() }
   }, [project, kind, reload])
-  return { ...snapshot, error }
+  // Keep project navigation available while a different selection is loading.
+  const current = snapshot?.project === project && snapshot.kind === kind ? snapshot : undefined
+  return { projects: snapshot?.projects, rows: current?.rows, revision: current?.revision, error }
 }
 
 function ProjectForm({ revision, reload, retry, created }: {
@@ -315,7 +320,7 @@ export function Shell(): ReactElement {
           <h2>重点关注</h2>
           {filters.map((f, i) => <button className={f.icon} key={i} aria-pressed={filter === i}
             onClick={() => { setFilter(i === filter ? -1 : i); setPanel(false) }}>
-            <Icon id={f.icon} size={18} />{f.name}<small>{matches.filter(f.match).length}</small>
+            <Icon id={f.icon} size={18} />{f.name}{revision !== undefined && <small>{matches.filter(f.match).length}</small>}
           </button>)}
         </div>
         <div className="axis-profile"><Icon id="people" size={20} />
@@ -368,7 +373,7 @@ export function Shell(): ReactElement {
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <TaskSheet rows={tasks} kind={kind} visible={visible} selected={selected} select={select} toggleColumns={() => toggle('columns')} />}
       <footer className="axis-footer">
-        <span>{tasks.length} 项任务</span>
+        {revision !== undefined && <span>{tasks.length} 项任务</span>}
         <span><i className="diamond" />里程碑</span>
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>
         <button onClick={() => setFocus(!focus)} title="专注模式 (F)" aria-label="专注模式" aria-pressed={focus}><Icon id="expand" size={15} /></button>
