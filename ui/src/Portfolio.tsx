@@ -129,7 +129,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const values = row && [row.owner, date(row.summary?.range?.[1] ?? row.end),
       diff == null ? '—' : !diff ? '0' : <span className={diff > 0 ? 'late' : 'early'}>{diff > 0 && '+'}{diff} 天</span>,
       date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%']
-    return <div role="presentation" className="axis-values" style={{ width: other }}>
+    return <div role="presentation" className="axis-values"
+      style={{ width: other, ...(!all && gantt ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
       {columns.map((c, i) => visible[i] &&
         <div key={c.name} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }}>
           {values ? values[i] ?? '—' : c.name}</div>)}

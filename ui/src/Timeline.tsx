@@ -20,10 +20,13 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     origin: start ? serial(start) - 2 : serial(now) - 7, step: scales.周,
   }))
   const previousWidth = useRef(0)
-  const previousLoose = useRef(0)
+  // Only the distance travelled through the loose fields is bounded. The
+  // calendar has a separate origin, so recycling its runway never loses fields.
+  const [hidden, setHidden] = useState(0)
+  const covered = Math.min(hidden, loose)
   const header = useRef<HTMLDivElement>(null)
-  const viewport = Math.max(1, width - fixed - Math.max(0, loose - offset))
-  const scroll = Math.max(0, offset - loose)
+  const viewport = Math.max(1, width - fixed - loose + covered)
+  const scroll = offset - covered
   const axis = createAxis(position, scroll, setPosition)
   const { step, left, dayAt, zoomAt } = axis
   const center = viewport / 2
@@ -32,25 +35,24 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     if (!tools?.current || !width) return
     const el = sheet.current!
     const old = previousWidth.current
-    const size = width - fixed
+    const size = Math.max(1, width - fixed - loose)
     previousWidth.current = size
     if (!old) {
-      el.scrollLeft = middle + loose
+      el.scrollLeft = middle
       setOffset(el.scrollLeft)
       setPosition(p => ({ ...p, origin: p.origin - middle / p.step }))
     } else {
-      // Preserve the center even when fields move between frozen and scrolling regions.
-      const centerAt = (available: number, fields: number) =>
-        Math.max(0, el.scrollLeft - fields) + Math.max(1, available - Math.max(0, fields - el.scrollLeft)) / 2
-      const shift = centerAt(old, previousLoose.current) - centerAt(size, loose)
+      // On resize reveal the fields and preserve the visible calendar center.
+      const shift = (old - size - hidden) / 2
+      setHidden(0)
       setPosition(p => ({ ...p, origin: p.origin + shift / p.step }))
     }
-    previousLoose.current = loose
   }, [width, fixed, loose, tools])
 
   function pan(el: HTMLDivElement) {
     let x = el.scrollLeft
-    if (x > runway - 4096 || (!loose && x < 4096)) {
+    setHidden(Math.min(loose, Math.max(0, covered + x - offset)))
+    if (x > runway - 4096 || x < 4096) {
       const delta = x - middle
       el.scrollLeft = x = middle
       setPosition(p => ({ ...p, origin: p.origin + delta / p.step }))
@@ -68,7 +70,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
       e.preventDefault()
       const x = e.clientX - rect.left
       const ratio = Math.exp(-e.deltaY * (e.deltaMode ? .06 : .002))
-      const actual = Math.max(0, el.scrollLeft - loose)
+      const actual = el.scrollLeft - covered
       setPosition(p => {
         let next = p
         createAxis(p, actual, value => { next = value }).zoomAt(x, ratio)
@@ -78,7 +80,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     el.addEventListener('wheel', wheel, { passive: false })
     const timer = setInterval(() => setNow(today()), 30000)
     return () => { el.removeEventListener('wheel', wheel); clearInterval(timer) }
-  }, [sheet, loose, tools])
+  }, [sheet, covered, tools])
 
   const first = Math.floor(axis.point(0))
   const last = Math.floor(axis.point(viewport))
@@ -99,6 +101,7 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     if (!date || date.length !== 10) return
     const el = sheet.current!
     el.scrollLeft = middle + loose
+    setHidden(loose)
     setOffset(el.scrollLeft)
     setPosition({ step, origin: serial(date) + .5 - (middle + (width - fixed) / 2) / step })
   }
