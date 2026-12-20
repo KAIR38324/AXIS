@@ -12,7 +12,21 @@ try{
   $null=Get-AxisControl '导入示范项目'
   $null=Get-AxisControl '新建空白项目'
   if(Find-AxisControl '样机交付演练'){throw 'Demo was created implicitly'}
-  Save-AxisFrame $window.Current.NativeWindowHandle 'empty'
+  # UI Automation can see the controls before WebView2 has presented its first frame.
+  $null=Wait-AxisResult {
+    Start-Sleep -Milliseconds 140
+    Save-AxisFrame $window.Current.NativeWindowHandle 'empty'
+    $img=[Drawing.Bitmap]::new((Join-Path $root 'empty.png'))
+    try {
+      $n=0
+      for($x=[int]($img.Width*.3);$x -lt $img.Width*.9;$x+=12){
+        for($y=[int]($img.Height*.3);$y -lt $img.Height*.8;$y+=8){
+          if($img.GetPixel($x,$y).G -lt 200){$n++}
+        }
+      }
+      $n -gt 18
+    } finally {$img.Dispose()}
+  } 'No painted empty state'
   Invoke-AxisButton '导入示范项目'
   $null=Get-AxisControl '样机交付演练'
   $null=Get-AxisControl '设备选型'
