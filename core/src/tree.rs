@@ -238,11 +238,20 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
     if create || op == "rename" {
         string(&a["name"])?;
     }
+    // A drag on an empty lane creates one scheduled task and one undo record.
+    if create && kind == "task" && (a.get("start").is_some() || a.get("end").is_some()) {
+        if crate::calendar::date(&a["start"])? > crate::calendar::date(&a["end"])? {
+            return Err(Fault::invalid());
+        }
+        node["start"] = a["start"].clone();
+        node["end"] = a["end"].clone();
+    }
     let mut changed = false;
     for (field, value) in a.as_object().ok_or_else(Fault::invalid)? {
         match field.as_str() {
             "id" if !create => continue,
             "parent" | "project" if create && matches!(kind, "task" | "stage") => continue,
+            "start" | "end" if create && kind == "task" => continue,
             "name" => node[field] = json!(string(value)?),
             "icon" if kind == "project" => node[field] = json!(string(value)?),
             "priority"

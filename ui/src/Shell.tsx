@@ -7,8 +7,10 @@ import { Preferences } from './Preferences'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
 import './base.css'
+import './selection.css'
 
 import { Portfolio, columns } from './Portfolio'
+import { QuickCreate, type NewItem } from './Selection'
 import { delta, progress, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
 
 const views = { gantt: '甘特图', table: '任务表格', milestones: '里程碑' }
@@ -171,6 +173,15 @@ export function Shell(): ReactElement {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(-1)
   const [selected, select] = useState('')
+  const [draft, create] = useState<NewItem>()
+  function newItem(seed:NewItem={}) {
+    if (revision===undefined) return
+    if (!projects.length) return createProject()
+    const row = [...rows,...groups].find(r=>r.id===selected)
+    const project = seed.project ?? row?.project ?? active?.id
+    const parent = row && (row.kind==='stage'||row.kind==='project') ? row.id : row?.parent
+    create({project,parent:parent ?? project,kind:kind==='milestones'?'milestone':'task',...seed})
+  }
   const shown = !focus && (mobile ? panel : !collapsed)
   const search = useRef<HTMLInputElement>(null)
   const matches = rows.filter(r => !query || r.name?.toLowerCase().includes(query.trim().toLowerCase()))
@@ -213,6 +224,11 @@ export function Shell(): ReactElement {
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat ||
           (e.target as Element).closest('input,textarea,select,[contenteditable]')) return
+      if (e.key.toLowerCase()==='n') {
+        e.preventDefault()
+        setMenu('')
+        newItem()
+      }
       if (e.key.toLowerCase() === 'f') {
         setMenu('')
         setFocus(v => !v)
@@ -229,7 +245,7 @@ export function Shell(): ReactElement {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', dismiss)
     }
-  }, [menu, mobile, panel, focus])
+  }, [menu, mobile, panel, focus, selected, revision, project, kind, scope])
 
   function locate() {
     const target = tasks.find(t => t.id === selected) ?? tasks.find(running) ?? tasks[0]
@@ -302,7 +318,20 @@ export function Shell(): ReactElement {
         <strong title={active?.name}>{active?.name ?? '全部项目'}</strong>
         <span className="axis-slash">/</span>
         <h1>{views[kind]}</h1>
-        <button className="primary" onClick={createProject} aria-label="新建项目" title="新建项目"><Icon id="add" /><span>新建项目</span></button>
+        {projects.length ? <div className="quick-actions">
+          <button className="primary" onClick={()=>newItem()} aria-label="新建任务" title="新建任务 (N)">
+            <Icon id="add" /><span>新建任务</span></button>
+          <button aria-label="更多新建方式" aria-haspopup="true" aria-expanded={menu==='create'}
+            onClick={()=>toggle('create')}><Icon id="down" size={14}/></button>
+          {menu==='create' && <div className="axis-menu">
+            <button onClick={()=>{setMenu('');newItem({kind:'stage'})}}>新建阶段</button>
+            <button onClick={()=>{setMenu('');newItem({kind:'milestone'})}}>新建里程碑</button>
+            {rows.some(r=>r.id===selected && r.kind==='task') &&
+              <button onClick={()=>{setMenu('');newItem({kind:'task',parent:selected})}}>新建子任务</button>}
+            <button onClick={()=>{setMenu('');createProject()}}>新建项目</button>
+          </div>}
+        </div> : <button className="primary" onClick={createProject} aria-label="新建项目" title="新建项目">
+          <Icon id="add" /><span>新建项目</span></button>}
       </header>
       <div className="axis-tools">
         {project === '*' && <button aria-label="选择项目" aria-haspopup="true"
@@ -334,10 +363,19 @@ export function Shell(): ReactElement {
       </div>
       {error && <p role="alert">{error} <button onClick={retry}>重新加载</button></p>}
       <ProjectForm revision={revision} created={chooseProject} reload={reload} retry={retry} />
+      {draft && <QuickCreate seed={draft} projects={active?[active]:projects.filter(p=>groups.some(g=>g.id===p.id))}
+        rows={rows} revision={revision!} finish={(id,type)=>{
+          create(undefined)
+          if (id) {
+            setQuery('');setFilter(-1)
+            if (kind==='milestones' && type!=='milestone') setKind('gantt')
+            setTarget({id});select(id)
+          }
+        }}/>}
       {revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
-          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density,
+          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density, newItem,
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}

@@ -2,6 +2,21 @@ mod support;
 use serde_json::json;
 use support::Lab;
 #[test]
+fn quick_create_with_dates_is_one_reversible_edit() {
+    let mut h = Lab::demo();
+    let op = "task.create";
+    for (start, end) in [("2026-12-07", "2026-12-04"), ("2026-02-29", "2026-03-01")] {
+        let invalid = json!({"parent":"A","name":"test","start":start,"end":end});
+        assert_eq!(h.call(op, invalid)["code"], "INVALID");
+    }
+    let q = json!({"parent":"A","name":"test","start":"2026-12-04","end":"2026-12-07"});
+    let v = h.call(op, q.clone());
+    assert_eq!(v["end"], q["end"]);
+    assert_eq!(v["revision"], 2);
+    assert_eq!(h.call("undo", json!({"opId":v["opId"]}))["revision"], 3);
+    assert_eq!(h.call("get", json!({"id":v["id"]}))["code"], "NOT_FOUND");
+}
+#[test]
 fn c2() {
     let mut h = Lab::demo();
     assert_eq!(

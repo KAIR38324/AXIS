@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import { serial } from './axis'
 import { Timeline, runway, useTimeline } from './Timeline'
 import { Scheduling, useSchedule } from './drag'
+import { BatchBar, Multi, useHierarchy, useSelection, type NewItem } from './Selection'
+import { emptyLane } from './Timeline'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
 import { Deviation } from './PlanBar'
@@ -17,6 +19,7 @@ type Sheet = {
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
   focusTarget?: { id: string }; consumeFocus(): void; density: number
+  newItem(seed?:NewItem):void
 }
 
 function preferences(key: string) {
@@ -83,10 +86,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     setTarget(id)
   }
   useLayoutEffect(() => {
-    if (!focusTarget) return
+    if (!focusTarget || !rows.some(r=>r.id===focusTarget.id) && !groups.some(r=>r.id===focusTarget.id)) return
     locate(focusTarget.id)
     consumeFocus()
-  }, [focusTarget])
+  }, [focusTarget, rows, groups])
   useLayoutEffect(() => {
     if (!target) return
     const el = scroll.current!
@@ -184,6 +187,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </span>
     })
   }
+  const multi = useSelection(lanes)
+  const hierarchy = useHierarchy([...groups,...rows],revision,filtered,locate)
+  const create = (view as Sheet).newItem
   function render(row?: Lane) {
     const fields = fieldCells(row)
     const title = row?.name || row?.id
@@ -194,7 +200,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const percent = row?.summary?.progress ?? row?.progress
     return <div role="row" key={row?.id ?? 'head'} data-task={row?.id} data-phase={row?.phase}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
-      aria-selected={row && row.id === selected} tabIndex={row ? -1 : undefined}
+      aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
       onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
       <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}>
@@ -209,6 +215,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                   setPopup('')
                   remember(new Map(choices).set(row.id, !row.expanded))
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
+            <button className="row-select" data-testid={'select-'+row.id} aria-label={'选择 '+title}
+              aria-pressed={multi.ids.includes(row.id)} onClick={e=>multi.pick(row.id,e)}>
             {row.kind === 'stage' ? <svg width="17" height="16" viewBox="0 0 18 16" aria-hidden="true" className="phase-folder">
               <path fill="currentColor" opacity=".5" d="M.5 4Q.5 1 3 1h4l2 2h6q2.5 0 2.5 3v6H.5Z" />
               <rect x=".5" y="4.5" width="17" height="10" rx="2.5" fill="currentColor" />
@@ -216,14 +224,17 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
               milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
               progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}
-            <button title={title}>{title}</button>
+            <i className="select-check"><Icon id="check" size={12}/></i>
+            </button>
+            <button className="task-name" title={title} {...hierarchy.handles(row)}>{title}</button>
             {structural && <small>{row.count}</small>}
           </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}
         </div>
         {all && fields}
       </div>
       {!all && fields}
-      <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}>
+      <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}
+        onPointerDown={gantt && row ? e=>emptyLane(e,grid,row,create) : undefined}>
         {gantt ? <Timeline view={{ grid, row, markers: row && markers(row) }} /> : row ? <>
           {span}
           {(structural || row.count > 0 && !row.expanded) && <span className="axis-total">
@@ -234,8 +245,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </div>
     </div>
   }
-  const schedule = useSchedule(revision)
-  return <Scheduling.Provider value={schedule}>
+  const schedule = useSchedule(revision,multi.ids)
+  return <Scheduling.Provider value={schedule}><Multi.Provider value={multi}>
+    {hierarchy.modal}
+    {multi.ids.length>0 && <BatchBar ids={multi.ids}/>}
     {schedule.error && <div role="alert" className="schedule-error">{schedule.error}
       <button onClick={() => schedule.fail('')}>关闭</button></div>}
     {schedule.question && <dialog className="schedule-dialog" ref={el => { if (el && !el.open) el.showModal() }}
@@ -253,13 +266,21 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       setTop(e.currentTarget.scrollTop)
       if (gantt) grid.pan(e.currentTarget)
     }}
-    onKeyDown={e => { if (e.key === 'Escape') setPopup('') }}>
+    onKeyDown={e => { if (e.key === 'Escape') {
+      if (popup) setPopup('')
+      else if (multi.ids.length) multi.clear()
+      else return
+      e.stopPropagation()
+    } }}>
     <div className="axis-lanes" style={gantt ? { width: runway + name + fieldWidth } : undefined}>
       {render()}
       <div style={{ height: offsets[first] }} />
       {lanes.slice(first, last).map(render)}
       <div style={{ height: offsets.at(-1)! - offsets[last] }} />
     </div>
-    {!lanes.length && <p className="empty">暂无匹配任务</p>}
-  </div></Scheduling.Provider>
+    <div data-testid="empty-row" className="empty-row" onDoubleClick={()=>create()}>
+      <button aria-label="在空行新建" onClick={()=>create()}><Icon id="add" size={14}/>新建任务</button>
+    </div>
+    {!lanes.length && <p className="empty">{filtered?'暂无匹配任务':'还没有任务'}</p>}
+  </div></Multi.Provider></Scheduling.Provider>
 }

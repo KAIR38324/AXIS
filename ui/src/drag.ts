@@ -47,6 +47,7 @@ export function useSchedule(revision: number, selection: string[] = []) {
         else state.redo.length = 0
         state.undo.push(stamp)
       }
+      return result
     } catch {
       fail('无法确认排期变更，请重新加载后核对。')
     } finally {

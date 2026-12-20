@@ -4,6 +4,7 @@ import { call, type Data } from './bridge'
 import { createAxis, iso, scaleOf, scales, serial, today, type Position, type Scale } from './axis'
 import { PlanBar } from './PlanBar'
 import type { Lane } from './TaskTree'
+import type { NewItem } from './Selection'
 
 type Day = { work: boolean; available: number | null }
 type Options = {
@@ -110,6 +111,47 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     calendar, detailed, dayAt, zoomAt, center, now, jump, anchor: position.anchor }
 }
 export type Grid = ReturnType<typeof useTimeline>
+
+export function emptyLane(e:React.PointerEvent<HTMLDivElement>,grid:Grid,row:Lane,create:(seed:NewItem)=>void) {
+  const lane: HTMLDivElement = e.currentTarget
+  const head = grid.header.current
+  if (!head || !e.isPrimary || e.button !== 0 || e.target !== lane) return
+  const origin = head.getBoundingClientRect().left
+  const first = serial(grid.dayAt(e.clientX-origin))
+  const token = new AbortController()
+  const signal = token.signal
+  let interval: HTMLSpanElement | undefined
+  let last = first
+  lane.setPointerCapture(e.pointerId)
+  function cancel() {
+    token.abort()
+    interval?.remove()
+    if (lane.hasPointerCapture(e.pointerId)) lane.releasePointerCapture(e.pointerId)
+  }
+  lane.addEventListener('pointermove',event=>{
+    if (event.pointerId!==e.pointerId || Math.abs(event.clientX-e.clientX)<4 && !interval) return
+    if (!interval) {
+      interval = document.createElement('span')
+      interval.className='schedule-landing'
+      lane.append(interval)
+    }
+    last=serial(grid.dayAt(event.clientX-origin))
+    interval.style.left=grid.scroll+grid.left(Math.min(first,last))+2+'px'
+    interval.style.width=Math.max(1,(Math.abs(last-first)+1)*grid.step-4)+'px'
+  },{signal})
+  lane.addEventListener('pointerup',event=>{
+    if(event.pointerId!==e.pointerId) return
+    cancel()
+    if (interval) create({project:row.project,parent:['stage','project'].includes(row.kind)?row.id:row.parent,
+      start:iso(Math.min(last,first)),end:iso(Math.max(last,first))})
+  },{signal})
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.stopImmediatePropagation();cancel()}
+  },{signal,capture:true})
+  lane.addEventListener('lostpointercapture',cancel,{signal})
+  lane.addEventListener('pointercancel',cancel,{signal})
+  window.addEventListener('blur',cancel,{signal})
+}
 
 function Controls({ grid }: { grid: Grid }) {
   const { step, jump, dayAt, center, now, zoomAt } = grid
