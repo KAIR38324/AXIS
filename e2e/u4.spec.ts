@@ -154,6 +154,19 @@ test('u4 representative stages and milestone geometry', async ({ page, w }, info
   await page.getByRole('button', { name: '样机交付演练' }).click()
   const el = (id: string) => page.getByTestId(id)
   await expect(el('row-' + design)).toContainText('50%')
+  // The three stage headings are not work items. Nested tasks and nodes count.
+  await expect(page.locator('.axis-footer')).toContainText('13 项任务')
+  await expect(el('row-'+design).locator('small').first()).toHaveText('6')
+  // Measure the actual CSS on completed, remaining and in-progress segments.
+  for (const [id,phase,track,fill] of [
+    [device,0,'rgb(215, 208, 253)','rgb(147, 134, 248)'],
+    [model,1,'rgb(172, 237, 226)','rgb(22, 170, 153)'],
+    [perf,2,'rgb(195, 220, 255)','rgb(71, 135, 242)'],
+  ] as const) {
+    await expect(el('row-'+id)).toHaveAttribute('data-phase',String(phase))
+    await expect(el('bar-'+id)).toHaveCSS('background-color',track)
+    await expect(el('bar-'+id).locator('.plan-fill')).toHaveCSS('background-color',fill)
+  }
   await expect(el('bar-' + model)).toContainText('90%')
   await expect(el('bar-' + review)).toHaveCSS('width', '22px')
   await expect(el('bar-' + review).locator('[data-edge]')).toHaveCount(0)

@@ -149,6 +149,35 @@ svg { display: block; flex: none }
 .axis-head .axis-name button { width: 24px; height: 28px }
 .axis-item .axis-name button { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; font-weight: 500; color: var(--body) }
 .axis-item .axis-name button:hover { color: var(--violetDeep); background: none }
+.axis-item .axis-name { position: relative }
+.dep-port, .axis-item .axis-name button.dep-port {
+  position: absolute; display: grid; place-items: center; z-index: 4;
+  top: 50%; margin-top: -10px; width: 20px; height: 20px;
+  background: white; border-radius: 7px; color: var(--violetDeep); touch-action: none;
+  box-shadow: 0 1px 4px #20243a18; cursor: crosshair; opacity: 0;
+  pointer-events: none; transition: opacity 120ms var(--ease),background-color 120ms;
+}
+.axis-item .axis-name button.dep-port.row { right: 4px }
+.axis-item .axis-range .dep-port.tail { width: 16px; background: transparent; box-shadow: none }
+.dep-port.tail i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--violet); background: white; box-shadow: 0 0 0 2px white }
+.axis-item:hover .dep-port, .axis-item .dep-port:focus-visible,
+.axis-item:hover .axis-name button.dep-port, .axis-item .axis-name button.dep-port:focus-visible { opacity: 1; pointer-events: auto }
+.axis-item .axis-name button.dep-port:hover { background: var(--iris) }
+.dep-port.tail:hover i { background: var(--violet) }
+.dep-hint { position:fixed; z-index:1001; pointer-events:none; bottom:48px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; padding:8px 13px; border-radius:10px; font-size:13px; background:var(--text); color:white; box-shadow:var(--shadow) }
+.dep-hint kbd { padding:1px 5px; border-radius:4px; font:inherit; font-size:11px; background:#ffffff20 }
+.dep-preview { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:1000; stroke:var(--violet); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.axis-sheet[data-connecting] .axis-item .dep-port { pointer-events:none; opacity:0 }
+.axis-sheet[data-connecting] .plan-bar { cursor:crosshair }
+.axis-item[data-link-target] .plan-bar { outline:2px solid var(--violet); outline-offset:2px }
+.axis-item[data-link-target] .plan-bar::before { content:''; position:absolute; left:-5px; width:10px; height:10px; border:2px solid white; background:var(--violet); border-radius:50%; z-index:4 }
+.demo-start { flex:1; align-content:center; text-align:center; padding:24px 20px 8vh; overflow:auto }
+.demo-start h2 { margin:14px 0 6px; font-size:19px; font-weight:650 }
+.demo-start p { color:var(--muted); font-size:13px; line-height:1.7 }
+.demo-start > div { margin-top:20px; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap }
+.axis-shell .demo-start .primary { margin:0 }
+.demo-import { height:34px; padding:0 13px; font-size:13px; font-weight:550; color:var(--violetDeep); background:var(--iris) }
+.demo-import:hover { background:#e6e4ff; color:var(--violetDeep) }
 .axis-range { flex: 1; min-width: 200px; padding-left: 18px }
 .axis-sheet [role=row] > div { border-bottom: 1px solid var(--rule) }
 .axis-sheet i, .axis-footer i { display: inline-grid; place-items: center; flex: none }

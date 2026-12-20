@@ -10,6 +10,7 @@ import { emptyLane } from './Timeline'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
 import { Deviation } from './PlanBar'
+import { route, useDependencies } from './Dependencies'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
 
 export const columns = [
@@ -19,7 +20,7 @@ export const columns = [
 
 type Sheet = {
   fields:Column[]; projects:Project[]; definitions:Field[]; buckets?:Bucket[]; layout:Layout
-  inspect(id:string):void; links:boolean
+  inspect(id:string):void; links:boolean; revealLinks():void
   timeTools: React.RefObject<HTMLDivElement | null>; revision: number
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
@@ -162,13 +163,15 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         if(!end)return null
         const x=grid.left(serial(end)+1), y=center(j)
         const a=grid.left(serial(start)), b=center(i), mid=y+Math.sign(b-y)*(offsets[j+1]-offsets[j])/2
-        return <path key={id+'-'+t.id} data-from={id} data-to={t.id}
-          d={'M'+x+' '+y+' h6 V'+mid+' H'+(a-7)+' V'+b+' H'+a+' m-4 -3 l4 3 -4 3'}/>
+        return <g key={id+'-'+t.id}>
+          <path data-from={id} data-to={t.id} strokeDasharray="4 4" d={route(x-2,y,a+2,b,mid)}/>
+          <path d={'M'+(a-3)+' '+(b-3)+' l4 3 -4 3'}/>
+        </g>
       })
     })
     return <svg data-testid="dependency-links" aria-hidden="true" width={grid.viewport} height={Math.max(0,height-63)}
       style={{position:'absolute',pointerEvents:'none',top:63+top,left:name+fieldWidth+grid.scroll,zIndex:1}}
-      fill="none" stroke="var(--dim)" strokeWidth={1.2} strokeLinejoin="round">{lines}</svg>
+      fill="none" stroke="#858da9" strokeWidth={1.35} strokeLinecap="round" strokeLinejoin="round">{lines}</svg>
   }
   function fieldCells(row?: Task) {
     const diff = row && delta(row)
@@ -237,6 +240,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const percent = row?.summary?.progress ?? row?.progress
     return <div role="row" key={row?String(row.groupKey??'')+row.id:'head'} data-task={row?.id} data-phase={row?.phase}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
+      data-link-target={row && dependency.draw?.target===row.id || undefined}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
       onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
@@ -265,7 +269,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
             </button>
             <button className="task-name" title={title} onClick={()=> (view as Sheet).inspect(row.id)}
               {...hierarchy.handles(row)}>{title}</button>
-            {structural && <small>{row.count}</small>}
+            {structural && <small>{row.workCount ?? row.count}</small>}
+            {gantt && dependency.port(row,'row',grid)}
           </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}
         </div>
         {all && fields}
@@ -273,6 +278,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       {!all && fields}
       <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}
         onPointerDown={gantt && row ? e=>emptyLane(e,grid,row,create) : undefined}>
+          {gantt && row && dependency.port(row,'tail',grid)}
         {gantt ? <Timeline view={{ grid, row, markers: row && markers(row) }} /> : row ? <>
           {span}
           {(structural || row.count > 0 && !row.expanded) && <span className="axis-total">
@@ -284,7 +290,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     </div>
   }
   const schedule = useSchedule(revision,multi.ids)
+  const dependency=useDependencies(scroll,lanes,revision,(view as Sheet).revealLinks,schedule.fail)
   return <Scheduling.Provider value={schedule}><Multi.Provider value={multi}>
+    {dependency.preview}
     {hierarchy.modal}
     {multi.ids.length>0 && <BatchBar ids={multi.ids}/>}
     {schedule.error && <div role="alert" className="schedule-error">{schedule.error}
@@ -298,7 +306,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
           schedule.ask(undefined)
         }}>{schedule.question.label}</button></div>
     </dialog>}
-    <div ref={scroll} className={'axis-sheet ' + kind} role="grid" aria-label={label}
+    <div ref={scroll} className={'axis-sheet ' + kind} data-connecting={!!dependency.draw || undefined} role="grid" aria-label={label}
     data-schedule-busy={schedule.busy || undefined}
     onScroll={e => {
       setTop(e.currentTarget.scrollTop)

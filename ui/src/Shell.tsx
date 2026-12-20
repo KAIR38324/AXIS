@@ -21,7 +21,7 @@ import { ViewMenu } from './ViewMenu'
 import {Find} from './Find'
 import {History} from './History'
 import { QuickCreate, type NewItem } from './Selection'
-import { delta, progress, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
+import { delta, progress, isWorkItem, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
 
 const views = { gantt: '甘特图', table: '任务表格', milestones: '里程碑' }
 const icons = { gantt: 'chart', table: 'table', milestones: 'mile' } as const
@@ -184,7 +184,28 @@ export function Shell(): ReactElement {
   const opening = useOpeningDay(personal,openingDate)
   const [details,inspect]=useState('')
   const [settings,editProject]=useState<Project>()
-  const [links,showLinks]=useState(false)
+  const [links,setLinks]=useState(()=>{
+    try{return localStorage.getItem('axis-show-dependencies')==='1'}catch{return false}
+  })
+  function showLinks(enabled:boolean){
+    setLinks(enabled)
+    try{localStorage.setItem('axis-show-dependencies',enabled?'1':'0')}catch{/* session only */}
+  }
+  const [demoBusy,setDemoBusy]=useState(false)
+  const [demoError,setDemoError]=useState('')
+  async function importDemo(){
+    if(demoBusy || revision===undefined)return
+    setDemoBusy(true)
+    setDemoError('')
+    setMenu('')
+    try{
+      const result=await read('demo.import',{revision})
+      chooseProject(String(result.id))
+      setKind('gantt')
+      showLinks(true)
+    }catch(e){setDemoError(e instanceof Error?e.message:'导入失败，请重新尝试')}
+    finally{setDemoBusy(false)}
+  }
   const [focus, setFocus] = useState(false)
   const [density, setDensity] = useState(1)
   const definitions=useFields(active?[active.id]:groups.map(g=>g.id))
@@ -302,7 +323,7 @@ export function Shell(): ReactElement {
     try{localStorage.setItem(key,JSON.stringify([...(next.collapsed??[]).map(id=>[id,false]),...(next.expanded??[]).map(id=>[id,true])]))}catch{/* temporary view */}
     setProject(next.project??'*');setScope(nextScope);setKind(view);setLayout(next)
     if(next.bases)for(const p of projects)comparison.compare(p.id,next.bases[p.id])
-    setFilter(next.filter??-1);setQuery(next.query??'');showLinks(!!next.links)
+    setFilter(next.filter??-1);setQuery(next.query??'');setLinks(!!next.links)
     setDensity(next.density==='compact'?0:next.density==='large'?2:1)
     configure(false);refreshView(n=>n+1)
   }
@@ -386,6 +407,7 @@ export function Shell(): ReactElement {
             {rows.some(r=>r.id===selected && r.kind==='task') &&
               <button onClick={()=>{setMenu('');newItem({kind:'task',parent:selected})}}>新建子任务</button>}
             <button onClick={()=>{setMenu('');createProject()}}>新建项目</button>
+            <button disabled={demoBusy} onClick={importDemo}>导入示范项目</button>
           </div>}
         </div> : <button className="primary" onClick={createProject} aria-label="新建项目" title="新建项目">
           <Icon id="add" /><span>新建项目</span></button>}
@@ -440,14 +462,28 @@ export function Shell(): ReactElement {
       {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
+      {demoError && <div className="schedule-error" role="alert">{demoError}<button onClick={()=>setDemoError('')}>关闭</button></div>}
       {personal ? (opening?<Today key={planDay} day={openingDate} initial={opening} projects={projects} open={inspect}/>:<LoadingRows/>) :
         revision === undefined ? (!error && <LoadingRows/>) :
-        projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
+        projects.length === 0 ? <section className="demo-start">
+          <svg viewBox="0 0 124 76" width="124" height="76" aria-hidden="true">
+            <rect x="5" y="4" width="114" height="68" rx="12" fill="#f6f7fc" stroke="#e4e7f0"/>
+            <path d="M24 13v49m25-49v49m25-49v49m25-49v49" stroke="#e4e7f0"/>
+            <path d="M55 21h9v16h8M91 38h10v10H56v7" stroke="#858da9" fill="none" strokeDasharray="3 3"/>
+            <rect x="18" y="16" width="38" height="10" rx="4" fill="#9386f8"/>
+            <rect x="69" y="32" width="24" height="10" rx="4" fill="#43c2ae"/>
+            <rect x="41" y="51" width="33" height="10" rx="4" fill="#629ef4"/>
+          </svg>
+          <h2>从第一个项目开始</h2>
+          <p>新建一个空白项目，或用「样机交付演练」体验排期和任务依赖。</p>
+          <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
+          <button className="demo-import" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'导入示范项目'}</button></div>
+        </section> :
       <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
-          consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
+          revealLinks:()=>showLinks(true), consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">
-        {revision !== undefined && <span>{tasks.length} 项任务</span>}
+        {revision !== undefined && <span>{tasks.filter(isWorkItem).length} 项任务</span>}
         {kind === 'gantt' && <BaselineLegend label={baseLabel} />}
         <span><i className="diamond" />里程碑</span>
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>

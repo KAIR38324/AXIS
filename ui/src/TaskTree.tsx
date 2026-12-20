@@ -11,8 +11,10 @@ export type Task = Data & {
   summary?: { range?: [string, string]; progress: number | null; hasTaskChildren?: boolean }
 }
 export type Lane = Task & {
+  workCount?: number
   level: number; count: number; expanded: boolean; nodes: Map<string, Task[]>
 }
+export const isWorkItem = (row: Task) => row.kind === 'task' || row.kind === 'milestone'
 
 export const progress = (row: Task) => row.summary?.progress ?? row.progress ?? 0
 export const delta = (row: Task) => row.delta
@@ -28,6 +30,14 @@ export function visibleRows(view: Data, open: Set<string>): Lane[] {
   const flat: Task[] = []
   for (const row of rows) (buckets.get(row.project) ?? flat).push(row)
   const lanes: Lane[] = []
+  // Rows are in tree order. Count the work in each subtree before folding.
+  // Direct child counts still control whether a disclosure button is needed.
+  const totals = new Map<string,number>()
+  for (let i=rows.length-1; i>=0; i--) {
+    const row=rows[i]
+    const parent=row.parent ?? row.project
+    totals.set(parent,(totals.get(parent) ?? 0)+(totals.get(row.id) ?? 0)+Number(isWorkItem(row)))
+  }
   const owners = new Map<string, Lane>()
   function append(row: Task) {
     // Milestone-only views omit task and stage parents.
@@ -45,7 +55,7 @@ export function visibleRows(view: Data, open: Set<string>): Lane[] {
         return
       }
     }
-    const lane = { ...row, level: parent && parent.kind !== 'project' ? parent.level + 1 : 0,
+    const lane = { ...row, workCount:totals.get(row.id), level: parent && parent.kind !== 'project' ? parent.level + 1 : 0,
       count: 0, expanded: open.has(row.id), nodes: new Map<string, Task[]>() }
     owners.set(row.id, lane)
     lanes.push(lane)
