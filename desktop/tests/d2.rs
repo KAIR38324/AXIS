@@ -4,6 +4,16 @@ use serde_json::json;
 use support::Rig;
 
 #[test]
+fn reopening_a_task_never_activates_the_window() {
+    let mut r = Rig::demo();
+    r.call("complete", json!({"id":"E"}));
+    r.call("hide", json!({}));
+    assert_eq!(r.call("reopen", json!({"id":"E"}))["completed"], false);
+    assert_eq!(r.call("status", json!({}))["visible"], false);
+    assert_eq!(r.call("reopen", json!({}))["visible"], true);
+}
+
+#[test]
 fn d2() {
     let mut r = Rig::demo();
     r.call("timer.start", json!({"id":"E"}));

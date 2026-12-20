@@ -3,6 +3,38 @@ use serde_json::json;
 use support::Lab;
 
 #[test]
+fn editing_percent_is_not_explicit_completion() {
+    let mut h = Lab::demo();
+    let id = json!({"id":"E"});
+    h.call("task.edit", json!({"id":"E","progress":100}));
+    let row = h.call("get", id.clone());
+    assert_eq!(row["progress"], 100);
+    assert!(row["actualEnd"].is_null());
+    assert!(row["completed"] != true);
+    for p in [json!(101), json!(-1), json!("30")] {
+        assert_eq!(
+            h.call("task.edit", json!({"id":"E","progress":p}))["code"],
+            "INVALID"
+        );
+    }
+    h.call(
+        "task.edit",
+        json!({"id":"E","status":"doing","progress":40}),
+    );
+    h.call("complete", id.clone());
+    h.call("task.edit", json!({"id":"E","actualEnd":"2026-12-19"}));
+    assert_eq!(
+        h.call("task.edit", json!({"id":"E","progress":9}))["code"],
+        "INVALID"
+    );
+    h.call("reopen", id.clone());
+    let row = h.call("get", id);
+    assert_eq!(row["actualEnd"], "2026-12-19");
+    assert_eq!(row["progress"], 40);
+    assert_eq!(row["status"], "doing");
+}
+
+#[test]
 fn daily_scope_shows_unassigned_and_excludes_archived_ancestors() {
     let mut h = Lab::demo();
     let q = json!({"date":"2026-12-21","details":true});

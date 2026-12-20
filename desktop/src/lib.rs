@@ -209,7 +209,8 @@ impl Host {
             "backup" => backup::create(self, &req["args"]),
             "backup.list" => backup::list(self),
             "backup.settings" => backup::settings(self, &req["args"]),
-            "quit" | "hide" | "reopen" => lifecycle::transition(self, action),
+            "quit" | "hide" => lifecycle::transition(self, action),
+            "reopen" if req["args"].get("id").is_none() => lifecycle::transition(self, action),
             "login" => {
                 let enabled = req["args"]["enabled"]
                     .as_bool()

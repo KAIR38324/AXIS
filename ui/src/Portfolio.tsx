@@ -15,6 +15,7 @@ export const columns = [
 ]
 
 type Sheet = {
+  inspect(id:string):void; links:boolean
   timeTools: React.RefObject<HTMLDivElement | null>; revision: number
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
@@ -138,6 +139,27 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   }, [split, fieldWidth, other])
   const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height,
     fixed: split ? name + fieldWidth : fixed, loose: all || split ? 0 : other, start })
+  function connections() {
+    const index=new Map(lanes.map((t,i)=>[t.id,i]))
+    const center=(i:number)=>(offsets[i]+offsets[i+1])/2-top
+    const lines=lanes.flatMap((t,i)=>{
+      const start=t.summary?.range?.[0]??t.start
+      if(!start||!Array.isArray(t.dependencies))return []
+      return t.dependencies.map((id:string)=>{
+        const j=index.get(id)
+        if(j===undefined||Math.max(i,j)<first||Math.min(i,j)>=last)return null
+        const end=lanes[j].summary?.range?.[1]??lanes[j].end
+        if(!end)return null
+        const x=grid.left(serial(end)+1), y=center(j)
+        const a=grid.left(serial(start)), b=center(i), mid=y+Math.sign(b-y)*(offsets[j+1]-offsets[j])/2
+        return <path key={id+'-'+t.id} data-from={id} data-to={t.id}
+          d={'M'+x+' '+y+' h6 V'+mid+' H'+(a-7)+' V'+b+' H'+a+' m-4 -3 l4 3 -4 3'}/>
+      })
+    })
+    return <svg data-testid="dependency-links" aria-hidden="true" width={grid.viewport} height={Math.max(0,height-63)}
+      style={{position:'absolute',pointerEvents:'none',top:63+top,left:name+fieldWidth+grid.scroll,zIndex:1}}
+      fill="none" stroke="var(--dim)" strokeWidth={1.2} strokeLinejoin="round">{lines}</svg>
+  }
   function fieldCells(row?: Task) {
     const diff = row && delta(row)
     const date = (value?: string) => value ? value.slice(5).replace('-', '/') : '—'
@@ -226,7 +248,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}
             <i className="select-check"><Icon id="check" size={12}/></i>
             </button>
-            <button className="task-name" title={title} {...hierarchy.handles(row)}>{title}</button>
+            <button className="task-name" title={title} onClick={()=> (view as Sheet).inspect(row.id)}
+              {...hierarchy.handles(row)}>{title}</button>
             {structural && <small>{row.count}</small>}
           </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}
         </div>
@@ -272,8 +295,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       else return
       e.stopPropagation()
     } }}>
-    <div className="axis-lanes" style={gantt ? { width: runway + name + fieldWidth } : undefined}>
+      <div className="axis-lanes" style={gantt ? { width: runway + name + fieldWidth,position:'relative' } : undefined}>
       {render()}
+        {gantt && (view as Sheet).links && connections()}
       <div style={{ height: offsets[first] }} />
       {lanes.slice(first, last).map(render)}
       <div style={{ height: offsets.at(-1)! - offsets[last] }} />

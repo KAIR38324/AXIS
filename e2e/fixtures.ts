@@ -53,7 +53,7 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         const line = await lines.next()
         if (line.done) throw new Error('Host driver closed')
         await gates.get(String(req.op))?.()
-        return JSON.parse(line.value) as Reply
+      return JSON.parse(line.value) as Reply
       })
       pending = next.then(() => {}, () => {})
       return next
@@ -70,7 +70,8 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         host.__TAURI_INTERNALS__ = {
           transformCallback: (callback: typeof handlers[number]) => handlers.push(callback) - 1,
           async invoke(cmd: string, args: { req: Data; handler: number; event: string }) {
-            if (cmd === 'plugin:event|listen' && args.event === 'axis-change') {
+          if (cmd === 'plugin:event|listen' && args.event === 'axis-login') return args.handler
+          if (cmd === 'plugin:event|listen' && args.event === 'axis-change') {
               listeners.add(args.handler)
               return args.handler
             }

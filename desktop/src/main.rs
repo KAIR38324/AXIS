@@ -60,7 +60,9 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
         return json!({"code":"STALE_SESSION","message":"请重新加载工作区"});
     }
     // Native transitions also control visibility, menu state and process exit.
-    if matches!(req["op"].as_str(), Some("hide" | "reopen" | "quit")) {
+    if matches!(req["op"].as_str(), Some("hide" | "quit"))
+        || (req["op"] == "reopen" && !req["args"]["id"].is_string())
+    {
         return json!({"code":"FORBIDDEN"});
     }
     tauri::async_runtime::spawn_blocking(move || {

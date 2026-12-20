@@ -206,6 +206,7 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
         "project.create" | "project.edit" => ("project", op.ends_with(".create")),
         "stage.create" | "stage.edit" => ("stage", op.ends_with(".create")),
         "task.create" | "task.edit" => ("task", op.ends_with(".create")),
+        "node.edit" => ("milestone", false),
         "set.create" | "set.edit" => ("group", op.ends_with(".create")),
         _ => return Err(Fault::new("UNKNOWN_OP", "未知操作")),
     };
@@ -225,10 +226,11 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
         let old = s.get(string(&a["id"])?)?;
         if old["deleted"] == true
             || (op != "rename" && old["kind"] != kind)
-            || !matches!(
-                old["kind"].as_str(),
-                Some("project" | "group" | "stage" | "task")
-            )
+            || !(op == "node.edit"
+                || matches!(
+                    old["kind"].as_str(),
+                    Some("project" | "group" | "stage" | "task")
+                ))
         {
             return Err(Fault::invalid());
         }
@@ -253,6 +255,33 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
             "parent" | "project" if create && matches!(kind, "task" | "stage") => continue,
             "start" | "end" if create && kind == "task" => continue,
             "name" => node[field] = json!(string(value)?),
+            "actualEnd" if matches!(kind, "task" | "milestone") => {
+                if !value.is_null() {
+                    crate::calendar::date(value)?;
+                }
+                node[field] = value.clone();
+            }
+            "progress"
+                if kind == "task"
+                    && node["completed"] != true
+                    && value.as_u64().is_some_and(|p| p <= 100) =>
+            {
+                node[field] = value.clone();
+            }
+            "status"
+                if kind == "task"
+                    && node["completed"] != true
+                    && matches!(value.as_str(), Some("todo" | "doing" | "paused")) =>
+            {
+                node[field] = value.clone();
+            }
+            "owner" if kind == "task" => {
+                if value.is_null() {
+                    node.as_object_mut().unwrap().remove(field);
+                } else {
+                    node[field] = json!(string(value)?);
+                }
+            }
             "icon" if kind == "project" => node[field] = json!(string(value)?),
             "priority"
                 if matches!(kind, "task" | "project")

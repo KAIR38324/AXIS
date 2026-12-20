@@ -5,6 +5,7 @@ import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
 import { Today } from './Today'
+import { Details } from './Details'
 import { today } from './axis'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
@@ -169,6 +170,8 @@ export function Shell(): ReactElement {
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
   const [personal,setPersonal] = useState(false)
+  const [details,inspect]=useState('')
+  const [links,showLinks]=useState(false)
   const [focus, setFocus] = useState(false)
   const [density, setDensity] = useState(1)
   const [visible, setVisible] = useState([true, true, true, false, false, false])
@@ -359,6 +362,8 @@ export function Shell(): ReactElement {
         {menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
           rows={rows} versions={versions} revision={revision} selected={selected} /> : menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
           apply={next => { chooseProject('*'); setScope(next) }} /> : menu && <div className="axis-menu">
+          {menu==='density' && <button aria-pressed={links} onClick={()=>{showLinks(!links);setMenu('')}}>
+            依赖连线{links && <Icon id="check"/>}</button>}
           {menu === 'density' ? densities.map((title, i) =>
             <button key={title} aria-pressed={density === i} onClick={() => { setDensity(i); setMenu('') }}>
               {title}{density === i && <Icon id="check" />}</button>) :
@@ -378,10 +383,11 @@ export function Shell(): ReactElement {
             setTarget({id});select(id)
           }
         }}/>}
-      {personal?<Today day={today()} projects={projects}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
+      {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
+      {personal?<Today day={today()} projects={projects} open={inspect}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
-          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density, newItem,
+          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density, newItem, inspect, links,
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}

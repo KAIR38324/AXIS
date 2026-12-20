@@ -1,0 +1,35 @@
+.details { position:fixed; inset:0 0 0 auto; padding:0; margin:0; width:min(450px,100vw); max-width:100vw; height:100dvh; max-height:100dvh;
+  border:none; border-radius:18px 0 0 18px; box-shadow:var(--shadow); color:var(--body); font-size:13px; animation:axisIn .24s var(--ease) }
+.details[open] {display:flex; flex-direction:column}
+.details::backdrop {background:#20243a24}
+@keyframes axisIn {from {transform:translateX(36px);opacity:.4}}
+@media(max-width:510px) { .details {width:100vw; border-radius:0} }
+@media(prefers-reduced-motion:reduce) { .details {animation:none} }
+.details header,.details footer,.detail-confirm,.task-link,.detail-percent {display:flex; align-items:center; gap:7px}
+.details header,.details footer,.detail-confirm,.details>[role=alert] {padding:13px 20px; border-bottom:1px solid var(--rule); flex:none}
+.details header span,.task-link button:first-child {min-width:0;flex:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.details footer {border-top:1px solid var(--rule); border-bottom:none; padding:16px 22px}
+.details small,.details dt,.details header {color:var(--muted);font-size:12px}
+.details button {padding:6px 9px; font-size:12px}
+.details footer button {padding:9px 12px;font-size:13px}
+.detail-scroll {flex:1;overflow:auto;padding:20px 24px 26px}
+.details :is(input,select,textarea) {font:inherit; color:inherit; min-width:0; max-width:100%; padding:6px; border:1px solid transparent; border-radius:7px; background:transparent; accent-color:var(--violet)}
+.details :is(input,select):hover {background:var(--surface)}
+.details input.detail-title {font-size:23px;font-weight:650;width:100%;color:var(--text); margin-left:-6px}
+.details dl {display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 0}
+.details dt {padding:9px 0}
+.details dd {margin:0; align-content:center; min-height:34px; overflow-wrap:anywhere}
+.details dd input[type=number] {width:78px}
+.detail-percent input[type=range] {flex:1;padding:0}
+.detail-dates {display:flex;flex-wrap:wrap;row-gap:3px}
+.details .detail-dates button {background:transparent;color:var(--muted)}
+.details .detail-dates button:hover {background:var(--iris);color:var(--violetDeep)}
+.detail-dates input {width:50%;min-width:132px}
+.details dd button,.detail-log form button {color:var(--violetDeep);background:var(--iris)}
+.detail-log {margin-top:16px; padding-top:16px; border-top:1px solid var(--rule)}
+.detail-log h2 {font-size:15px; margin-bottom:12px}
+.detail-log form {padding:6px; border-radius:10px;border:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between}
+.detail-log form:focus-within {border-color:var(--violet)}
+.detail-log textarea {flex:1 0 100%;resize:vertical}
+.detail-log article {margin:14px 0}
+.detail-log article p {white-space:pre-wrap;overflow-wrap:anywhere}
