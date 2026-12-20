@@ -92,7 +92,9 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
         if login && !menu.is_enabled().unwrap_or(false) {
             return json!({"code":"LOGIN","message":"当前版本无法设置登录启动。"});
         }
-        let restoring = req["op"] == "restore.confirm" || req["op"] == "storage.move";
+        let restoring = req["op"] == "restore.confirm"
+            || req["op"] == "storage.move"
+            || req["op"] == "access.restore";
         if restoring {
             let Some(rx) = tray::freeze_input(&window) else {
                 return json!({"code":"UNSAVED","message":"请等待当前操作完成"});

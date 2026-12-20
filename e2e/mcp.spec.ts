@@ -1,5 +1,42 @@
 import { test, expect } from './fixtures'
 
+test('整库备份不暴露路径，恢复后旧凭据立即作废',async({page,w})=>{
+  await w.open('gantt')
+  const {token}=await w.call('access.grant',{client:'备份助手',projects:['*'],scopes:['read','maintenance']})
+  const ask=(name:string,input:Record<string,unknown>)=>w.call('driver.mcp',{token,name,input})
+  const {revision}=await w.call('get',{id:'T2'})
+  const backup=await ask('backup',{revision,key:'backup'})
+  expect(backup.backupId).toBeTruthy()
+  expect(await ask('backup',{revision,key:'backup'})).toEqual(backup)
+  expect(JSON.stringify(await ask('backup_list',{}))).not.toContain('"path"')
+  const renamed=await w.call('rename',{id:'T2',name:'临时新名称'})
+  const pending=await ask('restore_backup',{revision:renamed.revision,key:'restore',backupId:backup.backupId})
+  expect(pending.code).toBe('CONFIRM_REQUIRED')
+  expect((await w.call('access.approve',{ticket:pending.ticket})).code).toBe('FORBIDDEN')
+  await page.getByRole('button',{name:'待确认 1'}).click()
+  await page.getByRole('button',{name:'确认恢复工作区'}).click()
+  await expect(page.getByRole('dialog',{name:'恢复工作区'})).not.toBeVisible()
+  expect((await w.call('get',{id:'T2'})).name).toBe('设备选型')
+  expect((await ask('get',{id:'T2'})).code).toBe('UNAUTHORIZED')
+})
+
+test('助手申请永久删除时只显示入口，本人核对后可拒绝',async({page,w})=>{
+  await w.open('gantt')
+  const {token}=await w.call('access.grant',{client:'本机助手',projects:['A'],scopes:['read','maintenance']})
+  const input={id:'TRASH',key:'request'}
+  const reply=await w.call('driver.mcp',{token,name:'purge',input})
+  expect(reply.code).toBe('CONFIRM_REQUIRED')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button',{name:'待确认 1'}).click({timeout:4000})
+  const dialog=page.getByRole('dialog',{name:'永久删除'})
+  await expect(dialog).toContainText('本机助手')
+  await expect(dialog).toContainText('TRASH')
+  await dialog.getByRole('button',{name:'拒绝'}).click()
+  await expect(dialog).not.toBeVisible()
+  expect((await w.call('driver.mcp',{token,name:'purge',input})).code).toBe('REJECTED')
+  expect((await w.call('get',{id:'TRASH'})).id).toBe('TRASH')
+})
+
 test('设置按项目授权，关闭即清除明文，撤销后刷新',async({page,w})=>{
   await w.open('gantt')
   const open = page.getByRole('button',{name:'设置',exact:true})

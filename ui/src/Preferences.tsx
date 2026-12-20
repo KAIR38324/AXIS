@@ -10,7 +10,7 @@ type Package = { path: string; kind: string; createdAt: string }
 type Counts = Record<string, number>
 type Link = { id: string; path: string }
 type Revision = { revision: number; counts: Counts }
-type Preview = {
+export type Preview = {
   manifest: Revision & Package & { format: number; schema: number; external: Link[]; externalNote: string }
   current: Revision; token: string; impact: string; missing: Link[]; managed: number
   requiredBytes: number; retainedBytes: number
@@ -29,7 +29,7 @@ const kinds: Record<string, string> = {
 const size = (n: number) => Math.ceil(n / 1024 / 1024).toLocaleString() + ' MiB'
 const stamp = (b: Package) => (b.kind === 'manual' ? '手动' : '自动') + ' · ' + new Date(b.createdAt).toLocaleString('zh-CN')
 
-function Comparison({ path, preview }: { path: string; preview: Preview }) {
+export function Comparison({ path, preview }: { path: string; preview: Preview }) {
   const { manifest: backup, current, missing } = preview
   const keys = new Set([...Object.keys(current.counts), ...Object.keys(backup.counts)])
   return <>

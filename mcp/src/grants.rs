@@ -6,7 +6,7 @@ use std::path::Path;
 use uuid::Uuid;
 
 pub struct Grants {
-    db: Connection,
+    pub(super) db: Connection,
     pub channel: Uuid,
 }
 pub const SCOPES: &[&str] = &[
@@ -41,7 +41,8 @@ impl Grants {
         std::fs::create_dir_all(home).map_err(|_| Fault::new("STORAGE", "无法打开授权目录"))?;
         let db = Connection::open(home.join("access.sqlite"))?;
         db.execute_batch("CREATE TABLE IF NOT EXISTS grants(client TEXT PRIMARY KEY,principal TEXT NOT NULL UNIQUE,hash BLOB NOT NULL UNIQUE,workspace TEXT NOT NULL,projects TEXT NOT NULL,scopes TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS transport(id INTEGER PRIMARY KEY,channel TEXT NOT NULL);")?;
+         CREATE TABLE IF NOT EXISTS transport(id INTEGER PRIMARY KEY,channel TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS decisions(actor TEXT, keyhash BLOB, request BLOB, result TEXT, PRIMARY KEY(actor,keyhash));")?;
         db.execute(
             "INSERT OR IGNORE INTO transport VALUES(1,?)",
             [Uuid::new_v4().to_string()],

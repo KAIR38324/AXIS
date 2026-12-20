@@ -40,6 +40,9 @@ impl Client {
         self.token = a["token"].as_str().unwrap().to_owned();
     }
     pub fn local(&mut self, op: &str, mut args: Value) -> Value {
+        if matches!(op, "pending" | "approve" | "reject") {
+            return self.host.decision(op, args, &self.context, &mut self.store);
+        }
         if matches!(op, "grant" | "revoke" | "clients") {
             return self.host.local(op, args, &self.context);
         }

@@ -17,7 +17,13 @@ fn main() -> io::Result<()> {
 
     for line in io::stdin().lock().lines() {
         let req: Value = serde_json::from_str(&line?)?;
-        let data = rig.host().dispatch(req);
+        let data = if req["op"] == "driver.mcp" {
+            let a = &req["args"];
+            let reply=rig.host().mcp_rpc(a["token"].as_str().unwrap_or_default(),json!({"jsonrpc":"2.0","method":"tools/call","id":1,"params":{"name":a["name"],"arguments":a["input"]}}));
+            reply["result"]["structuredContent"].clone()
+        } else {
+            rig.host().dispatch(req)
+        };
         let events = std::mem::take(&mut *changes.lock().unwrap());
         let mut out = io::stdout().lock();
         writeln!(out, "{}", json!({"data":data,"events":events}))?;

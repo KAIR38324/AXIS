@@ -12,6 +12,7 @@ mod activation;
 pub mod backup;
 mod clipboard;
 pub mod lifecycle;
+mod mcp;
 pub mod preferences;
 pub mod restore;
 
@@ -187,6 +188,12 @@ impl Host {
         }
         match action {
             op if op.starts_with("access.") => {
+                if req.get("origin").is_some_and(|origin| origin != "ui") {
+                    return Err(Fault::new("FORBIDDEN", "仅限本机用户"));
+                }
+                if matches!(&op[7..], "pending" | "approve" | "reject" | "restore") {
+                    return self.access_decision(&op[7..], req["args"].clone());
+                }
                 let service = self
                     .mcp
                     .as_ref()
@@ -195,6 +202,9 @@ impl Host {
                     service.local(&op[7..], req["args"].clone(), &self.access_context()?);
                 if result.get("token").is_some() {
                     result["command"] = json!(std::env::current_exe().map_err(|_| storage())?);
+                }
+                if op != "access.clients" {
+                    self.approvals_changed()
                 }
                 Ok(result)
             }
@@ -302,16 +312,6 @@ impl Host {
         let config = service.config();
         self.mcp = Some(service);
         Ok(config)
-    }
-    pub fn mcp_rpc(&mut self, token: &str, msg: Value) -> Value {
-        let (Some(service), Ok(ctx), false) =
-            (&self.mcp, self.access_context(), self.lifecycle.closed)
-        else {
-            return json!({"jsonrpc":"2.0","id":msg["id"],"error":{"code":-32000,"message":"Unavailable"}});
-        };
-        let reply = service.rpc(token, msg, &ctx, &mut self.store);
-        self.notify_change();
-        reply
     }
     fn notify_change(&mut self) {
         if let Some(change) = self.store.take_change()

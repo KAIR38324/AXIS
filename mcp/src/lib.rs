@@ -1,3 +1,4 @@
+mod approval;
 mod catalog;
 mod grants;
 #[cfg(windows)]
@@ -15,6 +16,18 @@ use std::path::Path;
 pub struct LocalConfig(pub uuid::Uuid);
 pub struct Service {
     grants: Grants,
+    pending: std::cell::RefCell<Vec<approval::Ticket>>,
+}
+pub trait Runtime {
+    fn store(&mut self) -> &mut Store;
+    fn action(&mut self, _op: &str, _args: &Value) -> Result<Value, Fault> {
+        Err(Fault::new("UNAVAILABLE", "需要桌面宿主"))
+    }
+}
+impl Runtime for Store {
+    fn store(&mut self) -> &mut Store {
+        self
+    }
 }
 fn fail(e: Fault) -> Value {
     json!({"code":e.code})
@@ -26,6 +39,7 @@ impl Service {
     pub fn open(home: &Path) -> Result<Self, Fault> {
         Ok(Self {
             grants: Grants::open(home)?,
+            pending: Default::default(),
         })
     }
     pub fn config(&self) -> LocalConfig {
@@ -36,7 +50,7 @@ impl Service {
             .local(op, &args, ctx)
             .unwrap_or_else(|e| json!({"code":e.code,"message":e.message}))
     }
-    pub fn rpc(&self, token: &str, msg: Value, ctx: &Context, store: &mut Store) -> Value {
+    pub fn rpc(&self, token: &str, msg: Value, ctx: &Context, store: &mut dyn Runtime) -> Value {
         let id = &msg["id"];
         if msg["jsonrpc"] != "2.0"
             || !msg["method"].is_string()
@@ -80,7 +94,13 @@ impl Service {
         };
         json!({"jsonrpc":"2.0","id":id,"result":result})
     }
-    fn call(&self, s: &mut Store, c: &Context, name: &str, args: Value) -> Result<Value, Fault> {
+    fn call(
+        &self,
+        s: &mut dyn Runtime,
+        c: &Context,
+        name: &str,
+        args: Value,
+    ) -> Result<Value, Fault> {
         let tool = catalog::TOOLS
             .iter()
             .find(|t| t.name == name)
@@ -105,8 +125,9 @@ impl Service {
             return Err(invalid());
         }
         match tool.kind {
-            catalog::Kind::Read => query::query(s, c, tool.op, args),
-            catalog::Kind::Write => write::write(s, c, tool, args),
+            catalog::Kind::Read => query::query(s.store(), c, tool.op, args),
+            catalog::Kind::Write => write::write(s.store(), c, tool, args),
+            catalog::Kind::Approve | catalog::Kind::Backup => self.propose(s, c, tool.op, args),
             _ => Err(Fault::new("UNAVAILABLE", "该功能不可用")),
         }
     }

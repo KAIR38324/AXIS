@@ -4,6 +4,7 @@ import { Icon, Mark, marks } from './Marks'
 import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
+import { Approval } from './Approval'
 import { Today } from './Today'
 import { Details } from './Details'
 import { ProjectIcon,ProjectSettings } from './ProjectIcon'
@@ -351,6 +352,7 @@ export function Shell(): ReactElement {
         <span className="axis-slash">/</span>
         <h1>{personal?'我的一天':views[kind]}</h1>
         {!personal&&<button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="down" size={14}/></button>}
+        <Approval />
         {projects.length ? <div className="quick-actions">
           <button className="primary" onClick={()=>newItem()} aria-label="新建任务" title="新建任务 (N)">
             <Icon id="add" /><span>新建任务</span></button>

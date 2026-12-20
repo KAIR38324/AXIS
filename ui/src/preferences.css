@@ -31,6 +31,7 @@
 .access label { display: flex; gap: 3px; align-items: center; }
 .access input[type=checkbox] { width: 15px; height: 15px; accent-color: #5752e6; }
 .access [role=alert] { color: #ad411c; }
+.axis-top .axis-pending { background: #f0efff; color: #4943ce; padding: 6px 10px; border-radius: 9px; font-size: 12px; white-space: nowrap; }
 .pref-row strong { color: #20243a; }
 .pref-body p { font-size: 13px; margin: 6px 0 12px; }
 .pref-body p:last-child { margin-bottom: 0; }

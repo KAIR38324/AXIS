@@ -149,7 +149,7 @@ impl Tool {
                 "available" | "offset" | "length" | "count" | "limit" | "weekStart" | "days"
                 | "minutes" | "min" | "progress" => json!({"type":"integer"}),
                 "work" | "browse" | "includeAttachments" | "includeExternal"
-                    | "includeArchived" | "inherit" | "enabled" | "settings" | "reset" => {
+                | "includeArchived" | "inherit" | "enabled" | "settings" | "reset" => {
                     json!({"type":"boolean"})
                 }
                 "confirm" if self.op == "shift" => json!({"type":"boolean"}),

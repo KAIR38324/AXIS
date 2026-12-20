@@ -25,7 +25,7 @@ export async function call(op: string, args: Args): Promise<Data> {
   const [id] = await Promise.all([current, subscribers.size ? ensureListener() : ready])
   const { key, revision, ...payload } = args
   const result = await invoke<Data>('dispatch', { req: { op, args: payload, key, revision, session: id } })
-  if ((op === 'restore.confirm' && result.restored === true) || (op === 'storage.move' && result.moved === true)) {
+  if (((op === 'restore.confirm' || op === 'access.restore') && result.restored === true) || (op === 'storage.move' && result.moved === true)) {
     session = Promise.resolve(String(result.session))
     subscribers.forEach(fn => fn({ opId: op === 'storage.move' ? 'move' : 'restore', ids: [], revision: Number(result.revision) }))
   }
