@@ -173,6 +173,7 @@ svg { display: block; flex: none }
 .axis-item[data-link-target] .plan-bar::before { content:''; position:absolute; left:-5px; width:10px; height:10px; border:2px solid white; background:var(--violet); border-radius:50%; z-index:4 }
 .demo-start { flex:1; align-content:center; text-align:center; padding:24px 20px 8vh; overflow:auto }
 .demo-start h2 { margin:14px 0 6px; font-size:19px; font-weight:650 }
+.demo-start > svg { display:block; margin-inline:auto }
 .demo-start p { color:var(--muted); font-size:13px; line-height:1.7 }
 .demo-start > div { margin-top:20px; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap }
 .axis-shell .demo-start .primary { margin:0 }
