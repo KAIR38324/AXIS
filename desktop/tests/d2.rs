@@ -179,3 +179,42 @@ fn login_failure_keeps_previous_state() {
     assert_eq!(r.call("login", json!({"enabled":true}))["code"], "LOGIN");
     assert_eq!(r.call("status", json!({}))["login"], false);
 }
+
+#[test]
+fn tray_rechecks_live_input_after_failed_draft_notification_and_save() {
+    let mut r = Rig::demo();
+    r.call("timer.start", json!({"id":"E"}));
+    assert_eq!(r.call("ui.draft", json!({"dirty":null}))["code"], "INVALID");
+    r.fail("receipt");
+    assert_eq!(
+        r.call("project.create", json!({"name":"待确认的项目"}))["code"],
+        "WRITE_FAILED"
+    );
+    assert_eq!(r.call("hide", json!({}))["draft"], false);
+    for draft in [Some(true), None] {
+        let err = axis_desktop::lifecycle::checked_quit(r.host(), draft).unwrap_err();
+        assert_eq!(err.code, "UNSAVED");
+        let state = r.call("status", json!({}));
+        assert_eq!(state["alive"], true);
+        assert_eq!(state["visible"], true);
+        assert_eq!(state["timer"], "running");
+    }
+    assert_eq!(
+        axis_desktop::lifecycle::checked_quit(r.host(), Some(false)).unwrap()["activeServices"],
+        0
+    );
+}
+
+#[test]
+fn missing_webview_reply_cannot_authorize_quit() {
+    let mut r = Rig::demo();
+    assert_eq!(r.call("hide", json!({}))["draft"], false);
+    assert_eq!(
+        axis_desktop::lifecycle::checked_quit(r.host(), None)
+            .unwrap_err()
+            .code,
+        "UNSAVED"
+    );
+    assert_eq!(r.call("status", json!({}))["visible"], true);
+    assert_eq!(r.call("status", json!({}))["alive"], true);
+}

@@ -106,6 +106,20 @@ fn status(host: &Host, timer: Value) -> Value {
         "activeServices":usize::from(!life.closed)})
 }
 
+/// Native quit needs a fresh answer from the editor. An earlier ui.draft
+/// notification may have failed or still be in flight.
+pub fn checked_quit(host: &mut Host, draft: Option<bool>) -> Result<Value, Fault> {
+    let Some(dirty) = draft else {
+        host.lifecycle.visible = true;
+        return Err(Fault::new(
+            "UNSAVED",
+            "无法核对窗口中的输入，AXIS 已保留窗口。请重试。",
+        ));
+    };
+    host.lifecycle.draft = dirty;
+    transition(host, "quit")
+}
+
 pub fn transition(host: &mut Host, action: &str) -> Result<Value, Fault> {
     if host.lifecycle.closed {
         return match action {

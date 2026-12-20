@@ -61,7 +61,7 @@ function Projects() {
     }
   }
 
-  return <main>
+  return <main data-axis-ready="">
     <header>
       <img src={symbol} width="35" height="35" alt="" />
       <img src={wordmark} width="61" height="19" alt="AXIS" />
@@ -70,7 +70,7 @@ function Projects() {
     <section>
       <h1>我的项目</h1>
       <form onSubmit={create}>
-        <input aria-label="项目名称" placeholder="输入项目名称" value={name} disabled={saving}
+        <input data-axis-draft="" aria-label="项目名称" placeholder="输入项目名称" value={name} disabled={saving}
                onChange={e => setName(e.target.value)} />
         <button disabled={!name.trim() || saving || revision === undefined}>{saving ? '保存中…' : '新建项目'}</button>
       </form>

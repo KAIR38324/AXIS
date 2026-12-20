@@ -1,6 +1,9 @@
 use axis_core::Fault;
 use axis_desktop::{Host, lifecycle};
-use std::sync::Mutex;
+use std::{
+    sync::{Mutex, mpsc},
+    time::Duration,
+};
 use tauri::{
     App, AppHandle, Manager, WindowEvent,
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -85,6 +88,57 @@ fn retry(app: &AppHandle, message: &str) -> bool {
     }
 }
 
+// The UI marks its mounted workspace and every unsubmitted form field.
+// Return only a boolean. Missing markup, JS errors and timeouts fail closed.
+const READ_DRAFT: &str = r#"(() => {
+    if (!document.querySelector('[data-axis-ready]')) return null;
+    return Array.from(document.querySelectorAll('[data-axis-draft]'))
+        .some(field => field.value.trim().length > 0);
+})()"#;
+
+fn request_quit(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // Freeze input until this snapshot is consumed. Do not block the WebView
+    // event loop or hold the Host lock while waiting for the renderer.
+    if matches!(window.is_enabled(), Ok(false)) {
+        return;
+    }
+    let (tx, rx) = mpsc::channel();
+    if window.set_enabled(false).is_ok() {
+        let _ = window.eval_with_callback(READ_DRAFT, move |value| {
+            let _ = tx.send(value);
+        });
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let draft = rx
+            .recv_timeout(Duration::from_secs(3))
+            .ok()
+            .and_then(|s| serde_json::from_str::<bool>(&s).ok());
+        let _ = handle.run_on_main_thread(move || {
+            let app = window.app_handle();
+            let result = app
+                .state::<Mutex<Host>>()
+                .lock()
+                .map_err(|_| Fault::new("STORAGE", "无法访问工作区"))
+                .and_then(|mut host| lifecycle::checked_quit(&mut host, draft));
+            match result {
+                Ok(_) => app.exit(0),
+                Err(error) => {
+                    let _ = window.set_enabled(true);
+                    show(app);
+                    #[cfg(windows)]
+                    if retry(app, error.message) {
+                        request_quit(app);
+                    }
+                }
+            }
+        });
+    });
+}
+
 pub fn act(app: &AppHandle, action: &str) {
     let host = app.state::<Mutex<Host>>();
     loop {
@@ -93,7 +147,6 @@ pub fn act(app: &AppHandle, action: &str) {
             .map_err(|_| Fault::new("STORAGE", "无法访问工作区"))
             .and_then(|mut h| lifecycle::transition(&mut h, action));
         match result {
-            Ok(_) if action == "quit" => app.exit(0),
             Ok(_) if action == "hide" => {
                 if let Some(window) = app.get_webview_window("main")
                     && window.hide().is_err()
@@ -138,7 +191,8 @@ pub fn install(app: &mut App, host: &mut Host) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
-            "reopen" | "quit" => act(app, event.id.as_ref()),
+            "reopen" => act(app, "reopen"),
+            "quit" => request_quit(app),
             "login" => {
                 act(app, "login");
                 if let Ok(host) = app.state::<Mutex<Host>>().lock() {
