@@ -23,7 +23,7 @@ type Sheet = {
   timeTools: React.RefObject<HTMLDivElement | null>; revision: number
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
-  focusTarget?: { id: string }; consumeFocus(): void; density: number
+  focusTarget?: { id: string; date?: string }; consumeFocus(): void; density: number
   newItem(seed?:NewItem):void
 }
 
@@ -42,6 +42,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const [choices, setChoices] = useState(() => preferences(preference))
   const [popup, setPopup] = useState('')
   const [target, setTarget] = useState('')
+  const requestedDate = useRef<string | undefined>(undefined)
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
   const [top, setTop] = useState(0)
@@ -91,10 +92,14 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     setTarget(id)
   }
   useLayoutEffect(() => {
-    if (!focusTarget || !rows.some(r=>r.id===focusTarget.id) && !groups.some(r=>r.id===focusTarget.id)) return
-    locate(focusTarget.id)
+    if (!focusTarget || !width) return
+    if (focusTarget.id) {
+      if (!rows.some(r=>r.id===focusTarget.id) && !groups.some(r=>r.id===focusTarget.id)) return
+      requestedDate.current = focusTarget.date
+      locate(focusTarget.id)
+    } else if (focusTarget.date && kind === 'gantt') grid.jump(focusTarget.date)
     consumeFocus()
-  }, [focusTarget, rows, groups])
+  }, [focusTarget, rows, groups, width])
   useLayoutEffect(() => {
     if (!target) return
     const el = scroll.current!
@@ -104,7 +109,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       setTop(el.scrollTop)
       const row = el.querySelector<HTMLElement>('[data-task="' + CSS.escape(target) + '"]')
       if (!row) return
-      const date = lanes[index].start ?? lanes[index].end
+      const date = requestedDate.current ?? lanes[index].start ?? lanes[index].end
+      requestedDate.current = undefined
       if (kind === 'gantt' && date) grid.jump(date)
       row.focus({ preventScroll: true })
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
-import { call, subscribe, type Args } from './bridge'
+import { call, subscribe, onNavigate, type Args } from './bridge'
 import { Icon, Mark, marks } from './Marks'
 import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
@@ -161,7 +161,8 @@ export function Shell(): ReactElement {
   const [reload, setReload] = useState(0)
   const retry = () => setReload(n => n + 1)
   const [scope, setScope] = useState<Scope>()
-  const [focusTarget, setTarget] = useState<{ id: string }>()
+  const [focusTarget, setTarget] = useState<{ id: string; date?: string }>()
+  const [planDay, setPlanDay] = useState<string>()
   const comparison = useComparison()
   const [layout,setLayout]=useState<Layout>({})
   const [config,configure]=useState(false)
@@ -215,6 +216,20 @@ export function Shell(): ReactElement {
     select('')
     setPanel(false)
   }
+  useEffect(() => onNavigate(target => {
+    if (!Object.keys(target).length) return
+    const date = typeof target.date === 'string' ? target.date : undefined
+    const id = typeof target.id === 'string' ? target.id : ''
+    if (target.view === 'day') {
+      setPlanDay(date)
+      setPersonal(true)
+      setPanel(false)
+      return
+    }
+    chooseProject(typeof target.project === 'string' ? target.project : project)
+    setKind(target.view === 'table' || target.view === 'milestones' ? target.view : 'gantt')
+    if (id || date) setTarget({id, date})
+  }), [project])
   function revealSearch() {
     setMenu('')
     browse('active')
@@ -418,7 +433,7 @@ export function Shell(): ReactElement {
       {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
-      {personal?<Today day={today()} projects={projects} open={inspect}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
+      {personal?<Today key={planDay} day={planDay??today()} projects={projects} open={inspect}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
       <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,

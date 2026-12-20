@@ -4,6 +4,7 @@ mod grants;
 #[cfg(windows)]
 mod pipe;
 mod query;
+mod window;
 mod write;
 use axis_core::{Context, Fault, Store, execute};
 use grants::Grants;
@@ -124,11 +125,21 @@ impl Service {
         }) {
             return Err(invalid());
         }
+        let mut args = args;
+        if (tool.op == "shift"
+            || (tool.op == "preview" && args.get("action").is_none_or(|a| a == "shift")))
+            && let Some(id) = args.as_object_mut().unwrap().remove("id")
+        {
+            if args.get("ids").is_some() {
+                return Err(invalid());
+            }
+            args["ids"] = json!([id]);
+        }
         match tool.kind {
             catalog::Kind::Read => query::query(s.store(), c, tool.op, args),
             catalog::Kind::Write => write::write(s.store(), c, tool, args),
             catalog::Kind::Approve | catalog::Kind::Backup => self.propose(s, c, tool.op, args),
-            _ => Err(Fault::new("UNAVAILABLE", "该功能不可用")),
+            catalog::Kind::Window => window::navigate(s, c, args),
         }
     }
 }

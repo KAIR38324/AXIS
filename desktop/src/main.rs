@@ -199,6 +199,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 && axis_desktop::lifecycle::transition(&mut host, "hide").is_ok();
             let handle = app.handle().clone();
             host.on_change(move |change| {
+                if change["opId"] == "navigate" {
+                    tray::show(&handle)
+                }
                 if let Some(main) = handle.get_webview_window("main") {
                     let _ = main.emit_to("main", "axis-change", change);
                 }

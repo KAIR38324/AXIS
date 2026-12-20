@@ -44,6 +44,17 @@ impl axis_mcp::Runtime for Host {
                 Ok(result)
             }
             "restore.confirm" => restore::local(self, op, a),
+            "navigate" => {
+                if self.lifecycle.draft {
+                    return Err(Fault::new("UNSAVED", "请先保存正在编辑的内容"));
+                }
+                let revision = self.store.revision()?;
+                crate::lifecycle::transition(self, "reopen")?;
+                if let Some(change) = &self.changed {
+                    change(json!({"opId":"navigate","target":a,"ids":[],"revision":revision}))
+                }
+                Ok(json!({"opened":true,"revision":revision,"target":a}))
+            }
             _ => Err(Fault::new("FORBIDDEN", "未授权操作")),
         }
     }

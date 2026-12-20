@@ -60,7 +60,7 @@ mod startup {
     }
 }
 
-fn show(app: &AppHandle) {
+pub(super) fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();

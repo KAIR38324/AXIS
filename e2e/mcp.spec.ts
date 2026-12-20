@@ -1,5 +1,22 @@
 import { test, expect } from './fixtures'
 
+test('显式打开项目并定位任务和日期，后台操作保持原视图',async({page,w})=>{
+  await w.open('table')
+  const {token}=await w.call('access.grant',{client:'本机助手',projects:['A'],scopes:['read','write','window']})
+  const ask=(name:string,input:Record<string,unknown>)=>w.call('driver.mcp',{token,name,input})
+  const {revision}=await w.call('get',{id:'T2'})
+  const args={id:'T2',key:'shift',revision,days:3}
+  const change=await ask('shift',args)
+  expect(change.opId).toBeTruthy()
+  expect(await ask('shift',args)).toEqual(change)
+  await expect(page.getByRole('heading',{name:'任务表格'})).toBeVisible()
+  expect((await ask('navigate',{view:'gantt',id:'D4',date:'2028-02-29'})).opened).toBe(true)
+  await expect(page.getByRole('heading',{name:'甘特图'})).toBeVisible({timeout:4000})
+  await expect(page.getByTestId('row-D4')).toBeVisible()
+  await page.getByRole('button',{name:'选择日期'}).click()
+  await expect(page.getByLabel('跳转日期')).toHaveValue('2028-02-29')
+})
+
 test('整库备份不暴露路径，恢复后旧凭据立即作废',async({page,w})=>{
   await w.open('gantt')
   const {token}=await w.call('access.grant',{client:'备份助手',projects:['*'],scopes:['read','maintenance']})
