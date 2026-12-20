@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { call, type Args, type Data } from './bridge'
 import { BaselineStyles } from './Baselines'
+import { Access } from './Access'
 import './preferences.css'
 
 type Settings = { root: string; days: number; login: boolean; loginAvailable: boolean; version: string }
@@ -104,7 +105,10 @@ export function Preferences(): ReactElement {
         await request('restore.cancel', { token: action.preview.token })
       })
     } else if (action) setAction(undefined)
-    else dialog.current?.close()
+    else {
+      dialog.current?.close()
+      setSettings(undefined)
+    }
   }
 
   async function preview(path: string) {
@@ -204,7 +208,7 @@ export function Preferences(): ReactElement {
           </div>
           <div className="pref-group">
             <div className="pref-row">
-              <strong id="login-label">登录 Windows 时启动</strong>
+          <strong id="login-label">登录 Windows 时启动</strong>
               <button className="pref-switch" role="switch" aria-checked={settings.login} aria-labelledby="login-label"
                 disabled={!settings.loginAvailable} onClick={() => run(async () => {
                   const result = await request<{ login: boolean }>('login', { enabled: !settings.login })
@@ -216,7 +220,8 @@ export function Preferences(): ReactElement {
               <button onClick={() => run(async () => setNotice(String((await request('update.check')).message)))}>检查更新</button>
             </div>
           </div>
-        </fieldset>}
+        <Access key={settings.root}/>
+      </fieldset>}
       </div>
       {(busy || notice || error) && <div className="pref-result">
         <span role="status">{busy ? '正在处理…' : notice}</span>

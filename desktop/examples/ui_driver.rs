@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 
 fn main() -> io::Result<()> {
     let mut rig = support::Rig::demo();
+    let control = tempfile::tempdir()?;
+    rig.host().enable_mcp(control.path()).unwrap();
     let changes = Arc::new(Mutex::new(Vec::new()));
     let queue = changes.clone();
     rig.host()

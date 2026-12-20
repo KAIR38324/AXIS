@@ -149,6 +149,10 @@ fn start_daily(app: tauri::AppHandle) -> std::io::Result<()> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
+        return Ok(axis_mcp::stdio()?);
+    }
     let home =
         PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("无法打开本地数据目录")?).join("AXIS");
     let mut selected = None;
@@ -199,7 +203,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             });
             #[cfg(windows)]
             let activation = host.activation();
+            #[cfg(windows)]
+            let channel = host.enable_mcp(&home.join("control"));
             app.manage(Mutex::new(host));
+            #[cfg(windows)]
+            if let Ok(config) = channel {
+                let handle = app.handle().clone();
+                let dispatch = std::sync::Arc::new(move |token: &str, msg: Value| {
+                    let state = handle.state::<Mutex<Host>>();
+                    state
+                        .lock()
+                        .map(|mut h| h.mcp_rpc(token, msg))
+                        .unwrap_or(Value::Null)
+                });
+                let listener = axis_mcp::serve(config, dispatch).map_err(|e| e.message)?;
+                app.manage(listener);
+            }
             start_daily(app.handle().clone())?;
             let main = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(!hidden)

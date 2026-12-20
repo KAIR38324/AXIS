@@ -31,6 +31,7 @@ pub struct Host {
     lifecycle: lifecycle::Lifecycle,
     clock: Box<dyn Fn() -> OffsetDateTime + Send>,
     changed: Option<Box<dyn Fn(Value) + Send>>,
+    mcp: Option<axis_mcp::Service>,
     #[cfg(windows)]
     activation: activation::Activation,
     // Drop the connection before releasing the lease.
@@ -121,6 +122,7 @@ impl Host {
             last_daily: None,
             clock: Box::new(clock),
             changed: None,
+            mcp: None,
             lifecycle: lifecycle::Lifecycle::default(),
             #[cfg(windows)]
             activation,
@@ -184,6 +186,18 @@ impl Host {
             return Err(Fault::new("STALE_SESSION", "工作区已切换，请重新加载"));
         }
         match action {
+            op if op.starts_with("access.") => {
+                let service = self
+                    .mcp
+                    .as_ref()
+                    .ok_or_else(|| Fault::new("UNAVAILABLE", "本机 MCP 通道未启动"))?;
+                let mut result =
+                    service.local(&op[7..], req["args"].clone(), &self.access_context()?);
+                if result.get("token").is_some() {
+                    result["command"] = json!(std::env::current_exe().map_err(|_| storage())?);
+                }
+                Ok(result)
+            }
             "status" => {
                 let mut status = lifecycle::transition(self, action)?;
                 status["workspace"] = json!(self.workspace);
@@ -254,8 +268,16 @@ impl Host {
             .get("revision")
             .cloned()
             .unwrap_or_else(|| json!(revision));
-        // One local identity per database, stable across restarts and directory moves.
-        let local = Context {
+        let local = self.context()?;
+        let mut reply = execute(&mut self.store, &local, command);
+        self.notify_change();
+        if reply.is_object() && reply.get("code").is_none() && reply.get("revision").is_none() {
+            reply["revision"] = json!(revision);
+        }
+        Ok(reply)
+    }
+    fn context(&self) -> Result<Context, Fault> {
+        Ok(Context {
             actor: "local".into(),
             workspace: self.workspace.clone(),
             scopes: vec!["*".into()],
@@ -264,16 +286,38 @@ impl Host {
                 .format(&Rfc3339)
                 .map_err(|_| Fault::new("CLOCK", "无法读取本地时间"))?,
             origin: "ui".into(),
+        })
+    }
+    fn access_context(&self) -> Result<Context, Fault> {
+        let mut ctx = self.context()?;
+        ctx.workspace = format!(
+            "{}|{}",
+            self.root.canonicalize().map_err(|_| storage())?.display(),
+            self.workspace
+        );
+        Ok(ctx)
+    }
+    pub fn enable_mcp(&mut self, control: &Path) -> Result<axis_mcp::LocalConfig, Fault> {
+        let service = axis_mcp::Service::open(control)?;
+        let config = service.config();
+        self.mcp = Some(service);
+        Ok(config)
+    }
+    pub fn mcp_rpc(&mut self, token: &str, msg: Value) -> Value {
+        let (Some(service), Ok(ctx), false) =
+            (&self.mcp, self.access_context(), self.lifecycle.closed)
+        else {
+            return json!({"jsonrpc":"2.0","id":msg["id"],"error":{"code":-32000,"message":"Unavailable"}});
         };
-        let mut reply = execute(&mut self.store, &local, command);
+        let reply = service.rpc(token, msg, &ctx, &mut self.store);
+        self.notify_change();
+        reply
+    }
+    fn notify_change(&mut self) {
         if let Some(change) = self.store.take_change()
             && let Some(notify) = &self.changed
         {
             notify(change);
         }
-        if reply.is_object() && reply.get("code").is_none() && reply.get("revision").is_none() {
-            reply["revision"] = json!(revision);
-        }
-        Ok(reply)
     }
 }

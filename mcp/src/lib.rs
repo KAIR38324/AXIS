@@ -1,0 +1,90 @@
+mod grants;
+#[cfg(windows)]
+mod pipe;
+use axis_core::{Context, Fault, Store, execute};
+use grants::Grants;
+#[cfg(windows)]
+pub use pipe::{Dispatch, Listener, serve, stdio};
+use serde_json::{Value, json};
+use std::path::Path;
+
+#[derive(Clone, Copy)]
+pub struct LocalConfig(pub uuid::Uuid);
+pub struct Service {
+    grants: Grants,
+}
+fn fail(e: Fault) -> Value {
+    json!({"code":e.code})
+}
+fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
+}
+impl Service {
+    pub fn open(home: &Path) -> Result<Self, Fault> {
+        Ok(Self {
+            grants: Grants::open(home)?,
+        })
+    }
+    pub fn config(&self) -> LocalConfig {
+        LocalConfig(self.grants.channel)
+    }
+    pub fn local(&self, op: &str, args: Value, ctx: &Context) -> Value {
+        self.grants
+            .local(op, &args, ctx)
+            .unwrap_or_else(|e| json!({"code":e.code,"message":e.message}))
+    }
+    pub fn rpc(&self, token: &str, msg: Value, ctx: &Context, store: &mut Store) -> Value {
+        let id = &msg["id"];
+        if msg["jsonrpc"] != "2.0"
+            || !msg["method"].is_string()
+            || !(id.is_null() || id.is_string() || id.is_number())
+        {
+            return rpc_error(id, -32600, "Invalid Request");
+        }
+        if id.is_null() {
+            return Value::Null;
+        }
+        let auth = self.grants.authorize(token, "read", ctx);
+        if auth.is_err() && msg["method"] != "tools/call" {
+            return rpc_error(id, -32001, "Unauthorized");
+        }
+        let p = &msg["params"];
+        let result = match msg["method"].as_str().unwrap() {
+            "initialize" => {
+                json!({"protocolVersion":"2025-06-18","serverInfo":{"name":"axis","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{}}})
+            }
+            "ping" => json!({}),
+            "tools/list" => {
+                json!({"tools":[{"name":"get_project","description":"读取项目","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}]})
+            }
+            "tools/call" => {
+                if !p["name"].is_string() || p.get("arguments").is_some_and(|v| !v.is_object()) {
+                    return rpc_error(id, -32602, "Invalid params");
+                }
+                let data = auth
+                    .and_then(|c| {
+                        self.call(
+                            store,
+                            &c,
+                            p["name"].as_str().unwrap(),
+                            p.get("arguments").cloned().unwrap_or_else(|| json!({})),
+                        )
+                    })
+                    .unwrap_or_else(fail);
+                json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":data.get("code").is_some()})
+            }
+            _ => return rpc_error(id, -32601, "Method not found"),
+        };
+        json!({"jsonrpc":"2.0","id":id,"result":result})
+    }
+    fn call(&self, s: &mut Store, c: &Context, name: &str, args: Value) -> Result<Value, Fault> {
+        if name != "get_project" {
+            return Err(Fault::new("UNKNOWN_TOOL", "未知能力"));
+        }
+        let d = execute(s, c, json!({"op":"get","args":{"id":args["id"]}}));
+        if d["kind"] != "project" {
+            return Err(Fault::new("FORBIDDEN", "不可读取该项目"));
+        }
+        Ok(json!({"id":d["id"],"name":d["name"],"revision":s.revision()?}))
+    }
+}

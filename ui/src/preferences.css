@@ -19,6 +19,18 @@
 .pref-body { padding: 16px 24px; overflow: auto; overflow-wrap: anywhere; outline: none; }
 .pref-body fieldset { border: none; min-inline-size: 0; margin: 0; padding: 0; }
 .pref-row { flex-wrap: wrap; }
+.access { font-size: 13px; }
+.access small { display: block; color: #646b82; line-height: 1.6; font-size: 12px; }
+.access .grant { background: #f7f8fc; border-radius: 10px; padding: 9px 10px; margin: 6px 0; }
+.access .grant div { flex: 1; min-width: 0; }
+.access textarea, .access input[aria-label="客户端名称"] {
+  width: 100%; margin: 0 0 12px; border: 1px solid #dfe2ef; border-radius: 9px; padding: 9px; color: inherit;
+}
+.access textarea { font: 12px/1.45 Consolas, monospace; resize: vertical; }
+.access .choices { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 7px 0 14px; max-height: 140px; overflow: auto; }
+.access label { display: flex; gap: 3px; align-items: center; }
+.access input[type=checkbox] { width: 15px; height: 15px; accent-color: #5752e6; }
+.access [role=alert] { color: #ad411c; }
 .pref-row strong { color: #20243a; }
 .pref-body p { font-size: 13px; margin: 6px 0 12px; }
 .pref-body p:last-child { margin-bottom: 0; }

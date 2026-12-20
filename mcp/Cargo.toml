@@ -1,0 +1,20 @@
+[package]
+name = "axis-mcp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axis-core = { path = "../core" }
+serde_json = "1"
+rusqlite = "0.44"
+sha2 = "0.11"
+uuid = { version = "1", features = ["v4"] }
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+base64 = "0.23.1"
+
+[target.'cfg(windows)'.dependencies]
+tokio = { version = "1", features = ["rt", "net", "time", "io-util", "sync"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_Pipes", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"
