@@ -232,6 +232,7 @@ export function Shell(): ReactElement {
   const resize = (next: number) => setWidth(Math.min(315, Math.max(182, next)))
   const dates = tasks.flatMap(t => [t.start, t.end]).filter((v): v is string => !!v).sort()
   const month = (iso: string) => iso.slice(0, 4) + ' 年 ' + Number(iso.slice(5, 7)) + ' 月'
+  const timeTools = useRef<HTMLDivElement>(null)
   const period = dates.length ? [...new Set([month(dates[0]), month(dates.at(-1)!)])].join(' – ') : '全部日期'
 
   const preference = JSON.stringify(['axis-fold', kind, active?.id ?? '*', scope])
@@ -299,7 +300,7 @@ export function Shell(): ReactElement {
           aria-expanded={menu === 'projects'} onClick={() => toggle('projects')}>
           {scope ? '已选 ' + groups.length + ' 个项目' : '选择项目'}<Icon id="down" size={14} />
         </button>}
-        <b title={period}>{period}</b>
+        {kind === 'gantt' ? <div className="time-tools" ref={timeTools} /> : <b title={period}>{period}</b>}
         {(query || filter >= 0) && <button onClick={() => { setQuery(''); setFilter(-1) }}>清除筛选<Icon id="close" size={13} /></button>}
         <button onClick={() => toggle('columns')} aria-haspopup="true" aria-label="属性" title="属性" aria-expanded={menu === 'columns'}>
           <Icon id="table" /><span>属性</span>
@@ -322,7 +323,7 @@ export function Shell(): ReactElement {
       {revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
         <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
-          filtered, preference, kind, label: views[kind], visible, selected, select, focusTarget, density,
+          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density,
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}

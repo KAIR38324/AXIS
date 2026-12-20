@@ -1,0 +1,218 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { call, type Data } from './bridge'
+import { createAxis, iso, scaleOf, scales, serial, today, type Position, type Scale } from './axis'
+import type { Lane } from './TaskTree'
+
+type Day = { work: boolean; available: number | null }
+type Options = {
+  sheet: RefObject<HTMLDivElement | null>; tools: RefObject<HTMLDivElement | null>
+  revision: number; width: number; height: number; fixed: number; loose: number; start?: string
+}
+
+const middle = 32000
+export const runway = middle * 2
+
+export function useTimeline({ sheet, tools, revision, width, height, fixed, loose, start }: Options) {
+  const [now, setNow] = useState(today)
+  const [offset, setOffset] = useState(0)
+  const [position, setPosition] = useState<Position>(() => ({
+    origin: start ? serial(start) - 2 : serial(now) - 7, step: scales.周,
+  }))
+  const previousWidth = useRef(0)
+  const previousLoose = useRef(0)
+  const header = useRef<HTMLDivElement>(null)
+  const viewport = Math.max(1, width - fixed - Math.max(0, loose - offset))
+  const scroll = Math.max(0, offset - loose)
+  const axis = createAxis(position, scroll, setPosition)
+  const { step, left, dayAt, zoomAt } = axis
+  const center = viewport / 2
+
+  useLayoutEffect(() => {
+    if (!tools?.current || !width) return
+    const el = sheet.current!
+    const old = previousWidth.current
+    const size = width - fixed
+    previousWidth.current = size
+    if (!old) {
+      el.scrollLeft = middle + loose
+      setOffset(el.scrollLeft)
+      setPosition(p => ({ ...p, origin: p.origin - middle / p.step }))
+    } else {
+      // Preserve the center even when fields move between frozen and scrolling regions.
+      const centerAt = (available: number, fields: number) =>
+        Math.max(0, el.scrollLeft - fields) + Math.max(1, available - Math.max(0, fields - el.scrollLeft)) / 2
+      const shift = centerAt(old, previousLoose.current) - centerAt(size, loose)
+      setPosition(p => ({ ...p, origin: p.origin + shift / p.step }))
+    }
+    previousLoose.current = loose
+  }, [width, fixed, loose, tools])
+
+  function pan(el: HTMLDivElement) {
+    let x = el.scrollLeft
+    if (x > runway - 4096 || (!loose && x < 4096)) {
+      const delta = x - middle
+      el.scrollLeft = x = middle
+      setPosition(p => ({ ...p, origin: p.origin + delta / p.step }))
+    }
+    setOffset(x)
+  }
+
+  useLayoutEffect(() => {
+    const el = sheet.current!
+    if (!tools?.current) return
+    function wheel(e: WheelEvent) {
+      if (!e.ctrlKey || !header.current) return
+      const rect = header.current.getBoundingClientRect()
+      if (e.clientX < rect.left || e.clientX >= rect.right) return
+      e.preventDefault()
+      const x = e.clientX - rect.left
+      const ratio = Math.exp(-e.deltaY * (e.deltaMode ? .06 : .002))
+      const actual = Math.max(0, el.scrollLeft - loose)
+      setPosition(p => {
+        let next = p
+        createAxis(p, actual, value => { next = value }).zoomAt(x, ratio)
+        return next
+      })
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    const timer = setInterval(() => setNow(today()), 30000)
+    return () => { el.removeEventListener('wheel', wheel); clearInterval(timer) }
+  }, [sheet, loose, tools])
+
+  const first = Math.floor(axis.point(0))
+  const last = Math.floor(axis.point(viewport))
+  const [calendar, setCalendar] = useState<{ start: number; days: Day[] }>()
+  const from = Math.floor(first / 14) * 14
+  const count = Math.min(366, Math.ceil(viewport / step / 14) * 14 + 28)
+  const detailed = step >= 10
+  useEffect(() => {
+    if (!tools?.current || !detailed || !width) return
+    let live = true
+    call('day', { date: iso(from), count }).then(result => {
+      if (live) setCalendar({ start: from, days: result.days as Day[] })
+    }).catch(() => { if (live) setCalendar(undefined) })
+    return () => { live = false }
+  }, [from, count, detailed, revision, tools, !!width])
+
+  function jump(date: string) {
+    if (!date || date.length !== 10) return
+    const el = sheet.current!
+    el.scrollLeft = middle + loose
+    setOffset(el.scrollLeft)
+    setPosition({ step, origin: serial(date) + .5 - (middle + (width - fixed) / 2) / step })
+  }
+  return { header, tools, first, last, viewport, height, step, left, scroll, pan,
+    calendar, detailed, dayAt, zoomAt, center, now, jump, anchor: position.anchor }
+}
+type Grid = ReturnType<typeof useTimeline>
+
+function Controls({ grid }: { grid: Grid }) {
+  const { step, jump, dayAt, center, now, zoomAt } = grid
+  const scale = scaleOf(step)
+  const [editing, setEditing] = useState(false)
+  const date = dayAt(center)
+  const period = [...new Set([iso(grid.first).slice(0, 7), iso(grid.last).slice(0, 7)])]
+    .map(d => d.replace('-', ' 年 ') + ' 月').join(' – ')
+  return <>
+    <button className="time-period" title={period} aria-label="选择日期" aria-expanded={editing}
+      onClick={() => setEditing(!editing)}>{period}</button>
+    {editing && <form className="axis-menu date-picker"
+      onSubmit={e => {
+        e.preventDefault()
+        jump(String(new FormData(e.currentTarget).get('date')))
+        setEditing(false)
+      }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setEditing(false) }}>
+      <input type="date" aria-label="跳转日期" autoFocus defaultValue={date}
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(false) } }}
+        name="date" required />
+      <button>跳转</button>
+    </form>}
+    <button className="time-today" onClick={() => jump(now)}>今天</button>
+    <div className="scale-buttons">{(['日', '周', '月'] as const).map(k =>
+      <button key={k} aria-pressed={k === scale} onClick={() => zoomAt(center, scales[k] / step)}>{k}</button>)}</div>
+    <label className="time-more" title="时间尺度">{['季度', '年'].includes(scale) ? scale : '···'}
+    <select aria-label="时间尺度" value={scale}
+      onChange={e => zoomAt(center, scales[e.target.value as Scale] / step)}>
+      {Object.keys(scales).map(k => <option key={k}>{k}</option>)}
+    </select></label>
+  </>
+}
+
+function Header({ grid }: { grid: Grid }) {
+  const { step, first, last, detailed, calendar, now, left, viewport, scroll, height } = grid
+  const ticks: ReactElement[] = []
+  const groups: ReactElement[] = []
+  const scale = scaleOf(step)
+  const weekly = scale === '周'
+  let begin = first
+  for (let day = first; day <= last; day++) {
+    const date = iso(day)
+    const key = date.slice(0, detailed ? 7 : 4)
+    const n = Number(date.slice(-2))
+    const weekday = new Date(day * 86400000).getUTCDay()
+    const quarterEnd = scale === '季度' && Number(date.slice(5, 7)) % 3 === 0 && iso(day + 1).endsWith('-01')
+    if (day === last || (weekly ? weekday === 0 : !iso(day + 1).startsWith(key)) || quarterEnd) {
+      const x = Math.max(0, left(begin))
+      const width = Math.min(left(day + 1), viewport) - x
+      let text = key.replace('-', ' 年 ') + (detailed ? ' 月' : ' 年')
+      if (weekly) {
+        // ISO week numbers belong to the year of this week's Thursday.
+        const thursday = day + 4 - (weekday || 7)
+        const year = iso(thursday).slice(0, 4)
+        const week = 1 + Math.floor((thursday - serial(year + '-01-01')) / 7)
+        text = 'W' + week + (width >= 124 ? '  ' + Number(iso(begin).slice(-2)) + ' – ' + n + ' 日' : '')
+      } else if (scale === '季度') {
+        text += ' Q' + Math.ceil(Number(date.slice(5, 7)) / 3)
+      }
+      groups.push(<b key={day} style={{ left: x, width }}>{width >= (weekly ? 39 : 92) ? text : ''}</b>)
+      begin = day + 1
+    }
+    if (!detailed && n !== 1 && day !== first) continue
+    const info = detailed && calendar ? calendar.days[day - calendar.start] : undefined
+    const rest = info && (!info.work || info.available === 0)
+    const remaining = detailed ? 1 : 33 - n - new Date((day - n + 32) * 86400000).getUTCDate()
+    const width = remaining * step
+    const label = detailed ? n : Number(date.slice(5, 7)) + '月'
+    const show = detailed ? (step >= 16 || n % 2 === 1) && date !== now : width >= 26
+    ticks.push(<span className={'tick' + (rest ? ' rest' : '')} key={date}
+      data-testid={'day-' + date} data-work={info?.work} data-available={info?.available}
+      title={date + (info ? !info.work ? ' 休息日' : info.available == null ? ' 工作日' : ' 可用 ' + info.available + ' 分钟' : '')}
+      style={{ left: left(day), width }}>
+      {show && label}
+      <i style={{ height: height - 63 }} />
+    </span>)
+  }
+  const x = left(serial(now) + .5)
+  return <div ref={grid.header} className="time-head" data-testid="axis" tabIndex={0}
+    aria-label="时间轴" data-day-width={step} data-anchor={grid.anchor}
+    style={{ left: scroll, width: viewport, clipPath: 'inset(0 0 -' + height + 'px)' }} onKeyDown={e => {
+      if (['+', '=', '-'].includes(e.key)) {
+        e.preventDefault()
+        grid.zoomAt(grid.center, e.key === '-' ? .8 : 1.25)
+      }
+    }}>
+    {grid.tools.current && createPortal(<Controls grid={grid} />, grid.tools.current)}
+    {groups}{ticks}
+    {x >= 0 && x < viewport && <div className="today" style={{ left: x }} title={now}>
+      {Number(now.slice(-2))}<i data-testid="today-line" style={{ height: height - 63 }} />
+    </div>}
+  </div>
+}
+
+export function Timeline({ view }: { view: Data }): ReactElement {
+  const { grid, row, markers } = view as { grid: Grid; row?: Lane; markers?: ReactElement[] }
+  if (!row) return <Header grid={grid} />
+  const [start, end] = row.summary?.range ?? [row.start, row.end]
+  const x = (date: string) => grid.scroll + grid.left(serial(date))
+  const percent = row.summary?.progress ?? row.progress
+  return <>
+    {start || end ? <span className="time-span" data-testid={'bar-' + row.id} data-end={end}
+      title={[start, end].filter(Boolean).join(' – ')}
+      style={{ left: x(start ?? end!), width: x(end ?? start!) - x(start ?? end!) + grid.step }}>
+      {row.count > 0 && !row.expanded && percent != null && percent + '%'}
+    </span> : <span className="time-none" style={{ left: grid.scroll + 12 }}>未排期</span>}
+    {markers}
+  </>
+}

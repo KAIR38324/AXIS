@@ -140,3 +140,20 @@ fn partial_override_follows_template() {
     assert_eq!(d["work"], false);
     assert_eq!(d["available"], 0);
 }
+
+#[test]
+fn bounded_calendar_window() {
+    let mut h = Lab::demo();
+    let args = json!({"date":"2026-12-19","count":8});
+    let days = h.call("day", args.clone());
+    assert_eq!(days["days"][2]["available"], 300);
+    assert_eq!(days["days"][7]["work"], true);
+    for count in [0, 367] {
+        assert_eq!(
+            h.call("day", json!({"date":"2026-12-19","count":count}))["code"],
+            "INVALID"
+        );
+    }
+    h.context.scopes = vec!["read".into()];
+    assert_eq!(h.call("day", args)["code"], "FORBIDDEN");
+}

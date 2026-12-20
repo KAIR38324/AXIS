@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import { serial } from './axis'
+import { Timeline, runway, useTimeline } from './Timeline'
 import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
@@ -9,6 +11,7 @@ export const columns = [
 ]
 
 type Sheet = {
+  timeTools: React.RefObject<HTMLDivElement | null>; revision: number
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
   selected: string; visible: boolean[]; select(id: string): void; toggleColumns(): void
   focusTarget?: { id: string }; consumeFocus(): void; density: number
@@ -24,7 +27,7 @@ function preferences(key: string) {
 
 export function Portfolio({ view }: { view: Data }): ReactElement {
   const { rows, groups, kind, label, preference, filtered, selected, visible, select,
-    toggleColumns, focusTarget, consumeFocus, density } = view as Sheet
+    toggleColumns, focusTarget, consumeFocus, density, timeTools, revision } = view as Sheet
   const scroll = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState(() => preferences(preference))
   const [popup, setPopup] = useState('')
@@ -91,6 +94,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       setTop(el.scrollTop)
       const row = el.querySelector<HTMLElement>('[data-task="' + CSS.escape(target) + '"]')
       if (!row) return
+      const date = lanes[index].start ?? lanes[index].end
+      if (kind === 'gantt' && date) grid.jump(date)
       row.focus({ preventScroll: true })
     }
     setTarget('')
@@ -112,6 +117,12 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const other = columns.reduce((sum, c, i) => visible[i] ? sum + c.width : sum, 8)
   const all = name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
+  const gantt = kind === 'gantt'
+  const start = useMemo(() => rows.reduce<string | undefined>((min, row) => {
+    const day = row.start ?? row.end
+    return day && (!min || day < min) ? day : min
+  }, undefined), [rows])
+  const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height, fixed, loose: all ? 0 : other, start })
   function fieldCells(row?: Task) {
     const diff = row && delta(row)
     const date = (value?: string) => value ? value.slice(5).replace('-', '/') : '—'
@@ -130,7 +141,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   function markers(row: Lane) {
     return Array.from(row.nodes, ([day, items]) => {
       const key = row.id + '-' + day
-      return <span className="axis-marker" key={day}>
+      return <span className="axis-marker" key={day}
+        style={gantt ? { position: 'absolute', left: grid.scroll + (day === '未排期' ? 16 : grid.left(serial(day) + .5)) } : undefined}>
         <button data-testid={'marker-' + key} aria-expanded={popup === key} onClick={e => {
           e.stopPropagation()
           if (items.length === 1) locate(items[0].id)
@@ -184,7 +196,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </div>
       {!all && fields}
       <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}>
-        {row ? <>
+        {gantt ? <Timeline view={{ grid, row, markers: row && markers(row) }} /> : row ? <>
           {span}
           {(structural || row.count > 0 && !row.expanded) && <span className="axis-total">
             {percent == null ? '—' : <><meter value={percent} max={100} />{percent}%</>}
@@ -195,9 +207,12 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     </div>
   }
   return <div ref={scroll} className={'axis-sheet ' + kind} role="grid" aria-label={label}
-    onScroll={e => setTop(e.currentTarget.scrollTop)}
+    onScroll={e => {
+      setTop(e.currentTarget.scrollTop)
+      if (gantt) grid.pan(e.currentTarget)
+    }}
     onKeyDown={e => { if (e.key === 'Escape') setPopup('') }}>
-    <div className="axis-lanes">
+    <div className="axis-lanes" style={gantt ? { width: runway + name + other } : undefined}>
       {render()}
       <div style={{ height: offsets[first] }} />
       {lanes.slice(first, last).map(render)}

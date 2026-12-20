@@ -22,9 +22,9 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
       process.platform === 'win32' ? 'ui_driver.exe' : 'ui_driver'))
   }, { scope: 'worker' }],
 
-  context: async ({ baseURL }, use, info) => {
+  context: async ({ baseURL, timezoneId }, use, info) => {
     const context = await chromium.launchPersistentContext(info.outputPath('profile'), {
-      baseURL, channel: 'chrome', headless: true, serviceWorkers: 'block',
+      baseURL, timezoneId, channel: 'chrome', headless: true, serviceWorkers: 'block',
       args: ['--disable-background-networking', '--disable-sync', '--no-first-run'],
     })
     try {
@@ -88,6 +88,12 @@ export const test = base.extend<{ w: Workspace }, { driver: string }>({
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          if (view === 'leap') {
+            await page.getByRole('button', { name: '选择日期' }).click()
+            await page.getByLabel('跳转日期').fill('2028-02-29', { timeout: 4000 })
+            await page.getByRole('button', { name: '跳转' }).click()
+            return
+          }
           if (view === 'mixTree') {
             await page.getByRole('button', { name: '全部项目' }).click()
             await page.getByRole('button', { name: '选择项目' }).click({ timeout: 4000 })

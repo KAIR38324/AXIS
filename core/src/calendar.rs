@@ -158,7 +158,22 @@ pub fn calendar(s: &Store, req: &Value) -> Result<Value, Fault> {
     }
     let mut cal = Calendar::load(s)?;
     let (slot, before, after, result) = match req["op"].as_str() {
-        Some("day") => return Ok(json!(cal.day(date(&a["date"])?))),
+        Some("day") => {
+            let mut d = date(&a["date"])?;
+            let Some(count) = a.get("count") else {
+                return Ok(json!(cal.day(d)));
+            };
+            let count = count
+                .as_u64()
+                .filter(|n| (1..=366).contains(n))
+                .ok_or_else(Fault::invalid)?;
+            let mut days = vec![cal.day(d)];
+            for _ in 1..count {
+                d = d.next_day().ok_or_else(Fault::invalid)?;
+                days.push(cal.day(d));
+            }
+            return Ok(json!({"days":days}));
+        }
         Some("calendar.set") => {
             cal.apply("pattern", a.clone())?;
             ("pattern", current(s, "pattern")?, a.clone(), a.clone())
