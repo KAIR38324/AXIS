@@ -19,6 +19,14 @@
     }
   },
   "bundle": {
-    "icon": ["icons/icon.ico", "icons/icon.png"]
+    "active": true,
+    "targets": ["msi"],
+    "useLocalToolsDir": true,
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "allowDowngrades": false,
+      "wix": { "language": "zh-CN" }
+    }
   }
 }

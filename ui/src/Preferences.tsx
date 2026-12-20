@@ -218,6 +218,10 @@ export function Preferences(): ReactElement {
             <p>{settings.loginAvailable ? '启动后在系统托盘运行。' : '临时运行版本不支持登录启动。'}</p>
             <div className="pref-row version">AXIS {settings.version}
               <button onClick={() => run(async () => setNotice(String((await request('update.check')).message)))}>检查更新</button>
+            <button onClick={() => run(async () => {
+              const response = await request('app.exit')
+              if (response.requested !== true) throw new Error('暂时无法退出，请稍后重试。')
+            })}>完全退出</button>
             </div>
           </div>
         <Access key={settings.root}/>

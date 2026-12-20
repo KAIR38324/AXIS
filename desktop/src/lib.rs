@@ -15,6 +15,7 @@ pub mod lifecycle;
 mod mcp;
 pub mod preferences;
 pub mod restore;
+pub mod update;
 
 fn storage() -> Fault {
     Fault::new("STORAGE", "无法打开工作区")

@@ -288,11 +288,7 @@ pub fn preferences(host: &mut Host, req: &Value) -> Result<Value, Fault> {
                 }
             })
         }
-        // Q1 supplies a release source. Never infer "latest" while offline.
-        Some("update.check") => Ok(
-            json!({"status":"unavailable","installed":false,"version":env!("CARGO_PKG_VERSION"),
-            "message":"尚未配置更新源，可继续离线使用。"}),
-        ),
+        Some("update.check") => crate::update::check_update(),
         _ => Err(Fault::new("INVALID", "未知设置项")),
     }
 }

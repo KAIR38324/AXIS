@@ -117,7 +117,7 @@ pub(super) fn read_draft(rx: mpsc::Receiver<String>) -> Option<bool> {
         .and_then(|s| serde_json::from_str::<bool>(&s).ok())
 }
 
-fn request_quit(app: &AppHandle) {
+pub(super) fn request_quit(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };

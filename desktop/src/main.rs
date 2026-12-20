@@ -71,6 +71,11 @@ async fn dispatch(window: WebviewWindow, req: Value) -> Value {
     if req["op"] != "status" && !req["session"].is_string() {
         return json!({"code":"STALE_SESSION","message":"请重新加载工作区"});
     }
+    if req["op"] == "app.exit" {
+        let handle = window.app_handle().clone();
+        let sent = window.run_on_main_thread(move || tray::request_quit(&handle));
+        return json!({"requested":sent.is_ok()});
+    }
     // Native transitions also control visibility, menu state and process exit.
     if matches!(req["op"].as_str(), Some("hide" | "quit"))
         || (req["op"] == "reopen" && !req["args"]["id"].is_string())
@@ -154,6 +159,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(windows)]
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--mcp") {
         return Ok(axis_mcp::stdio()?);
+    }
+    #[cfg(windows)]
+    if tauri::webview_version().is_err() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        // SAFETY: both strings are static UTF-16 and startup has no parent window.
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                windows_sys::w!(
+                    "此电脑缺少 Microsoft Edge WebView2 运行时。请使用微软提供的离线安装程序安装后再打开 AXIS。你的项目数据未被更改。"
+                ),
+                windows_sys::w!("AXIS · 需要运行环境"),
+                MB_ICONWARNING | MB_OK,
+            );
+        }
+        return Ok(());
     }
     let home =
         PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("无法打开本地数据目录")?).join("AXIS");
