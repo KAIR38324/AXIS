@@ -4,6 +4,7 @@ import { call, subscribe, type Data } from './bridge'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
 import './main.css'
+import { Preferences } from './Preferences'
 
 function checked(data: Data) {
   if (data.code) throw new Error(String(data.message ?? '无法访问此项目'))
@@ -66,6 +67,7 @@ function Projects() {
       <img src={symbol} width="35" height="35" alt="" />
       <img src={wordmark} width="61" height="19" alt="AXIS" />
       <span>本地工作区</span>
+      <Preferences />
     </header>
     <section>
       <h1>我的项目</h1>

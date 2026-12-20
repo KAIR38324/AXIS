@@ -84,7 +84,7 @@ fn checksum(mut input: File, mut output: impl Write) -> Result<String, Fault> {
     }
     Ok(hex)
 }
-fn digest(path: &Path) -> Result<String, Fault> {
+pub(crate) fn digest(path: &Path) -> Result<String, Fault> {
     if !io(path.symlink_metadata())?.is_file() {
         return Err(invalid());
     }
@@ -284,11 +284,30 @@ pub(crate) fn create(host: &mut Host, args: &Value) -> Result<Value, Fault> {
         }
     }
     lifecycle::flush(host)?;
-    let revision = host.store.revision()?;
     let stage = io(tempfile::Builder::new()
         .prefix(".writing-")
         .tempdir_in(&dir))?;
     let p = stage.path();
+    let m = write_snapshot(host, p, &stamp, kind)?;
+    let path = dir.join(format!("{kind}-{}-{}", now.date(), Uuid::new_v4()));
+    io(fs::rename(p, &path))?;
+    let _ = stage.keep();
+    let mut retained = vec![];
+    for old in expired {
+        if prune(&old).is_err() {
+            retained.push(old)
+        }
+    }
+    Ok(json!({"created":1,"path":path,"manifest":m,"cleanupFailed":retained}))
+}
+
+pub(crate) fn write_snapshot(
+    host: &Host,
+    p: &Path,
+    stamp: &str,
+    kind: &str,
+) -> Result<Value, Fault> {
+    let revision = host.store.revision()?;
     snapshot(host, p)?;
     let mut files = json!({"axis.sqlite":digest(&p.join("axis.sqlite"))?});
     io(fs::create_dir(p.join("attachments")))?;
@@ -305,7 +324,7 @@ pub(crate) fn create(host: &mut Host, args: &Value) -> Result<Value, Fault> {
         files[&name] = json!(checksum(io(opts.open(source))?, &mut dest)?);
         io(dest.sync_all())?;
     }
-    let m = describe(p, &stamp, kind, files)?;
+    let m = describe(p, stamp, kind, files)?;
     let mut f = io(File::create_new(p.join("manifest.json")))?;
     io(f.write_all(m.to_string().as_bytes()))?;
     io(f.sync_all())?;
@@ -313,16 +332,7 @@ pub(crate) fn create(host: &mut Host, args: &Value) -> Result<Value, Fault> {
     if m["revision"] != revision || verify(p)? != m {
         return Err(invalid());
     }
-    let path = dir.join(format!("{kind}-{}-{}", now.date(), Uuid::new_v4()));
-    io(fs::rename(p, &path))?;
-    let _ = stage.keep();
-    let mut retained = vec![];
-    for old in expired {
-        if prune(&old).is_err() {
-            retained.push(old)
-        }
-    }
-    Ok(json!({"created":1,"path":path,"manifest":m,"cleanupFailed":retained}))
+    Ok(m)
 }
 
 // Remove only known members. Never recursively delete a user-populated tree.

@@ -29,7 +29,7 @@ fn failed() -> Fault {
     Fault::new("RESTORE_FAILED", "无法切换工作区，请检查目标磁盘和权限")
 }
 
-fn plain(path: &Path, dir: bool) -> Result<u64, Fault> {
+pub(crate) fn plain(path: &Path, dir: bool) -> Result<u64, Fault> {
     let m = fs::symlink_metadata(path).map_err(|_| invalid())?;
     #[cfg(windows)]
     {
@@ -93,7 +93,7 @@ fn generation(name: &str) -> bool {
 }
 
 #[cfg(windows)]
-fn check_space(target: &Path, need: u64) -> Result<(), Fault> {
+pub(crate) fn check_space(target: &Path, need: u64) -> Result<(), Fault> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
     let path: Vec<u16> = target.as_os_str().encode_wide().chain([0]).collect();
@@ -120,7 +120,7 @@ fn check_space(target: &Path, need: u64) -> Result<(), Fault> {
 }
 
 #[cfg(not(windows))]
-fn check_space(_: &Path, _: u64) -> Result<(), Fault> {
+pub(crate) fn check_space(_: &Path, _: u64) -> Result<(), Fault> {
     // All actual copies, syncs and verification still precede publication.
     Ok(())
 }
@@ -160,7 +160,7 @@ fn inventory(path: &Path) -> Result<(Vec<PathBuf>, u64), Fault> {
     Ok((names, bytes))
 }
 
-fn copy(source: &Path, dest: &Path) -> Result<(), Fault> {
+pub(crate) fn copy(source: &Path, dest: &Path) -> Result<(), Fault> {
     let mut opts = File::options();
     opts.read(true);
     #[cfg(windows)]
@@ -210,14 +210,39 @@ fn schema(db: &Connection) -> Result<Vec<(String, String, Option<String>)>, Faul
         .collect::<Result<_, _>>()?)
 }
 
-fn validate(dir: &Path, target: &Path) -> Result<Value, Fault> {
+pub(crate) fn verified_schema(
+    dir: &Path,
+    target: &Path,
+    relocated: bool,
+) -> Result<Connection, Fault> {
     // Never run Store::open (migrations and retryable cleanup) against an
     // untrusted schema or untrusted pending cleanup queue.
     let reference = TempDir::new_in(target).map_err(|_| failed())?;
     drop(Store::open(reference.path())?);
     let db = readonly(dir)?;
-    if schema(&db)? != schema(&readonly(reference.path())?)?
-        || db.prepare("SELECT 1 FROM active_timer")?.exists([])?
+    // A live workspace can have an empty deferred-cleanup table after a purge.
+    // A backup must never bring this table, and relocation cannot run queued deletes.
+    if relocated
+        && db
+            .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='pending_cleanup'")?
+            .exists([])?
+    {
+        Connection::open(reference.path().join("axis.sqlite"))?.execute_batch(
+            "CREATE TABLE pending_cleanup(id TEXT PRIMARY KEY, identity TEXT) STRICT",
+        )?;
+        if db.prepare("SELECT 1 FROM pending_cleanup")?.exists([])? {
+            return Err(invalid());
+        }
+    }
+    if schema(&db)? != schema(&readonly(reference.path())?)? {
+        return Err(invalid());
+    }
+    Ok(db)
+}
+
+fn validate(dir: &Path, target: &Path) -> Result<Value, Fault> {
+    let db = verified_schema(dir, target, false)?;
+    if db.prepare("SELECT 1 FROM active_timer")?.exists([])?
         || db.prepare("SELECT 1 FROM workspace WHERE revision != (SELECT count(*)+1 FROM events)
             OR revision != coalesce((SELECT max(revision) FROM events),1)
             OR revision != (SELECT count(*)+1 FROM receipts)")?.exists([])?

@@ -11,6 +11,7 @@ use uuid::Uuid;
 mod activation;
 pub mod backup;
 pub mod lifecycle;
+pub mod preferences;
 pub mod restore;
 
 fn storage() -> Fault {
@@ -33,6 +34,7 @@ pub struct Host {
     activation: activation::Activation,
     // Drop the connection before releasing the lease.
     _lease: File,
+    installation: Option<preferences::Installation>,
 }
 
 impl Host {
@@ -51,7 +53,10 @@ impl Host {
         path: &Path,
         clock: impl Fn() -> OffsetDateTime + Send + 'static,
     ) -> Result<Host, Fault> {
-        fs::create_dir_all(path).map_err(|_| storage())?;
+        Self::open_root(path, clock, false, None)
+    }
+
+    fn lease(file: &Path) -> Result<File, Fault> {
         let mut options = File::options();
         options.create(true).read(true).write(true).truncate(false);
         #[cfg(windows)]
@@ -60,9 +65,7 @@ impl Host {
             use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
             options.share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE);
         }
-        let lease = options
-            .open(path.join("axis.lock"))
-            .map_err(|_| storage())?;
+        let lease = options.open(file).map_err(|_| storage())?;
         #[cfg(windows)]
         let activation = activation::Activation::new(&lease)?;
         match lease.try_lock() {
@@ -74,7 +77,38 @@ impl Host {
             }
             Err(_) => return Err(storage()),
         }
+        Ok(lease)
+    }
+
+    fn open_root(
+        path: &Path,
+        clock: impl Fn() -> OffsetDateTime + Send + 'static,
+        existing: bool,
+        verify_at: Option<&Path>,
+    ) -> Result<Host, Fault> {
+        if !existing {
+            fs::create_dir_all(path).map_err(|_| storage())?;
+        }
+        if existing && !path.join("axis.lock").is_file() {
+            return Err(storage());
+        }
+        let lease = Self::lease(&path.join("axis.lock"))?;
+        #[cfg(windows)]
+        let activation = activation::Activation::new(&lease)?;
+        if path
+            .join("axis-incomplete")
+            .try_exists()
+            .map_err(|_| storage())?
+        {
+            return Err(storage());
+        }
         let (workspace, data) = restore::active(path)?;
+        if existing {
+            preferences::check_database(&data)?;
+        }
+        if let Some(home) = verify_at {
+            restore::verified_schema(&data, home, true)?;
+        }
         Ok(Self {
             store: Store::open(&data)?,
             data,
@@ -90,6 +124,7 @@ impl Host {
             #[cfg(windows)]
             activation,
             _lease: lease,
+            installation: None,
         })
     }
 
@@ -155,6 +190,7 @@ impl Host {
                 status["data"] = json!(self.data);
                 Ok(status)
             }
+            "settings" | "storage.move" | "update.check" => preferences::preferences(self, &req),
             "restore.preview" | "restore.confirm" | "restore.cancel" => {
                 if req.get("origin").is_some_and(|origin| origin != "ui") {
                     return Err(Fault::new("FORBIDDEN", "恢复只能由本机窗口确认"));

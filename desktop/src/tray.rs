@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    App, AppHandle, Manager, WindowEvent,
+    App, AppHandle, Emitter, Manager, WindowEvent,
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -195,6 +195,7 @@ pub fn install(app: &mut App, host: &mut Host) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let quit = MenuItem::with_id(app, "quit", "完全退出", true, None::<&str>)?;
+    app.manage(login.clone());
     let menu = Menu::with_items(app, &[&open, &login, &quit])?;
     TrayIconBuilder::with_id("axis")
         .icon(app.default_window_icon().expect("bundled icon").clone())
@@ -208,6 +209,7 @@ pub fn install(app: &mut App, host: &mut Host) -> tauri::Result<()> {
                 act(app, "login");
                 if let Ok(host) = app.state::<Mutex<Host>>().lock() {
                     let _ = login.set_checked(host.login_enabled());
+                    let _ = app.emit_to("main", "axis-login", host.login_enabled());
                 }
             }
             _ => (),

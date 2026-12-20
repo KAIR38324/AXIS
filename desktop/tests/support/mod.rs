@@ -14,6 +14,7 @@ pub struct Rig {
     now: Arc<Mutex<OffsetDateTime>>,
     fail_receipt: bool,
     fail_verify: bool,
+    fail_copy: bool,
     _root: tempfile::TempDir,
 }
 
@@ -29,6 +30,7 @@ impl Rig {
             now,
             fail_receipt: false,
             fail_verify: false,
+            fail_copy: false,
             _root: root,
         };
         r.launch();
@@ -42,10 +44,13 @@ impl Rig {
     }
     fn launch(&mut self) {
         let clock = self.now.clone();
-        match Host::open_with_clock(&self.path, move || *clock.lock().unwrap()) {
+        match Host::open_installation_with_clock(&self.path, None, move || *clock.lock().unwrap()) {
             Ok(host) => self.hosts.push(host),
             Err(e) => assert_eq!(e.code, "ALREADY_OPEN"),
         }
+    }
+    pub fn stop(&mut self) {
+        self.hosts.clear();
     }
     pub fn restart(&mut self) {
         self.hosts.clear();
@@ -55,6 +60,10 @@ impl Rig {
         *self.now.lock().unwrap() += time::Duration::days(n.into());
     }
     pub fn fail(&mut self, point: &str) {
+        if point == "copy" {
+            self.fail_copy = true;
+            return;
+        }
         if point == "backup.verify" {
             self.fail_verify = true;
             return;
@@ -63,12 +72,23 @@ impl Rig {
         self.fail_receipt = true;
     }
     pub fn call(&mut self, op: &str, mut args: Value) -> Value {
+        if op == "storage.move" && args["to"] == "second" {
+            let target = self.path.with_file_name("second");
+            std::fs::create_dir(&target).unwrap();
+            args["to"] = json!(target);
+        }
+        // Make a managed file disappear for the duration of the copy.
+        let missing = std::mem::take(&mut self.fail_copy).then(|| {
+            let path = self.host().data_dir().join("attachments/SHARED");
+            std::fs::rename(&path, path.with_extension("hidden")).unwrap();
+            path
+        });
         if op == "host.launch" {
             self.launch();
             return json!({"workspace":self.path,"writers":self.hosts.len()});
         }
         let inject = std::mem::take(&mut self.fail_receipt).then(|| {
-            let db = rusqlite::Connection::open(self.path.join("axis.sqlite")).unwrap();
+            let db = rusqlite::Connection::open(self.host().data_dir().join("axis.sqlite")).unwrap();
             db.execute_batch("CREATE TRIGGER fail_receipt BEFORE INSERT ON receipts BEGIN SELECT RAISE(ABORT, 'receipt'); END;").unwrap();
             db
         });
@@ -82,11 +102,14 @@ impl Rig {
         // Introduce a dangling link in this isolated database. The snapshot
         // must fail its real foreign_key_check before the old backup is pruned.
         let broken=std::mem::take(&mut self.fail_verify).then(||{
- let db=rusqlite::Connection::open(self.path.join("axis.sqlite")).unwrap();
+ let db=rusqlite::Connection::open(self.host().data_dir().join("axis.sqlite")).unwrap();
  db.execute_batch("PRAGMA foreign_keys=OFF; INSERT INTO link_locations VALUES('broken','absent','missing');").unwrap();
  db
 });
         let result = self.host().dispatch(req);
+        if let Some(path) = missing {
+            std::fs::rename(path.with_extension("hidden"), path).unwrap();
+        }
         if let Some(db) = broken {
             db.execute("DELETE FROM link_locations WHERE token='broken'", [])
                 .unwrap();
