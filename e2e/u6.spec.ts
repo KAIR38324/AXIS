@@ -1,5 +1,37 @@
 import {test,expect} from './fixtures'
 
+test('migration review distinguishes two destinations and names mapped fields, snapshots and nodes',async ({page,w})=>{
+  await page.setViewportSize({width:1440,height:1100})
+  await w.open('mixTree')
+  const parent = await w.call('stage.create',{project:'B',name:'采购'})
+  const field = async (project:string,name:string)=>w.call('field.define',{project,name,type:'text'})
+  const zone=await field('A','交付区域')
+  await field('B','交付区域')
+  const notes=await field('A','采购备注')
+  for(const f of [zone,notes]) {
+    const data=await w.call('value.set',{id:'T2',field:f.id,value:'演练'})
+    expect(data.code).toBeUndefined()
+  }
+  await page.getByTestId('fold-P').click()
+  await expect(page.getByTestId('row-T2')).toHaveCount(0)
+  const source=page.getByTestId('row-P').locator('.task-name')
+  const dialog=page.getByRole('dialog')
+  await source.dragTo(page.getByTestId('row-'+parent.id).locator('.task-name'))
+  await expect(dialog).toContainText('B独有 / 采购')
+  await expect(dialog).toContainText('第 1 项')
+  await expect(dialog).toContainText('交付区域 → 交付区域')
+  await expect(dialog).toContainText('采购备注 → 保留原值')
+  await expect(dialog).toContainText('设备选型')
+  await expect(dialog).toContainText('MB')
+  await expect(dialog).toContainText('B0')
+  await dialog.getByText('取消').click()
+  await source.dragTo(page.getByTestId('row-B-task').locator('.task-name'))
+  await expect(dialog).toContainText('B独有 / B-task')
+  await expect(dialog).not.toContainText('B独有 / 采购')
+  await dialog.getByText('取消').click()
+  expect((await w.call('get',{id:'P'})).project).toBe('A')
+})
+
 test('u6 selected parent and child move once', async ({page,w})=>{
   await w.open('gantt')
   await expect(page.getByTestId('select-P')).toBeVisible()

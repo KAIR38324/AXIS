@@ -138,7 +138,43 @@ export function BatchBar({ids}:{ids:string[]}):ReactElement {
   </div>
 }
 
-type Migration = { args:Data; result:Data; from:string; to:string; title:string }
+type Migration = { args:Data; result:Data; from:string; to:string; title:string; details:string[][] }
+async function describeMigration(args:Data,result:Data,rows:Task[]):Promise<Migration> {
+  const byId = new Map(rows.map(r=>[r.id,r]))
+  const title = (id:unknown) => byId.get(String(id))?.name || String(id)
+  const path: string[] = []
+  let cursor = String(result.parent)
+  const seen = new Set<string>()
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor)
+    path.unshift(title(cursor))
+    if (cursor===result.targetProject) break
+    const entry = byId.get(cursor)
+    cursor = String(entry?.parent ?? result.targetProject)
+  }
+  const mapping = result.mapping as Record<string,string|null>
+  const fields = new Map<string,string>()
+  if (Object.keys(mapping).length) {
+    const lists = await Promise.all([result.sourceProject,result.targetProject].map(project=>
+      call('field.list',{project,includeArchived:true})))
+    for (const list of lists) {
+      if (!Array.isArray(list.fields)) throw new Error('无法读取字段名称，请重新预览。')
+      for (const field of list.fields) fields.set(field.id,field.name)
+    }
+  }
+  const details = [
+    ['移动内容',...(result.ids as string[]).map(title)],
+    ['字段映射',...Object.entries(mapping).map(([a,b])=>
+      (fields.get(a) ?? a)+' → '+(b ? fields.get(b) ?? b : '保留原值'))],
+    ['留在原项目的基线',...Object.entries(result.baseline as Record<string,string[]>).map(([id,bases])=>
+      title(id)+' · '+bases.join('、'))],
+    ['受影响的绑定节点',...(result.bindings as string[]).map(id=>{
+      const target=byId.get(id)?.bind
+      return title(id)+(target?' → '+title(target):'')
+    })],
+  ]
+  return {args,result,details,from:title(result.sourceProject),to:path.join(' / '),title:title(args.id)}
+}
 export function useHierarchy(rows:Task[], revision:number, filtered:boolean, locate:(id:string)=>void) {
   const [request, ask] = useState<Migration>()
   const [error, fail] = useState('')
@@ -168,8 +204,7 @@ export function useHierarchy(rows:Task[], revision:number, filtered:boolean, loc
       const result = await call(op,args)
       if (result.code) throw new Error(String(result.message ?? '移动未保存'))
       if (op==='move.preview') {
-        const title = (key:unknown)=>String(rows.find(r=>r.id===key)?.name ?? key)
-        ask({args,result,from:title(result.sourceProject),to:title(result.targetProject),title:title(args.id)})
+        ask(await describeMigration(args,result,rows))
       } else {
         ask(undefined)
         setReveal({id:String(args.id),revision:Number(result.revision)})
@@ -213,9 +248,14 @@ export function useHierarchy(rows:Task[], revision:number, filtered:boolean, loc
   const notice = error && <p role="alert" className="schedule-error">{error}<button onClick={()=>fail('')}>关闭</button></p>
   const modal = request ? <dialog ref={el=>{if (el && !el.open)el.showModal()}} className="schedule-dialog"
     onCancel={e=>{e.preventDefault();if(!pending)ask(undefined)}}>
-    <h3>跨项目移动</h3><p>{request.title} · {request.from} → {request.to}</p>
-    <p>涉及 {(request.result.ids as string[]).length} 项。原项目的冻结基线保留，移入的任务需在新项目补录基线。</p>
-    <p>未映射字段 {Object.keys(request.result.unmapped as Data ?? {}).length} 个 · 关联绑定 {Object.keys(request.result.bindings as Data ?? {}).length} 项</p>
+    <h3>跨项目移动</h3><p>{request.title} · {request.from} → <strong>{request.to}</strong> · 第 {Number(request.result.index)+1} 项</p>
+    <div className="move-impact">
+      {request.details.map(([label,...lines])=><section key={label}>
+        <b>{label} · {lines.length}</b>
+        {lines.map((line,i)=><div key={i}>{line}</div>)}
+      </section>)}
+    </div>
+    <p>原项目的基线保留。新项目里未纳入基线的任务可以单独补录。</p>
     {error && <p role="alert">{error}</p>}
     <div className="form-actions">
       <button disabled={pending} onClick={()=>{ask(undefined);fail('')}}>取消</button>

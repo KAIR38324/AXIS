@@ -6,6 +6,10 @@
 .quick-actions .axis-menu { top:40px; right:0; width:172px }
 .axis-top .quick-actions .axis-menu button { width:100%; justify-content:flex-start; padding-left:12px }
 .item-create { width:min(432px,95vw) }
+.move-impact { max-height: min(42vh, 360px); overflow:auto; font-size:13px; color:var(--muted) }
+.move-impact section { padding:9px 12px; line-height:1.8; border-top:1px solid var(--rule); overflow-wrap:anywhere }
+.move-impact b { color:var(--body) }
+.schedule-dialog strong { color:var(--violetDeep) }
 .item-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
 .item-full { grid-column:1 / -1 }
 .item-fields label { font-size:12px; color:var(--muted) }
