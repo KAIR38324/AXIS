@@ -344,8 +344,10 @@ pub(crate) fn catalog(s: &Store) -> Result<Value, Fault> {
         let mut item = json!({"id":row["id"],"name":row["name"]});
         if row["kind"] == "project" {
             item["icon"] = row["icon"].clone();
+            item["priority"] = row["priority"].clone();
             projects.push(item);
         } else {
+            item["projects"] = row["projects"].clone();
             sets.push(item);
         }
     }

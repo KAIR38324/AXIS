@@ -1,0 +1,37 @@
+.properties {margin-top:20px}
+.properties .day-title {margin-bottom:0}
+.properties .day-title h2 {font-size:15px}
+.property {display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;min-height:36px;gap:3px}
+.property>:first-child {justify-content:start;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:0}
+.property>div button {color:var(--muted);padding:5px}
+.property button[aria-pressed=true] {color:var(--violetDeep);background:var(--iris)}
+.property input[type=color],.personal-dialog input[type=color] {padding:0;width:28px;height:28px;border:none;cursor:pointer}
+.personal-dialog .switch-field {display:flex;align-items:center;min-height:32px}
+.project-icon {border:0;padding:0;margin:14px 0;min-width:0}
+.project-icon .presets {margin-bottom:12px}
+.project-icon .presets button {padding:5px 0}
+.project-icon>button,.crop button {padding:6px 10px;color:var(--violetDeep)}
+.crop {text-align:center}
+.crop canvas {display:block;border-radius:22px;cursor:move;touch-action:none;margin:12px auto;box-shadow:0 0 0 1px var(--border)}
+.crop label {display:flex;align-items:center;gap:10px;justify-content:center;color:var(--muted)}
+.crop input[type=range] {width:155px;accent-color:var(--violet);padding:0;margin:8px}
+.personal-dialog:has(.project-icon canvas) .form-actions .primary,.project-form:has(canvas) .form-actions .primary {display:none}
+.axis-menu:has([data-testid=reset-columns]) {overflow:auto;max-height:min(70vh,510px);width:205px}
+.axis-menu button[data-testid=reset-columns] {color:var(--violetDeep);border-top:1px solid var(--rule)}
+.axis-item .bucket-title {padding-left:14px;position:sticky;left:0;display:flex;align-items:center;gap:8px}
+.axis-item .bucket-title small {color:var(--muted)}
+.axis-item .bucket-title button {color:var(--body);font-size:13px;font-weight:600}
+.layout-fields {display:grid;gap:6px;grid-template-columns:1fr 1fr;margin:12px 0}
+.view-options h3 {font-size:14px;margin:14px 0 8px}
+.view-options details {margin:10px 0}
+.view-options summary {cursor:pointer;color:var(--muted)}
+.view-options .view-item {display:flex;gap:5px;align-items:center;padding:3px 0}
+.view-options .view-item>:first-child {flex:1;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left}
+.view-options .view-item input[type=number] {width:70px}
+.view-options .view-item small {color:var(--muted)}
+.view-options .form-actions {gap:4px;flex-wrap:wrap}
+.view-options .form-actions button {padding-inline:7px}
+.view-options select {min-width:0}
+.axis-values .table-project {display:inline-flex;max-width:100%;gap:5px;align-items:center;overflow:hidden;text-overflow:ellipsis}
+.axis-values .table-project img {flex:none}
+.project-art {flex:none}

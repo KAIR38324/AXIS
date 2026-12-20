@@ -1,5 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import { serial } from './axis'
+import {cell,groupedRows,type Bucket,type Column,type Layout} from './Table'
+import type {Field} from './Properties'
+import type {Project} from './TaskTree'
 import { Timeline, runway, useTimeline } from './Timeline'
 import { Scheduling, useSchedule } from './drag'
 import { BatchBar, Multi, useHierarchy, useSelection, type NewItem } from './Selection'
@@ -15,6 +18,7 @@ export const columns = [
 ]
 
 type Sheet = {
+  fields:Column[]; projects:Project[]; definitions:Field[]; buckets?:Bucket[]; layout:Layout
   inspect(id:string):void; links:boolean
   timeTools: React.RefObject<HTMLDivElement | null>; revision: number
   rows: Task[]; groups: Task[]; kind: string; label: string; preference: string; filtered: boolean
@@ -32,7 +36,7 @@ function preferences(key: string) {
 }
 
 export function Portfolio({ view }: { view: Data }): ReactElement {
-  const { rows, groups, kind, label, preference, filtered, selected, visible, select,
+  const { rows, groups, kind, label, preference, filtered, selected, fields, projects, definitions, buckets, layout, select,
     toggleColumns, focusTarget, consumeFocus, density, timeTools, revision } = view as Sheet
   const scroll = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState(() => preferences(preference))
@@ -60,11 +64,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     for (const row of [...groups, ...rows]) {
       if (filtered || (choices.get(row.id) ?? defaultOpen(row))) open.add(row.id)
     }
-    const lanes = visibleRows({ rows, partitions: groups }, open)
+    const lanes = buckets?.length ? groupedRows(buckets,rows,projects,definitions,choices) : visibleRows({ rows, partitions: groups }, open)
     const offsets = [0]
     for (const lane of lanes) offsets.push(offsets.at(-1)! + (isGroup(lane) ? group : line))
     return { lanes, offsets }
-  }, [rows, groups, choices, filtered, line, group])
+  }, [rows, groups, choices, filtered, line, group,buckets,projects,definitions])
 
   function remember(next: Map<string, boolean>) {
     setChoices(next)
@@ -120,8 +124,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const last = Math.min(lanes.length, position(top + height) + 3)
 
   const name = width < 550 ? 136 : width < 790 ? 150 : width < 980 ? 161 : width < 1120 ? 172 : 186
-  const other = columns.reduce((sum, c, i) => visible[i] ? sum + c.width : sum, 8)
-  const all = name + other <= Math.max(180, Math.floor(width * .59))
+  const other = fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
+  const all = layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
   const gantt = kind === 'gantt'
   const start = useMemo(() => rows.reduce<string | undefined>((min, row) => {
@@ -137,7 +141,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   useLayoutEffect(() => {
     setFieldOffset(fieldScroll.current?.scrollLeft ?? 0)
   }, [split, fieldWidth, other])
-  const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height,
+  const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height,scale:layout.scale,
     fixed: split ? name + fieldWidth : fixed, loose: all || split ? 0 : other, start })
   function connections() {
     const index=new Map(lanes.map((t,i)=>[t.id,i]))
@@ -173,9 +177,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         ...(!all && gantt && !split ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
       {summary ? <div className="phase-progress">
         {row.summary?.progress == null ? '—' : <><i><i style={{ width: progress(row) + '%' }} /></i>{progress(row)}%</>}
-      </div> : columns.map((c, i) => visible[i] &&
-        <div key={c.name} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }}>
-          {values ? values[i] ?? '—' : c.name}</div>)}
+    </div> : fields.map(c => c.visible &&
+      <div key={c.field} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }} title={c.name}>
+        {values && row ? c.index==null?cell(row,c,projects,rows):values[c.index] ?? '—' : c.name}</div>)}
     </div>
     if (!split) return cells
     return <div className="axis-field-window" style={{ left: name, width: fieldWidth }}
@@ -186,7 +190,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     </div>
   }
   function isGroup(row: Task) {
-    return row.kind === 'stage' || row.kind === 'project'
+    return row.kind === 'stage' || row.kind === 'project' || row.kind === 'bucket'
   }
   function markers(row: Lane) {
     return Array.from(row.nodes, ([day, items]) => {
@@ -213,6 +217,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const hierarchy = useHierarchy([...groups,...rows],revision,filtered,locate)
   const create = (view as Sheet).newItem
   function render(row?: Lane) {
+    if(row?.kind==='bucket')return <div key={row.id} role="row" className="axis-item axis-group">
+      <div className="bucket-title" style={{paddingLeft:14+row.level*18}}>
+        <button aria-expanded={row.expanded} onClick={()=>remember(new Map(choices).set(row.id,!row.expanded))}>
+          <Icon id={row.expanded?'down':'right'} size={14}/>{row.name}</button><small>{row.count}</small>
+      </div></div>
     const fields = fieldCells(row)
     const title = row?.name || row?.id
     const structural = row && isGroup(row)
@@ -220,7 +229,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const range = row?.summary?.range ?? [row?.start, row?.end]
     const span = [...new Set(range.filter(Boolean))].join(' – ') || '未排期'
     const percent = row?.summary?.progress ?? row?.progress
-    return <div role="row" key={row?.id ?? 'head'} data-task={row?.id} data-phase={row?.phase}
+    return <div role="row" key={row?String(row.groupKey??'')+row.id:'head'} data-task={row?.id} data-phase={row?.phase}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
       onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
@@ -242,7 +251,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
             {row.kind === 'stage' ? <svg width="17" height="16" viewBox="0 0 18 16" aria-hidden="true" className="phase-folder">
               <path fill="currentColor" opacity=".5" d="M.5 4Q.5 1 3 1h4l2 2h6q2.5 0 2.5 3v6H.5Z" />
               <rect x=".5" y="4.5" width="17" height="10" rx="2.5" fill="currentColor" />
-            </svg> : structural ? <Mark id="folder" size={19} /> :
+            </svg> : structural ? <Mark id={String(row.icon??'folder')} size={19} /> :
               milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
               progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}

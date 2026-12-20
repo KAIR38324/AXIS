@@ -8,6 +8,7 @@ import type { NewItem } from './Selection'
 
 type Day = { work: boolean; available: number | null }
 type Options = {
+  scale?:string
   sheet: RefObject<HTMLDivElement | null>; tools: RefObject<HTMLDivElement | null>
   revision: number; width: number; height: number; fixed: number; loose: number; start?: string
 }
@@ -15,11 +16,11 @@ type Options = {
 const middle = 32000
 export const runway = middle * 2
 
-export function useTimeline({ sheet, tools, revision, width, height, fixed, loose, start }: Options) {
+export function useTimeline({ sheet, tools, revision, width, height, fixed, loose, start,scale }: Options) {
   const [now, setNow] = useState(today)
   const [offset, setOffset] = useState(0)
   const [position, setPosition] = useState<Position>(() => ({
-    origin: start ? serial(start) - 2 : serial(now) - 7, step: scales.周,
+    origin: start ? serial(start) - 2 : serial(now) - 7, step: scales[scale as Scale]??scales.周,
   }))
   const previousWidth = useRef(0)
   // Only the distance travelled through the loose fields is bounded. The

@@ -6,13 +6,16 @@ import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, typ
 import { Preferences } from './Preferences'
 import { Today } from './Today'
 import { Details } from './Details'
+import { ProjectIcon,ProjectSettings } from './ProjectIcon'
 import { today } from './axis'
 import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import wordmark from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
 import './base.css'
 import './selection.css'
 
-import { Portfolio, columns } from './Portfolio'
+import { Table,columnList,viewArgs,type Layout,type Bucket } from './Table'
+import { useFields } from './Properties'
+import { ViewMenu } from './ViewMenu'
 import { QuickCreate, type NewItem } from './Selection'
 import { delta, progress, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
 
@@ -20,7 +23,6 @@ const views = { gantt: '甘特图', table: '任务表格', milestones: '里程�
 const icons = { gantt: 'chart', table: 'table', milestones: 'mile' } as const
 type View = keyof typeof views
 const densities = ['紧凑', '标准', '宽松']
-const presetNames = ['启航', '工作灯', '档案', '花期', '星环', '创作', '新芽', '目标', '寄送', '咖啡', '游戏', '方向']
 const running = (row: Task) => row.kind === 'task' && progress(row) > 0 && progress(row) < 100
 const unscheduled = (row: Task) => row.kind === 'task' && !(row.end || row.summary?.range?.[1])
 const filters = [
@@ -35,8 +37,9 @@ async function read(op: string, args: Args) {
   return data
 }
 
-function useWorkspace(project: string, kind: View, reload: number, bases: Choices, scope?: Scope) {
+function useWorkspace(project: string, kind: View, reload: number, bases: Choices, layout:Layout,scope?: Scope) {
   const [snapshot, setSnapshot] = useState<{
+    buckets:Bucket[]
     project: string; kind: View; scope?: Scope; versions: Catalog; projects: Project[]; sets: Project[]; groups: Task[]; rows: Task[]; revision: number
   }>()
   const [error, setError] = useState('')
@@ -52,7 +55,7 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
         }))
         const id = projects.find(p => p.id === project)?.id ?? projects[0]?.id
         const multi = project === '*'
-        const view = await read('view.read', { kind, compare: true, bases, color: { field: 'stage' }, portfolio: multi,
+        const view = await read('view.read', { ...viewArgs(layout), kind, compare: true, bases, portfolio: multi,
           ...(multi ? scope : { project: id }) })
         const rows = view.rows as Task[]
         colorStages(rows)
@@ -66,10 +69,10 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
         }
         const groups = multi ? (view.projects as string[]).map(id => ({
           id, project: id, kind: 'project', name: projects.find(p => p.id === id)?.name ?? id,
-          summary: totals[id],
+          summary: totals[id], icon:projects.find(p=>p.id===id)?.icon,
         })) : []
         if (version === current) {
-          setSnapshot({ project, kind, scope, versions: view.versions as Catalog, projects, sets: tree.sets as Project[], groups, rows, revision: Number(view.revision) })
+          setSnapshot({ project, kind, scope, buckets:view.groups as Bucket[],versions: view.versions as Catalog, projects, sets: tree.sets as Project[], groups, rows, revision: Number(view.revision) })
           setError('')
         }
       } catch {
@@ -79,10 +82,10 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
     const off = subscribe(refresh)
     void refresh()
     return () => { ++version; off() }
-  }, [project, kind, reload, bases, scope])
+  }, [project, kind, reload, bases, scope,layout])
   // Keep project navigation available while a different selection is loading.
   const current = snapshot?.project === project && snapshot.kind === kind && snapshot.scope === scope ? snapshot : undefined
-  return { versions: current?.versions, projects: snapshot?.projects, sets: snapshot?.sets, groups: current?.groups, rows: current?.rows, revision: current?.revision, error }
+  return { buckets:current?.buckets,versions: current?.versions, projects: snapshot?.projects, sets: snapshot?.sets, groups: current?.groups, rows: current?.rows, revision: current?.revision, error }
 }
 
 function ProjectForm({ revision, reload, retry, created }: {
@@ -131,9 +134,7 @@ function ProjectForm({ revision, reload, retry, created }: {
         <h2 id="create-title"><Mark id={icon} size={46} />新建项目</h2>
         <input autoFocus data-axis-draft="" placeholder="输入项目名称" aria-label="项目名称"
           value={name} disabled={saving} onChange={e => setName(e.target.value)} />
-        <div className="presets">{marks.map((id, i) =>
-          <button type="button" key={id} aria-pressed={id === icon} aria-label={presetNames[i]}
-            title={presetNames[i]} disabled={saving} onClick={() => setIcon(id)}><Mark id={id} size={32} /></button>)}</div>
+        <ProjectIcon icon={icon} select={setIcon} disabled={saving}/>
         {warning}
         {error && <p role="alert">{error} <button type="button" onClick={retry}>重新加载</button></p>}
         <div className="form-actions">
@@ -159,8 +160,11 @@ export function Shell(): ReactElement {
   const [scope, setScope] = useState<Scope>()
   const [focusTarget, setTarget] = useState<{ id: string }>()
   const comparison = useComparison()
-  const { versions, projects = [], sets = [], groups = [], rows = [], revision, error } =
-    useWorkspace(project, kind, reload, comparison.bases, scope)
+  const [layout,setLayout]=useState<Layout>({})
+  const [config,configure]=useState(false)
+  const [epoch,refreshView]=useState(0)
+  const { buckets,versions, projects = [], sets = [], groups = [], rows = [], revision, error } =
+    useWorkspace(project, kind, reload, comparison.bases, layout,scope)
   const active = project === '*' ? undefined : projects.find(p => p.id === project) ?? projects[0]
   const version = active && versions?.[active.id]?.find(v => v.base === comparison.bases[active.id])
   const baseLabel = active ? version?.name ?? '原始基线' :
@@ -171,10 +175,12 @@ export function Shell(): ReactElement {
   const [panel, setPanel] = useState(false)
   const [personal,setPersonal] = useState(false)
   const [details,inspect]=useState('')
+  const [settings,editProject]=useState<Project>()
   const [links,showLinks]=useState(false)
   const [focus, setFocus] = useState(false)
   const [density, setDensity] = useState(1)
-  const [visible, setVisible] = useState([true, true, true, false, false, false])
+  const definitions=useFields(active?[active.id]:groups.map(g=>g.id))
+  const fields=columnList(kind,definitions,layout)
   const [menu, setMenu] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(-1)
@@ -194,6 +200,7 @@ export function Shell(): ReactElement {
   const tasks = matches.filter(r => filters[filter]?.match(r) ?? true)
 
   function chooseProject(id: string) {
+    setLayout({})
     setPersonal(false)
     setScope(undefined)
     setTarget(undefined)
@@ -267,7 +274,18 @@ export function Shell(): ReactElement {
   const period = dates.length ? [...new Set([month(dates[0]), month(dates.at(-1)!)])].join(' – ') : '全部日期'
 
   const preference = JSON.stringify(['axis-fold', kind, active?.id ?? '*', scope])
-  const filtered = !!query || filter >= 0
+  const filtered = !!query || filter >= 0 || !!layout.group?.length || !!layout.sort?.length || !!layout.range || !!Object.keys(layout.where??{}).length
+  function applyView(next:Layout){
+    const view:View=next.kind==='milestones'||next.kind==='table'?next.kind:'gantt'
+    const nextScope=next.sets||next.projects?{sets:next.sets??[],projects:next.projects??[]}:undefined
+    const key=JSON.stringify(['axis-fold',view,next.project??'*',nextScope])
+    try{localStorage.setItem(key,JSON.stringify([...(next.collapsed??[]).map(id=>[id,false]),...(next.expanded??[]).map(id=>[id,true])]))}catch{/* temporary view */}
+    setProject(next.project??'*');setScope(nextScope);setKind(view);setLayout(next)
+    if(next.bases)for(const p of projects)comparison.compare(p.id,next.bases[p.id])
+    setFilter(next.filter??-1);setQuery(next.query??'');showLinks(!!next.links)
+    setDensity(next.density==='compact'?0:next.density==='large'?2:1)
+    configure(false);refreshView(n=>n+1)
+  }
   const shownProjects = new Set(tasks.map(t => t.project))
   return <Appearance.Provider value={comparison}><main data-axis-ready="" className="axis-shell" data-density={density}>
     {mobile && shown && <button aria-label="关闭导航" className="axis-scrim" onClick={() => setPanel(false)} />}
@@ -275,6 +293,7 @@ export function Shell(): ReactElement {
       <nav className="axis-rail" aria-label="项目">
         <div className="axis-brand"><img width={35} height={35} src={symbol} alt="AXIS" /></div>
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
+          onContextMenu={e=>{e.preventDefault();editProject(p)}}
           aria-pressed={!personal && p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
         <button className="axis-space overview" aria-label="全部项目" title="全部项目" aria-pressed={!personal && project === '*'}
           disabled={revision === undefined && projects.length === 0}
@@ -295,7 +314,7 @@ export function Shell(): ReactElement {
             <Icon id="calendar" size={18}/>我的一天</button>
           <h2>项目视图</h2>
           {(Object.keys(views) as View[]).map(key =>
-            <button key={key} aria-pressed={!personal && kind === key} onClick={() => { setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
+            <button key={key} aria-pressed={!personal && kind === key} onClick={() => { if(key!==kind)setLayout({});setPersonal(false);setKind(key); setPanel(false); setFilter(-1) }}>
               <Icon id={icons[key]} size={18} />{views[key]}</button>)}
           <h2>重点关注</h2>
           {filters.map((f, i) => <button className={f.icon} key={i} aria-pressed={filter === i}
@@ -323,10 +342,11 @@ export function Shell(): ReactElement {
       <header className="axis-top">
         {!shown && !focus && <button title="展开侧栏" aria-label="展开侧栏"
           onClick={() => mobile ? setPanel(true) : setCollapsed(false)}><Icon id="panel" /></button>}
-        {personal ? <Icon id="people"/> : active ? <Mark id={active.icon} size={26} /> : <Icon id="layers" />}
+        {personal ? <Icon id="people"/> : active ? <button aria-label="编辑项目" title="项目属性" onClick={()=>editProject(active)}><Mark id={active.icon} size={26} /></button> : <Icon id="layers" />}
         <strong title={personal?'个人工作区':active?.name}>{personal?'个人工作区':active?.name ?? '全部项目'}</strong>
         <span className="axis-slash">/</span>
         <h1>{personal?'我的一天':views[kind]}</h1>
+        {!personal&&<button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="down" size={14}/></button>}
         {projects.length ? <div className="quick-actions">
           <button className="primary" onClick={()=>newItem()} aria-label="新建任务" title="新建任务 (N)">
             <Icon id="add" /><span>新建任务</span></button>
@@ -367,13 +387,16 @@ export function Shell(): ReactElement {
           {menu === 'density' ? densities.map((title, i) =>
             <button key={title} aria-pressed={density === i} onClick={() => { setDensity(i); setMenu('') }}>
               {title}{density === i && <Icon id="check" />}</button>) :
-            columns.map((column, i) => <button key={column.name} aria-pressed={visible[i]}
-              onClick={() => setVisible(visible.map((v, k) => i === k ? !v : v))}>
-              {column.name}{visible[i] && <Icon id="check" />}</button>)}
+            <>{fields.map(column => <button key={column.field} aria-pressed={column.visible} data-testid={'hide-'+column.field}
+              onClick={() => setLayout({...layout,columns:fields.map(c=>c===column?{...c,visible:!c.visible}:c)})}>
+              {column.name}{column.visible && <Icon id="check" />}</button>)}
+              <button data-testid="reset-columns" onClick={()=>setLayout({...layout,columns:undefined,frozen:undefined})}>还原默认列</button></>}
         </div>}
       </div>}
       {error && <p role="alert">{error} <button onClick={retry}>重新加载</button></p>}
       <ProjectForm revision={revision} created={chooseProject} reload={reload} retry={retry} />
+      {settings&&<ProjectSettings project={settings} initial={marks[Math.max(0,projects.findIndex(p=>p.id===settings.id))%marks.length]}
+        revision={revision} close={()=>editProject(undefined)} inspect={()=>{inspect(settings.id);editProject(undefined)}}/>}
       {draft && <QuickCreate seed={draft} projects={active?[active]:projects.filter(p=>groups.some(g=>g.id===p.id))}
         rows={rows} revision={revision!} finish={(id,type)=>{
           create(undefined)
@@ -384,10 +407,13 @@ export function Shell(): ReactElement {
           }
         }}/>}
       {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
+      {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
+        layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
+          density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
       {personal?<Today day={today()} projects={projects} open={inspect}/>:revision === undefined ? <p className="empty">{!error && '正在读取本地项目…'}</p> :
         projects.length === 0 ? <p className="empty">还没有项目，点击「新建项目」开始。</p> :
-        <Portfolio key={preference} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
-          filtered, preference, kind, timeTools, revision, label: views[kind], visible, selected, select, focusTarget, density, newItem, inspect, links,
+      <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
+          filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
           consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">
         {revision !== undefined && <span>{tasks.length} 项任务</span>}

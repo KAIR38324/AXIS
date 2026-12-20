@@ -26,6 +26,27 @@ fn load(s: &Store, id: &str) -> Result<Value, Fault> {
     data.map(|x| serde_json::from_str(&x).map_err(|_| Fault::storage()))
         .unwrap_or(Ok(Value::Null))
 }
+pub(crate) fn list(s: &Store, c: &Context) -> Result<Value, Fault> {
+    let mut stmt = s.db.prepare("SELECT data FROM templates ORDER BY id")?;
+    let mut items = Vec::new();
+    for raw in stmt.query_map([], |row| row.get::<_, String>(0))? {
+        let t: Value = serde_json::from_str(&raw?).map_err(|_| Fault::storage())?;
+        if commit::require_all(c).is_err()
+            && (t["project"].is_null()
+                || commit::check_object(c, &json!({"projects":t["projects"]})).is_err())
+        {
+            continue;
+        }
+        let name = if t["kind"] == "field" {
+            &t["defs"][text(&t["source"])?]["name"]
+        } else {
+            &t["rows"][0]["name"]
+        };
+        items.push(json!({"id":t["id"],"kind":t["kind"],"name":name}));
+    }
+    Ok(json!({"items":items}))
+}
+
 pub(crate) fn authorize(s: &Store, c: &Context, req: &Value) -> Result<(), Fault> {
     if commit::require_all(c).is_ok() {
         return Ok(());

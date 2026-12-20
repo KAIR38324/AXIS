@@ -88,6 +88,10 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             commit::authorize(s, c, req, "read")?;
             views::command(s, c, req)
         }
+        Some("template.list") => {
+            commit::authorize(s, c, req, "read")?;
+            templates::list(s, c)
+        }
         Some("field.list" | "value.get" | "color.resolve") => {
             commit::authorize(s, c, req, "read")?;
             fields::fields(s, req)

@@ -22,6 +22,11 @@ fn f3() {
     assert_eq!(saved["external"], json!(["N"]));
     ok(&mut h, "rename", json!({"id":"E","name":"later"}));
     h.reopen();
+    let menu = ok(&mut h, "template.list", json!({}));
+    assert_eq!(
+        menu["items"][0],
+        json!({"id":"tpl","name":"E","kind":"task"})
+    );
     let q = json!({"id":"tpl","target":"B"});
     let x = h.call("template.apply", q.clone());
     let y = h.call("template.apply", q);

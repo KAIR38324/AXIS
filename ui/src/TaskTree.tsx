@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { Data } from './bridge'
+import {Mark} from './Marks'
 
-export type Project = { id: string; name: string; icon: string }
+export type Project = { id: string; name: string; icon: string;priority?:string;projects?:string[] }
 export type Scope = { projects: string[]; sets: string[] }
 export type Task = Data & {
   id: string; name: string; project: string; kind: string; parent?: string; depth?: number
@@ -73,7 +74,7 @@ export function ProjectPicker({ projects, sets, scope, apply }: {
       {(key === 'sets' ? sets : projects).map(p => <label key={p.id}>
         <input type="checkbox" name={key} value={p.id} defaultChecked={scope?.[key].includes(p.id)}
           onChange={event => { event.target.form!.querySelector<HTMLInputElement>('[name=all]')!.checked = false }} />
-        {p.name || p.id}
+          {key==='projects'&&<Mark id={p.icon} size={18}/>}{p.name || p.id}
       </label>)}
     </fieldset>)}
     <button type="submit">应用组合</button>

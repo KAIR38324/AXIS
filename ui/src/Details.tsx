@@ -6,6 +6,7 @@ import type {Task,Project} from './TaskTree'
 import type {Choices} from './Baselines'
 import './details.css'
 import {Editor} from './Editor'
+import {Properties} from './Properties'
 import {flush} from './SaveQueue'
 
 type Row=Task & {minutes?:number;actualEnd?:string;completed?:boolean;dependencies?:string[];bind?:string;
@@ -201,6 +202,7 @@ export function Details({id,projects=[],bases,close}:Props):ReactElement {
       <dl><Plan {...data} save={save}/>
         <Relations row={row} tree={data.tree} save={save} jump={jump} projects={projects}/>
       </dl>
+      <Properties id={row.id} project={row.project??row.id} kind={row.kind}/>
       <section className="detail-log">
         <h2>工作日志</h2>
         <form onSubmit={e=>{

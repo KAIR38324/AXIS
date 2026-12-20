@@ -170,6 +170,7 @@ const art = {
 export const marks = Object.keys(art)
 
 export function Mark({ id, size }: { id: string; size: number }): ReactElement {
+  if(id?.startsWith('data:image/webp;base64,'))return <img className="project-art" src={id} alt="" width={size} height={size}/>
   const key = Object.hasOwn(art, id) ? id as keyof typeof art : 'launch'
   return <svg className={'project-art ' + key + (size < 30 ? ' small' : '')} width={size}
               height={size} aria-hidden="true" viewBox="0 0 64 64">{art[key]}</svg>
