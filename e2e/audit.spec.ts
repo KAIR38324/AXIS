@@ -96,6 +96,29 @@ test('Ctrl+Enter saves the active detail without completing the task',async({pag
   expect((await w.call('get',{id:'T2'})).completed).not.toBe(true)
 })
 
+test('closing a drawer leaves no readable task content or focusable form copy',async({page,w})=>{
+  await w.open('gantt')
+  const opener=page.getByTestId('row-T2').locator('.task-name')
+  await opener.click()
+  await expect(page.getByLabel('追加记录')).toBeVisible()
+  const samples=await page.evaluate(async()=>{
+    const closed=new Promise<boolean>(resolve=>{
+      const watch=new MutationObserver(records=>{
+        for(const r of records)for(const n of Array.from(r.addedNodes)){
+          if(!(n instanceof HTMLElement) || !n.hasAttribute('data-exiting'))continue
+          watch.disconnect()
+          resolve(n.inert && !n.textContent && !n.querySelector('input,button,textarea,select,[contenteditable]'))
+        }
+      })
+      watch.observe(document.body,{subtree:true,childList:true})
+    })
+    document.querySelector<HTMLButtonElement>('button[aria-label="关闭详情"]')!.click()
+    return closed
+  })
+  expect(samples).toBe(true)
+  await expect(opener).toBeFocused()
+})
+
 test('narrow project icon, switcher and daily navigation stay usable',async({page,w},info)=>{
   await page.setViewportSize({width:390,height:844})
   await w.open('gantt')

@@ -10,32 +10,24 @@ function clearExit(){
   departing=undefined
 }
 
-// React removes conditional layers immediately. Keep a short, inert visual
-// copy only. It must never compete for focus, form submission or accessibility.
+// Animate only the shell. A dismissed layer must never leave a second copy
+// of task content, attachment URLs or form values in the document.
 function leave(el:HTMLElement){
-  if(!el.isConnected || reduced() || !el.offsetWidth || el.querySelector('input[type=password], [data-secret]'))return
+  if(!el.isConnected || reduced() || !el.offsetWidth)return
   clearExit()
   const box=el.getBoundingClientRect()
   const drawer=el.classList.contains('details')
   const copy=document.createElement('div')
-  copy.className=el.className
   copy.inert=true
   copy.setAttribute('aria-hidden','true')
   copy.dataset.exiting=''
   const style=getComputedStyle(el)
   Object.assign(copy.style,{position:'fixed',left:box.left+'px',top:box.top+'px',margin:0,
-    width:box.width+'px',height:box.height+'px',display:style.display,flexDirection:style.flexDirection,
-    background:style.background,opacity:style.opacity,zIndex:90,animation:'none',overflow:'hidden'})
-  for(const node of Array.from(el.childNodes))copy.append(node.cloneNode(true))
-  for(const child of Array.from(copy.querySelectorAll('[id],[data-testid],[name],[autofocus],[form]'))){
-    for(const key of ['id','data-testid','name','autofocus','form'])child.removeAttribute(key)
-  }
+    width:box.width+'px',height:box.height+'px',border:style.border,borderRadius:style.borderRadius,
+    backgroundColor:style.backgroundColor,boxShadow:style.boxShadow,opacity:Number(style.opacity)*.65,zIndex:90})
   const host=el.parentElement?.closest('dialog[open]')??document.body
   host.append(copy)
   departing=copy
-  copy.scrollTop=el.scrollTop
-  const scroll=copy.querySelector('.detail-scroll')
-  if(scroll)scroll.scrollTop=el.querySelector('.detail-scroll')?.scrollTop??0
   const a=copy.animate([{}, {opacity:0,translate:drawer?'24px 0':'0 5px'}],{duration:145,easing:ease})
   a.oncancel=a.onfinish=()=>{copy.remove();if(departing===copy)departing=undefined}
 }
