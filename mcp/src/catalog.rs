@@ -48,7 +48,7 @@ tools![
  ("tree_move","tree.move",Write,"write","任务与阶段","排序或改父级","id parent ?before"),
  ("move_preview","move.preview",Read,"read","任务与阶段","预览跨项目移动","id target"),
  ("move_commit","move.commit",Write,"write","任务与阶段","按预览移动","id target confirm"),
- ("batch","batch",Write,"write","任务与阶段","原子批量操作_每步含核心op与平铺参数","ops"),
+ ("batch","batch",Write,"write","任务与阶段","批量编辑或新建任务等，任一步失败整批回滚。多个任务统一改期用 shift 的 ids，独立改期用 resize，依赖用 dependency_set","ops"),
  ("trash","trash",Write,"write","任务与阶段","移入回收站","id"),
  ("restore","restore",Write,"write","任务与阶段","从回收站恢复","id"),
  ("preview","preview",Read,"read","日期和关系","预览改期","?id ?ids ?action ?days ?start ?end"),
@@ -63,7 +63,7 @@ tools![
  ("node_detach","node.detach",Write,"write","日期和关系","取消绑定","id"),
  ("node_move","node.move",Write,"write","日期和关系","移动里程碑","id date"),
  ("node_edit","node.edit",Write,"write","日期和关系","编辑里程碑","id name"),
- ("dependency_set","dependency.set",Write,"write","日期和关系","设置依赖","id target ?enabled"),
+ ("dependency_set","dependency.set",Write,"write","日期和关系","id 为后续任务，target 为前置任务。enabled 为 false 时解除这条依赖，不改排期","id target ?enabled"),
  ("compare","compare",Read,"read","计划快照","按任务或里程碑 ID 比较日期。省略 base 时使用原始基线，delta 为结束日期偏差天数","id ?base"),
  ("freeze","freeze",Write,"baseline","计划快照","为尚无原始基线的旧项目冻结计划。首次排期已自动记录，无需再次冻结","project ?base"),
  ("snapshot","snapshot",Write,"baseline","计划快照","保存独立的命名快照，保留原始基线。省略 base 时由 AXIS 分配快照 ID","project ?base name"),
@@ -95,7 +95,7 @@ tools![
  ("value_get","value.get",Read,"read","字段和视图","读取属性","id field"),
  ("color_resolve","color.resolve",Read,"read","字段和视图","解析颜色","id field ?colors"),
  ("view_list","view.list",Read,"read","字段和视图","已存视图",""),
- ("view_read","view.read",Read,"read","字段和视图","读取视图。设 compare 为 true 可获取原始基线、偏差和项目快照列表","?id ?project ?projects ?kind ?where ?group ?columns ?date ?compare ?bases"),
+ ("view_read","view.read",Read,"read","字段和视图","读取视图。设 compare 为 true 可获取原始基线、偏差和项目快照列表。relations 为 true 时返回有权查看的前置和后续任务","?id ?project ?projects ?kind ?where ?group ?columns ?date ?compare ?bases ?relations"),
  ("field_define","field.define",Write,"structure","字段和视图","定义属性","name type inherit ?project ?options"),
  ("field_edit","field.edit",Write,"structure","字段和视图","编辑字段选项","field ?name ?options ?inherit"),
  ("field_archive","field.archive",Write,"structure","字段和视图","停用字段","field"),
@@ -162,7 +162,7 @@ impl Tool {
         );
         (!global || all(ctx)) && self.scope.split('+').all(|k| has(ctx, k))
     }
-    fn schema(&self) -> Value {
+    fn schema(&self, ctx: &Context) -> Value {
         let mut properties = json!({});
         let mut required = vec![];
         for key in self.fields.split_whitespace() {
@@ -171,7 +171,21 @@ impl Tool {
                 required.push(k)
             }
             properties[k] = match k {
-                "compare" => json!({"type":"boolean"}),
+                "compare" | "relations" => json!({"type":"boolean"}),
+                "ops" if self.op == "batch" => {
+                    let allowed: Vec<_> = TOOLS
+                        .iter()
+                        .filter(|t| {
+                            t.kind == Write
+                                && t.allowed(ctx)
+                                && axis_core::commit::BATCH_OPS.contains(&t.op)
+                        })
+                        .map(|t| t.op)
+                        .collect();
+                    json!({"type":"array","minItems":1,
+                        "description":"每步使用点号操作名和平铺参数，例如 [{\"op\":\"task.edit\",\"id\":\"A\",\"progress\":50},{\"op\":\"task.edit\",\"id\":\"B\",\"owner\":\"小林\"}]。只在外层传 key 和 revision。",
+                        "items":{"type":"object","required":["op"],"properties":{"op":{"type":"string","enum":allowed}}}})
+                }
                 "bases" => json!({"type":"object","additionalProperties":{"type":"string"},
                     "description":"compare 为 true 时按项目 ID 指定快照 ID，未指定的项目使用原始基线"}),
                 "count" if matches!(self.op, "agenda" | "outline.get") => {
@@ -228,6 +242,6 @@ pub fn catalog(ctx: &Context) -> Vec<Value> {
     TOOLS
         .iter()
         .filter(|t| t.allowed(ctx))
-        .map(Tool::schema)
+        .map(|t| t.schema(ctx))
         .collect()
 }

@@ -8,6 +8,9 @@ export type Task = Data & {
   id: string; name: string; project: string; kind: string; parent?: string; depth?: number
   phase?: number; paint?: CSSProperties; baseline?: { start?: string; end?: string }
   progress?: number; start?: string; end?: string; owner?: string; delta?: number; actualDelta?: number
+  dependencies?: string[]
+  predecessors?: {id:string;name:string}[]
+  successors?: {id:string;name:string}[]
   summary?: { range?: [string, string]; progress: number | null; hasTaskChildren?: boolean }
 }
 export type Lane = Task & {

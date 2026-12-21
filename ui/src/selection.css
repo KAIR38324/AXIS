@@ -23,6 +23,8 @@
 .axis-item .axis-name .row-select:hover .select-check { display:grid }
 .axis-item .axis-name .row-select[aria-pressed=true] .select-check { display:grid; color:white; border-color:var(--violet); background:var(--violet) }
 .axis-item .task-name { height:100%; text-align:left; flex:1; min-width:0; white-space:nowrap }
+.axis-item .task-name>span {display:block;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.axis-item .task-name .dep-summary {font-size:11px;font-weight:400;line-height:14px;color:var(--muted)}
 .axis-item .task-name[data-insert=inside] { background:var(--iris) !important; outline:1px solid var(--violet); outline-offset:-2px }
 .axis-item .task-name[data-insert=before] { box-shadow:inset 0 2px var(--violet) }
 .axis-item .task-name[data-insert=after] { box-shadow:inset 0 -2px var(--violet) }

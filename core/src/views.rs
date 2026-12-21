@@ -502,6 +502,9 @@ fn read(s: &Store, r: &Value, v: Value, selected: Value) -> Result<Value, Fault>
             .as_object()
             .is_none_or(|filters| filters.iter().all(|(k, w)| matches_value(value(row, k), w)))
     });
+    if r["args"]["relations"] == true {
+        crate::links::annotate_dependencies(s, &mut rows, &r["allowed"])?;
+    }
     let versions = if r["args"]["compare"] == true
         && matches!(
             v["kind"].as_str().unwrap_or("gantt"),

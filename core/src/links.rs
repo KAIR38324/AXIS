@@ -14,6 +14,63 @@ fn live(s: &Store, id: &Value, kind: &str) -> Result<Value, Fault> {
     }
     Ok(row)
 }
+// Keep a single stored B.dependencies = [A]. Resolve both ends for the
+// current rows, even when the other task is filtered out or in another project.
+pub(crate) fn annotate_dependencies(
+    s: &Store,
+    rows: &mut [Value],
+    allowed: &Value,
+) -> Result<(), Fault> {
+    let allowed = allowed.as_array().ok_or_else(Fault::invalid)?;
+    let all = allowed.iter().any(|id| id == "*");
+    let indices: std::collections::HashMap<String, usize> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r["kind"] == "task")
+        .filter_map(|(i, r)| Some((r["id"].as_str()?.to_owned(), i)))
+        .collect();
+    if indices.is_empty() {
+        return Ok(());
+    }
+    let mut q = s.db.prepare(
+        "SELECT a.id,a.data->>'name',ap.id,b.id,b.data->>'name',bp.id
+         FROM objects b JOIN json_each(b.data,'$.dependencies') d
+         JOIN objects a ON a.id=d.value
+         JOIN objects ap ON ap.id=a.data->>'project'
+         JOIN objects bp ON bp.id=b.data->>'project'
+         WHERE b.data->>'kind'='task' AND a.data->>'kind'='task'
+         AND a.data->>'deleted' IS NOT 1 AND b.data->>'deleted' IS NOT 1
+         AND a.data->>'archived' IS NOT 1 AND b.data->>'archived' IS NOT 1
+         AND ap.data->>'deleted' IS NOT 1 AND bp.data->>'deleted' IS NOT 1
+         AND ap.data->>'archived' IS NOT 1 AND bp.data->>'archived' IS NOT 1",
+    )?;
+    let mut edges = q.query([])?;
+    while let Some(edge) = edges.next()? {
+        let a: String = edge.get(0)?;
+        let b: String = edge.get(3)?;
+        if !all {
+            let from: String = edge.get(2)?;
+            let to: String = edge.get(5)?;
+            if !allowed.iter().any(|p| p == &from) || !allowed.iter().any(|p| p == &to) {
+                continue;
+            }
+        }
+        for (id, field, peer, col) in [(&a, "successors", &b, 4), (&b, "predecessors", &a, 1)] {
+            if let Some(&i) = indices.get(id) {
+                let name: Option<String> = edge.get(col)?;
+                let list = &mut rows[i][field];
+                if list.is_null() {
+                    *list = json!([]);
+                }
+                list.as_array_mut()
+                    .ok_or_else(Fault::storage)?
+                    .push(json!({"id":peer,"name":name.as_deref().unwrap_or(peer)}));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn view(mut row: Value) -> Value {
     row["date"] = row["end"].clone();
     row["days"] = json!(0);

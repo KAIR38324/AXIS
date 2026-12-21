@@ -33,6 +33,31 @@ fn schema_exposes_defaults_and_project_snapshot_selection() {
     let view = &tools["view_read"]["inputSchema"]["properties"];
     assert_eq!(view["compare"]["type"], "boolean");
     assert_eq!(view["bases"]["type"], "object");
+    assert_eq!(view["relations"]["type"], "boolean");
+    let ops =
+        tools["batch"]["inputSchema"]["properties"]["ops"]["items"]["properties"]["op"]["enum"]
+            .as_array()
+            .unwrap();
+    for op in ["task.edit", "task.create", "snapshot"] {
+        assert!(ops.contains(&json!(op)));
+    }
+    for op in ["project.create", "resize", "dependency.set"] {
+        assert!(!ops.contains(&json!(op)));
+    }
+    c.grant(json!(["B"]), json!(["read", "write"]));
+    let reply = c.wire(json!({"jsonrpc":"2.0","method":"tools/list","id":2}));
+    let batch = reply["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "batch")
+        .unwrap();
+    assert!(
+        !batch["inputSchema"]["properties"]["ops"]["items"]["properties"]["op"]["enum"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("snapshot"))
+    );
 }
 
 #[test]

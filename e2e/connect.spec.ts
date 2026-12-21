@@ -226,3 +226,42 @@ for (const origin of ['row','tail'])test('draw '+origin+' dependency, cancel, pe
   await page.getByRole('button',{name:'项目总览',exact:true}).click()
   await expect(path).toHaveCount(1)
 })
+
+for(const origin of ['row','tail']) test('Ctrl reconnect removes only the chosen dependency from both rows via '+origin,async({page,w},info)=>{
+  await page.setViewportSize({width:1440,height:900})
+  await w.open('gantt')
+  const name=(id:string)=>page.getByTestId('row-'+id).locator('.task-name')
+  const source=page.getByTestId('link-'+origin+'-T2')
+  const link=page.locator('path[data-from="T2"][data-to="DONE"]')
+  const read=()=>w.call('get',{id:'DONE'})
+  const before=await read()
+  async function connect(ctrl=false,cancel=false){
+    if(ctrl)await page.keyboard.down('Control')
+    try{
+      await name('T2').hover()
+      await source.hover()
+      await page.mouse.down()
+      const b=(await page.getByTestId('bar-DONE').boundingBox())!
+      await page.mouse.move(b.x+2,b.y+b.height/2,{steps:3})
+      if(ctrl)await expect(page.getByRole('status').filter({hasText:'松开解除依赖'})).toBeVisible()
+      if(cancel)await page.keyboard.press('Escape')
+      await page.mouse.up()
+    }finally{if(ctrl)await page.keyboard.up('Control')}
+  }
+  await connect()
+  await expect(link).toHaveCount(1)
+  await expect(name('T2')).toContainText('后续 DONE')
+  await expect(name('DONE')).toContainText('前置 设备选型')
+  if(origin==='row')await page.screenshot({path:info.outputPath('dependencies.png'),animations:'disabled'})
+  const revision=(await read()).revision
+  await connect()
+  await connect(true,true)
+  expect((await read()).revision).toEqual(revision)
+  await connect(true)
+  await expect(link).toHaveCount(0)
+  await expect(name('T2')).not.toContainText('后续 DONE')
+  await expect(name('DONE')).not.toContainText('前置 设备选型')
+  const after=await read()
+  expect(after.dependencies).not.toContain('T2')
+  expect(after.end).toBe(before.end)
+})

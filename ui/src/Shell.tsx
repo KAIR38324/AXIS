@@ -67,7 +67,7 @@ function useWorkspace(project: string, kind: View, reload: number, bases: Choice
         }))
         const id = projects.find(p => p.id === project)?.id ?? projects[0]?.id
         const multi = project === '*'
-        const view = await read('view.read', { ...viewArgs(layout), kind, compare: true, bases, portfolio: multi,
+        const view = await read('view.read', { ...viewArgs(layout), kind, compare: true, relations: true, bases, portfolio: multi,
           ...(multi ? scope : { project: id }) })
         if(current!==version)return
         if(cached && Number(view.revision)!==cached.revision)return refresh()

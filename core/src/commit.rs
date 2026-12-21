@@ -236,7 +236,10 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
         );
     }
     let history = change.get("target").is_some();
-    if let Some(ds) = change.get_mut("outlineDeltas").and_then(Value::as_array_mut) {
+    if let Some(ds) = change
+        .get_mut("outlineDeltas")
+        .and_then(Value::as_array_mut)
+    {
         for d in ds {
             crate::outline::stage(s, c, d, history)?;
         }
@@ -244,6 +247,27 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
     crate::timer::stage(s, &change)?;
     Ok(change)
 }
+
+/// The dispatcher and MCP discovery must agree on supported atomic steps.
+pub const BATCH_OPS: &[&str] = &[
+    "rename",
+    "tree.move",
+    "project.create",
+    "project.edit",
+    "stage.create",
+    "stage.edit",
+    "task.create",
+    "task.edit",
+    "set.create",
+    "set.edit",
+    "freeze",
+    "snapshot",
+    "archive",
+    "unarchive",
+    "trash",
+    "restore",
+    "supplement",
+];
 
 fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
     if req["op"] != "batch" {
@@ -266,28 +290,7 @@ fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
                 .as_object_mut()
                 .and_then(|a| a.remove("op"))
                 .ok_or_else(Fault::invalid)?;
-            if !matches!(
-                op.as_str(),
-                Some(
-                    "rename"
-                        | "tree.move"
-                        | "project.create"
-                        | "project.edit"
-                        | "stage.create"
-                        | "stage.edit"
-                        | "task.create"
-                        | "task.edit"
-                        | "set.create"
-                        | "set.edit"
-                        | "freeze"
-                        | "snapshot"
-                        | "archive"
-                        | "unarchive"
-                        | "trash"
-                        | "restore"
-                        | "supplement"
-                )
-            ) {
+            if !op.as_str().is_some_and(|op| BATCH_OPS.contains(&op)) {
                 return Err(Fault::invalid());
             }
             Ok(json!({"op":op,"args":args}))

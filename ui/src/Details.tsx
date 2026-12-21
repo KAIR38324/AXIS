@@ -94,16 +94,26 @@ function Relations({row,tree,save,jump,projects}:{row:Row;tree:Row[];save:Save;j
   const label=(t:Row)=> (projects.find(p=>p.id===t.project)?.name??t.project)+' / '+t.name
   if(!task&&row.kind!=='milestone')return null
   const bound=tree.find(t=>t.id===row.bind)
-  return task?<><dt>依赖任务</dt><dd>
-    {row.dependencies?.map(target=>{
-      const t=tree.find(r=>r.id===target)
-      return <div className="task-link" key={target}><button disabled={!t} data-testid={'jump-'+target}
-        onClick={()=>jump(target)}>{t?label(t):'目标不可用'}</button>
-        <button aria-label="移除依赖" onClick={()=>void save('dependency.set',{target,enabled:false})}><Icon id="close" size={14}/></button></div>
-    })}
+  function link(id:string,peer:Row|undefined,outgoing:boolean){
+    const unlink=()=>void save('dependency.set',{id:outgoing?id:row.id,target:outgoing?row.id:id,enabled:false})
+    const title=peer?label(peer):'目标不可用'
+    return <div className="task-link" key={id}>
+      <button disabled={!peer} data-testid={(outgoing?'next-':'jump-')+id} title={title+' · 按住 Ctrl 点击解除依赖'}
+        onClick={e=>e.ctrlKey?unlink():jump(id)}>{title}</button>
+      <button aria-label={'解除'+(outgoing?'后续':'前置')+'依赖 '+(peer?.name??id)} onClick={unlink}>解除</button>
+    </div>
+  }
+  return task?<><dt>前置任务</dt><dd>
+    {row.dependencies?.map(id=>link(id,tree.find(t=>t.id===id),false))}
     <select aria-label="选择依赖任务" value="" onChange={e=>void save('dependency.set',{target:e.target.value})}>
-      <option value="" disabled>添加依赖…</option>
+      <option value="" disabled>添加前置任务…</option>
       {options.filter(t=>!row.dependencies?.includes(t.id)).map(t=><option key={t.id} value={t.id}>{label(t)}</option>)}
+    </select>
+  </dd><dt>后续任务</dt><dd>
+    {options.filter(t=>t.dependencies?.includes(row.id)).map(t=>link(t.id,t,true))}
+    <select aria-label="选择后续任务" value="" onChange={e=>void save('dependency.set',{id:e.target.value,target:row.id})}>
+      <option value="" disabled>添加后续任务…</option>
+      {options.filter(t=>!t.dependencies?.includes(row.id)).map(t=><option key={t.id} value={t.id}>{label(t)}</option>)}
     </select>
   </dd></>:<><dt>节点绑定</dt><dd>
     <select aria-label="绑定到任务" value={row.bind??''} onChange={e=>void save('node.bind',{target:e.target.value,edge:row.edge??'end'})}>

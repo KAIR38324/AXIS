@@ -11,7 +11,7 @@ import type { Data } from './bridge'
 import { Icon, Mark } from './Marks'
 import {ease,reduced} from './Interaction'
 import { Deviation } from './PlanBar'
-import { route, useDependencies } from './Dependencies'
+import { relationText, route, useDependencies } from './Dependencies'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
 
 export const columns = [
@@ -272,6 +272,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </div></div>
     const fields = fieldCells(row)
     const title = row?.name || row?.id
+    const links = row && relationText(row)
     const structural = row && isGroup(row)
     const milestone = row?.kind === 'milestone'
     const range = row?.summary?.range ?? [row?.start, row?.end]
@@ -307,8 +308,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}
             <i className="select-check"><Icon id="check" size={12}/></i>
             </button>
-            <button className="task-name" title={title} onClick={()=> (view as Sheet).inspect(row.id)}
-              {...hierarchy.handles(row)}>{title}</button>
+            <button className="task-name" aria-label={title} title={links?title+'\n'+relationText(row,true):title}
+              onClick={()=> (view as Sheet).inspect(row.id)} {...hierarchy.handles(row)}>
+              {links?<><span>{title}</span><span className="dep-summary">{links}</span></>:title}
+            </button>
             {structural && <small>{row.workCount ?? row.count}</small>}
             {gantt && dependency.port(row,'row',grid)}
           </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}

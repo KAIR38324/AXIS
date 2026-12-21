@@ -26,6 +26,9 @@
 .details .detail-dates button:hover {background:var(--iris);color:var(--violetDeep)}
 .detail-dates input {width:50%;min-width:132px}
 .details dd button,.detail-log form button {color:var(--violetDeep);background:var(--iris)}
+.details .task-link {margin:3px 0}
+.details .task-link button:last-child {background:transparent;color:var(--muted);flex:none}
+.details .task-link button:last-child:hover {color:#b5363c;background:#fff1ef}
 .detail-log {margin-top:16px; padding-top:16px; border-top:1px solid var(--rule)}
 .detail-log h2 {font-size:15px; margin-bottom:12px}
 .detail-log form {padding:6px; border-radius:10px;border:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between}
