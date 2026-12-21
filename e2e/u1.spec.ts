@@ -85,6 +85,8 @@ test('density and narrow navigation', async ({ page, w }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByTestId('fixed-head')).toHaveCSS('width', '136px')
   await page.reload()
+  await expect(page.getByRole('main',{name:'开始'})).toBeVisible()
+  await page.getByRole('button',{name:'项目总览',exact:true}).click()
   await expect(page.getByRole('heading', { name: '甘特图' })).toBeVisible()
   await expect(page.getByRole('button',{name:'切换项目'})).toHaveText('总览')
   await page.getByRole('button',{name:'展开侧栏'}).click()

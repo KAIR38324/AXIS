@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 
 test('overview cannot move under the pointer while the project rail loads', async ({ page, w }) => {
   const gate = w.hold('view.read')
-  const overview = page.getByRole('button', { name: '全部项目' })
+  const overview = page.getByRole('button', { name: '项目总览',exact:true })
   try {
     await page.goto('/')
     await gate.pending

@@ -165,7 +165,16 @@ pub fn act(app: &AppHandle, action: &str) {
                     act(app, "reopen");
                 }
             }
-            Ok(_) if action == "reopen" => show(app),
+            Ok(_) if action == "reopen" => {
+                // Only explicit tray/shortcut activation lands on Start. A normal
+                // window restore or a targeted MCP navigation keeps its destination.
+                let _ = app.emit_to(
+                    "main",
+                    "axis-change",
+                    serde_json::json!({"opId":"navigate","target":{"view":"start"}}),
+                );
+                show(app);
+            }
             Ok(_) => (),
             Err(e) if e.code == "CLOSED" => (),
             Err(e) => {

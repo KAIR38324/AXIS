@@ -99,6 +99,9 @@ export const test = base.extend<{ w: Workspace; blank:boolean }, { driver: strin
         async open(view) {
           await page.goto('/')
           await expect(page.locator('[data-axis-ready]')).toBeVisible()
+          await expect(page.getByRole('main',{name:'开始'})).toBeVisible()
+          if(view==='start')return
+          await page.getByRole('button',{name:'项目总览',exact:true}).click()
           if(view==='overview')return
           if(view!=='mixTree'){
             await page.getByRole('button',{name:'切换项目',exact:true}).click()

@@ -115,6 +115,8 @@ try {
   Open-AxisWindow $proc
   $null=Get-AxisControl '隔离首启'
   $report.reopened=$true
+  Invoke-AxisButton '项目总览'
+  $null=Get-AxisControl '切换项目'
   . (Join-Path $PSScriptRoot 'widths.ps1')
   Test-AxisWidths
   foreach($view in '任务表格','里程碑','甘特图','我的一天'){
@@ -136,6 +138,7 @@ try {
     if(!$duplicate.WaitForExit(10000) -or $duplicate.ExitCode){throw 'Duplicate launch failed'}
   } finally {if(!$duplicate.HasExited){$duplicate.Kill()}}
   Open-AxisWindow $proc
+  Invoke-AxisButton '我的一天'
   Invoke-AxisButton '停止计时 计时检查'
   $null=Get-AxisControl '开始计时 计时检查'
   $report.writers=@(Get-Process -Name axis-desktop | Where-Object Path -eq $Exe).Count

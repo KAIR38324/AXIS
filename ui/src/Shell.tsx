@@ -6,6 +6,7 @@ import { colorStages } from './PlanBar'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
 import { Approval } from './Approval'
+import { StartPage } from './StartPage'
 import { Today, useOpeningDay } from './Today'
 import { LoadingRows, SelectionMarker, WorkspaceFrame } from './WorkspaceMotion'
 import { Details } from './Details'
@@ -202,8 +203,7 @@ export function Shell(): ReactElement {
     try{localStorage.setItem('axis-show-dependencies',enabled?'1':'0')}catch{/* session only */}
   }
   const [demoBusy,setDemoBusy]=useState(false)
-  const startPage=useRef<HTMLDialogElement>(null)
-  const hasExample=['样机交付演练','工作室改造','作品集上线'].every(n=>projects.some(p=>p.name===n))
+  const [home,setHome]=useState(true)
   const [demoError,setDemoError]=useState('')
   async function importDemo(){
     if(demoBusy || revision===undefined)return
@@ -212,8 +212,7 @@ export function Shell(): ReactElement {
     setMenu('')
     try{
       await read('demo.import',{revision})
-      chooseProject('*')
-      setKind('gantt')
+      enterProject('*')
       refreshView(n=>n+1)
       showLinks(true)
       notifySaved('已导入 3 个示范项目，今日安排可在「我的一天」查看')
@@ -254,8 +253,24 @@ export function Shell(): ReactElement {
     select('')
     setPanel(false)
   }
+  function enterProject(id:string) {
+    chooseProject(id)
+    setKind('gantt')
+    setHome(false)
+  }
+  function openStart() {
+    // A second launch must not discard an in-progress form or editor.
+    if(document.querySelector('dialog[open], [contenteditable="true"]:focus'))return
+    chooseProject('*')
+    setKind('gantt')
+    setFocus(false)
+    setDemoError('')
+    setHome(true)
+  }
   useEffect(() => onNavigate(target => {
     if (!Object.keys(target).length) return
+    if(target.view==='start'){openStart();return}
+    setHome(false)
     const date = typeof target.date === 'string' ? target.date : undefined
     const id = typeof target.id === 'string' ? target.id : ''
     if (target.view === 'day') {
@@ -279,7 +294,7 @@ export function Shell(): ReactElement {
       if (innerWidth > 900) setPanel(false)
     }
     function onKey(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      if (home || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
         if (menu) {
           document.querySelector<HTMLElement>('.axis-work [aria-haspopup][aria-expanded=true]')?.focus({preventScroll:true})
@@ -318,7 +333,7 @@ export function Shell(): ReactElement {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', dismiss)
     }
-  }, [menu, mobile, panel, focus, selected, revision, project, kind, scope])
+  }, [home, menu, mobile, panel, focus, selected, revision, project, kind, scope])
 
   function locate() {
     const target = tasks.find(t => t.id === selected) ?? tasks.find(running) ?? tasks[0]
@@ -346,12 +361,18 @@ export function Shell(): ReactElement {
     configure(false);refreshView(n=>n+1)
   }
   const shownProjects = new Set(tasks.map(t => t.project))
+  if(home)return <StartPage projects={projects} groups={groups} rows={rows}
+    loading={revision===undefined} busy={demoBusy} error={error||demoError}
+    retry={()=>{setDemoError('');retry()}} create={createProject} enter={enterProject} importDemo={importDemo}
+    day={()=>{setPlanDay(undefined);setPersonal(true);setHome(false)}}>
+    <ProjectForm revision={revision} created={enterProject} reload={reload} retry={retry}/>
+  </StartPage>
   return <Appearance.Provider value={comparison}><main data-axis-ready="" className="axis-shell" data-density={density}>
     {mobile && shown && <button aria-label="关闭导航" className="axis-scrim" onClick={() => setPanel(false)} />}
     <div hidden={focus || (mobile && !panel)} className="axis-nav">
       <nav className="axis-rail" aria-label="项目">
         <SelectionMarker rail/>
-        <button className="axis-brand" aria-label="开始" title="开始" onClick={()=>startPage.current?.showModal()}><img width={30} height={30} src={symbol} alt="AXIS" />开始</button>
+        <button className="axis-brand" aria-label="开始" title="返回开始页" onClick={openStart}><img width={30} height={30} src={symbol} alt="AXIS" />开始</button>
         {projects.map(p => <button key={p.id} aria-label={p.name} title={p.name} className="axis-space"
           onContextMenu={e=>{e.preventDefault();editProject(p)}}
           aria-pressed={!personal && p.id === active?.id} onClick={() => chooseProject(p.id)}><Mark id={p.icon} size={43} /></button>)}
@@ -476,11 +497,6 @@ export function Shell(): ReactElement {
       </div>}
       {error && <p role="alert">{error} <button onClick={retry}>重新加载</button></p>}
       <ProjectForm revision={revision} created={chooseProject} reload={reload} retry={retry} />
-      <dialog ref={startPage} className="project-form start-page" aria-label="开始">
-        <h2><img width={26} src={symbol} alt="AXIS"/>开始<button aria-label="关闭" onClick={()=>startPage.current?.close()}>×</button></h2>
-        <button onClick={()=>{startPage.current?.close();createProject()}}><Icon id="add" size={22}/><span>新建项目<small>从空白甘特图开始安排任务</small></span></button>
-        <button disabled={demoBusy || revision===undefined} onClick={()=>{startPage.current?.close();if(hasExample){chooseProject('*');setKind('gantt')}else void importDemo()}}><Icon id="layers" size={22}/><span>从参考样式开始<small>{hasExample?'打开已有示范项目总览':'导入三个并行项目和今天的任务清单'}</small></span></button>
-      </dialog>
       {settings&&<ProjectSettings project={settings} initial={marks[Math.max(0,projects.findIndex(p=>p.id===settings.id))%marks.length]}
         revision={revision} close={()=>editProject(undefined)} inspect={()=>{inspect(settings.id);editProject(undefined)}}/>}
       {draft && <QuickCreate seed={draft} projects={active?[active]:projects.filter(p=>groups.some(g=>g.id===p.id))}

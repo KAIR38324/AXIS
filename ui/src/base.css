@@ -212,11 +212,6 @@ svg { display: block; flex: none }
 .project-form[open] { animation: axis-rise .16s var(--ease) }
 .project-form::backdrop { background: #20243a45 }
 .axis-rail button.axis-brand { width:48px; align-content:center; gap:3px; font-size:11px; color:var(--violetDeep); font-weight:600 }
-.start-page h2 button { margin-left:auto; width:28px; height:28px; font-size:20px; color:var(--muted) }
-.start-page > button { display:flex; gap:14px; align-items:center; text-align:left; margin-top:14px; width:100%; padding:16px; border:1px solid var(--border); border-radius:12px; font-size:15px; font-weight:600 }
-.start-page > button svg { color:var(--violetDeep) }
-.start-page > button:hover { background:var(--iris); border-color:var(--violetDeep) }
-.start-page small { display:block; color:var(--muted); font-weight:400; margin-top:5px; font-size:12px }
 .project-form h2, .form-actions { display: flex; align-items: center; gap: 12px; font-size: 16px }
 .project-form input { width: 100%; border: 1px solid var(--border); padding: 10px; border-radius: 8px; margin: 20px 0 }
 .presets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px }
@@ -327,8 +322,8 @@ svg { display: block; flex: none }
   --base-border: rgba(134,148,169,.54); --base-fill: rgba(174,185,201,.19);
   --tone: #7566ef; --dark: #5747cb; --soft: #f0eeff; --tint: #d7d0fd; --past: #9386f8;
 }
-.axis-item[data-phase="1"] { --tone: #16aa99; --dark: #077968; --soft: #e4f8f4; --tint: #acede2; --past: #43c2ae }
-.axis-item[data-phase="2"] { --tone: #4787f2; --dark: #2362c1; --soft: #eaf2ff; --tint: #c3dcff; --past: #629ef4 }
+:is(.axis-item,.start-row)[data-phase="1"] { --tone: #16aa99; --dark: #077968; --soft: #e4f8f4; --tint: #acede2; --past: #43c2ae }
+:is(.axis-item,.start-row)[data-phase="2"] { --tone: #4787f2; --dark: #2362c1; --soft: #eaf2ff; --tint: #c3dcff; --past: #629ef4 }
 .phase-folder { color: var(--tone) }
 .axis-values .phase-progress { display: flex; align-items: center; justify-content: end; margin-left: auto; gap: 8px; padding-right: 12px; font-size: 11.5px }
 .axis-values .phase-progress i { display: block; height: 5px; width: 56px; background: #e5e7f0; border-radius: 3px }

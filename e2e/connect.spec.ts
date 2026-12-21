@@ -1,26 +1,146 @@
 import {test,expect} from './fixtures'
 
+test('every launch shows an independent start page with direct project and overview routes',async({page,w},info)=>{
+  await w.open('start')
+  const home=page.getByRole('main',{name:'开始'})
+  await expect(home.getByRole('button',{name:'B独有',exact:true})).toBeVisible()
+  const buttonsFit=async()=>{
+    for(const title of ['项目总览','从参考样式开始','新建项目']){
+      const button=home.getByRole('button',{name:title,exact:true})
+      await expect(button).toBeInViewport({ratio:1})
+      expect(await button.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1)).toBe(true)
+    }
+  }
+  await buttonsFit()
+  await expect(page.locator('.axis-sheet, .axis-nav, dialog[open]')).toHaveCount(0)
+  await home.getByRole('button',{name:'B独有',exact:true}).click()
+  await expect(page.getByRole('button',{name:'切换项目'})).toHaveText('B独有')
+  await expect(page.getByText('B-task',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'任务表格',exact:true}).click()
+  await page.getByRole('button',{name:'开始',exact:true}).click()
+  await home.getByRole('button',{name:'项目总览'}).click()
+  await expect(page.getByRole('button',{name:'切换项目'})).toHaveText('总览')
+  await expect(page.getByRole('heading',{name:'甘特图'})).toBeVisible()
+  await page.reload()
+  await expect(home).toBeVisible()
+  await expect(home.getByRole('button',{name:'A',exact:true})).toBeVisible()
+  await page.setViewportSize({width:390,height:844})
+  await expect(home.getByRole('button',{name:'项目总览'})).toBeInViewport()
+  await buttonsFit()
+  await expect(home.getByRole('button',{name:'B独有',exact:true})).toBeInViewport()
+  expect(await home.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+  await page.screenshot({path:info.outputPath('start-narrow.png')})
+  const search=home.getByRole('searchbox',{name:'搜索项目'})
+  await page.keyboard.press('Control+k')
+  await expect(search).toBeFocused()
+  await search.fill('B独有')
+  await expect(home.getByRole('button',{name:'A',exact:true})).toHaveCount(0)
+  await search.press('Enter')
+  await expect(page.getByRole('button',{name:'切换项目'})).toHaveText('B独有')
+})
+
 test.describe('blank installation',()=>{
 test.use({blank:true})
-test('start page offers a blank project or a reference workspace',async({page,w})=>{
-  await w.open('overview')
-  await page.getByRole('button',{name:'开始',exact:true}).click()
-  const start=page.getByRole('dialog',{name:'开始'})
-  await expect(start.getByText('从参考样式开始')).toBeVisible()
-  await start.getByText('新建项目').click()
-  await expect(page.getByLabel('项目名称')).toBeVisible()
+test('start shows real project ranges and a shared timeline that stays fixed during search',async({page,w},info)=>{
+  await page.clock.setFixedTime(new Date(2026,11,21,9))
+  await w.open('start')
+  await page.getByRole('button',{name:'从参考样式开始'}).click()
+  await expect(page.locator('.axis-group[data-testid^=project-]')).toHaveCount(3)
+  await page.reload()
+  const home=page.getByRole('main',{name:'开始'})
+  const bars=home.locator('.start-span')
+  await expect(bars).toHaveCount(3)
+  await expect(home.getByRole('button',{name:'工作室改造'})).toContainText('50%')
+  const first=await bars.nth(0).boundingBox(),second=await bars.nth(1).boundingBox()
+  expect(first!.x).toBeLessThan(second!.x)
+  expect(first!.x+first!.width).toBeGreaterThan(second!.x)
+  await page.getByRole('searchbox').fill('工作室')
+  await expect(bars).toHaveCount(1)
+  expect((await bars.first().boundingBox())!.x).toBeCloseTo(second!.x,0)
+  await page.keyboard.press('Escape')
+  await expect(bars).toHaveCount(3)
+  for(const width of [1440,1120,985,760,600,390]){
+    await page.setViewportSize({width,height:width===390?844:740})
+    await page.waitForTimeout(250)
+    expect(await home.evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true)
+    for(const n of ['新建项目','从参考样式开始','项目总览']){
+      const b=home.getByRole('button',{name:n,exact:true})
+      await expect(b).toBeInViewport({ratio:1})
+      expect(await b.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1)).toBe(true)
+    }
+    await page.screenshot({path:info.outputPath('workspace-'+width+'.png')})
+  }
 })
-test('reference start opens the existing demo on the next visit without adding duplicates',async({page,w})=>{
-  await w.open('overview')
+test('home flight follows the dashed route once and respects reduced motion',async({page,w},info)=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await w.open('start')
+  const plane=page.locator('.start-flight')
+  const resting=await plane.boundingBox()
+  expect(await plane.evaluate(node=>node.getAnimations().length)).toBe(0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const points=await plane.evaluate(node=>{
+    const anim=node.getAnimations()[0]
+    if(!anim || !anim.effect)return []
+    const intro=node.closest('.start-art')!.getAnimations({subtree:true})
+    for(const a of intro)a.pause()
+    const path=document.querySelector<SVGPathElement>('.start-route')!
+    const duration=Number(anim.effect.getTiming().duration)
+    return [.2,.5,.75].map(t=>{
+      for(const a of intro)a.currentTime=t*duration+Number(anim.effect!.getTiming().delay)
+      const anchor=new DOMPoint(314,118).matrixTransform((node as SVGGraphicsElement).getScreenCTM()!)
+      const fraction=parseFloat(getComputedStyle(node).offsetDistance)/100
+      const target=path.getPointAtLength(fraction*path.getTotalLength()).matrixTransform(path.getScreenCTM()!)
+      return {fraction,error:Math.hypot(anchor.x-target.x,anchor.y-target.y)}
+    })
+  })
+  expect(points).toHaveLength(3)
+  expect(points[0].fraction).toBeLessThan(points[2].fraction)
+  for(const p of points)expect(p.error).toBeLessThan(2)
+  await page.screenshot({path:info.outputPath('flight.png')})
+  await plane.evaluate(node=>node.closest('.start-art')!.getAnimations({subtree:true}).forEach(a=>a.finish()))
+  const end=await plane.boundingBox()
+  for(const key of ['x','y','width','height'] as const)expect(Math.abs(end![key]-resting![key])).toBeLessThan(1)
+})
+
+test('start page offers a blank project or a reference workspace',async({page,w})=>{
+  await w.open('start')
+  const start=page.getByRole('main',{name:'开始'})
+  await expect(page.locator('dialog[open], .axis-sheet, .axis-nav')).toHaveCount(0)
+  await expect(start.getByRole('button',{name:'从参考样式开始'})).toBeVisible()
+  await start.getByRole('button',{name:'新建项目'}).click()
+  const field=page.getByLabel('项目名称')
+  await expect(field).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(field).toBeHidden()
+  await expect(start).toBeVisible()
+  await start.getByRole('button',{name:'新建项目'}).click()
+  await field.fill('空白工作区')
+  await field.press('Enter')
+  await expect(page.getByRole('button',{name:'切换项目'})).toHaveText('空白工作区')
+  await expect(page.getByRole('heading',{name:'甘特图'})).toBeVisible()
+  await page.reload()
+  await expect(start.getByRole('button',{name:'空白工作区'})).toBeVisible()
+  await expect(start.getByRole('button',{name:'样机交付演练'})).toHaveCount(0)
+})
+test('reference start opens the existing demo on the next visit without adding duplicates',async({page,w},info)=>{
+  await page.setViewportSize({width:1120,height:740})
+  await w.open('start')
   for(const visit of [1,2]){
-    await page.getByRole('button',{name:'开始',exact:true}).click()
-    const start=page.getByRole('dialog',{name:'开始'})
+    if(visit===2)await page.getByRole('button',{name:'开始',exact:true}).click()
+    const start=page.getByRole('main',{name:'开始'})
     await expect(start).toContainText(visit===1?'导入三个并行项目':'打开已有示范项目总览')
-    await start.getByText('从参考样式开始').click()
+    await page.waitForTimeout(300)
+    await page.screenshot({path:info.outputPath('start-'+visit+'.png')})
+    await start.getByRole('button',{name:'从参考样式开始',exact:true}).click()
     await expect(start).not.toBeVisible()
     await expect(page.locator('[data-testid^=project-].axis-group')).toHaveCount(3)
     await page.getByRole('button',{name:'我的一天',exact:true}).click()
     await expect(page.getByText('3 小时 15 分',{exact:true})).toBeVisible()
+    if(visit===1){
+      const catalog=await w.call('tree.list',{catalog:true})
+      const demo=(catalog.projects as {id:string;name:string}[]).find(p=>p.name==='工作室改造')!
+      expect((await w.call('rename',{id:demo.id,name:'新工作室'})).code).toBeUndefined()
+    }
   }
 })
 test('explicit demo starts on parallel projects, with a real daily plan after restart',async({page,w},info)=>{
@@ -52,6 +172,9 @@ test('explicit demo starts on parallel projects, with a real daily plan after re
   await expect(page.getByTestId('dependency-links').locator('path[data-from]').first()).toHaveAttribute('stroke-dasharray','4 4')
   await expect(page.getByTestId('side')).toBeVisible()
   await page.reload()
+  await expect(page.getByRole('main',{name:'开始'})).toBeVisible()
+  await expect(picker).toHaveCount(0)
+  await page.getByRole('button',{name:'项目总览',exact:true}).click()
   await expect(picker).toHaveText('总览')
   await expect(page.locator('.axis-group[data-testid^=project-]')).toHaveCount(3)
   await page.getByRole('button',{name:'我的一天',exact:true}).click()
@@ -92,5 +215,6 @@ for (const origin of ['row','tail'])test('draw '+origin+' dependency, cancel, pe
   expect(changed.dependencies).toContain('T2')
   expect(changed.end).toBe(before.end)
   await page.reload()
+  await page.getByRole('button',{name:'项目总览',exact:true}).click()
   await expect(path).toHaveCount(1)
 })
