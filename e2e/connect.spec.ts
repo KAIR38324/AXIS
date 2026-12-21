@@ -71,6 +71,14 @@ test('start shows real project ranges and a shared timeline that stays fixed dur
     await page.screenshot({path:info.outputPath('workspace-'+width+'.png')})
   }
 })
+test('home settings can show baseline styles and close without losing the start page',async({page,w})=>{
+  await w.open('start')
+  await page.getByRole('button',{name:'设置',exact:true}).click()
+  await expect(page.getByText('基线样式',{exact:true})).toBeVisible({timeout:2500})
+  await page.getByRole('button',{name:'关闭设置'}).click()
+  await expect(page.getByRole('main',{name:'开始'})).toBeVisible()
+})
+
 test('home flight follows the dashed route once and respects reduced motion',async({page,w},info)=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await w.open('start')

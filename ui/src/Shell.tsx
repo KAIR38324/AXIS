@@ -361,12 +361,12 @@ export function Shell(): ReactElement {
     configure(false);refreshView(n=>n+1)
   }
   const shownProjects = new Set(tasks.map(t => t.project))
-  if(home)return <StartPage projects={projects} groups={groups} rows={rows}
+  if(home)return <Appearance.Provider value={comparison}><StartPage projects={projects} groups={groups} rows={rows}
     loading={revision===undefined} busy={demoBusy} error={error||demoError}
     retry={()=>{setDemoError('');retry()}} create={createProject} enter={enterProject} importDemo={importDemo}
     day={()=>{setPlanDay(undefined);setPersonal(true);setHome(false)}}>
     <ProjectForm revision={revision} created={enterProject} reload={reload} retry={retry}/>
-  </StartPage>
+  </StartPage></Appearance.Provider>
   return <Appearance.Provider value={comparison}><main data-axis-ready="" className="axis-shell" data-density={density}>
     {mobile && shown && <button aria-label="关闭导航" className="axis-scrim" onClick={() => setPanel(false)} />}
     <div hidden={focus || (mobile && !panel)} className="axis-nav">
