@@ -31,10 +31,10 @@ type RawRow = {
   actual?: number
   task?: string
 }
-type Group = { date: string; project: string; rows: RawRow[] }
+export type Group = { date: string; project: string; rows: RawRow[] }
 export type Row = Omit<RawRow, 'task'> & { link?: string; entry?: Entry }
 export type AgendaData = { docs: Record<string, Row[][]>; showDone: boolean; showTime: boolean }
-type Sheet = {
+export type Sheet = {
   data: AgendaData
   projects: Project[]
   settings: DaySettings
