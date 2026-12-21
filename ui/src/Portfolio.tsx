@@ -8,7 +8,7 @@ import { Scheduling, useSchedule } from './drag'
 import { BatchBar, Multi, useHierarchy, useSelection, type NewItem } from './Selection'
 import { emptyLane } from './Timeline'
 import type { Data } from './bridge'
-import { Icon, Mark } from './Marks'
+import { Icon, Mark, StageFolder } from './Marks'
 import {ease,reduced} from './Interaction'
 import { Deviation } from './PlanBar'
 import { relationText, route, useDependencies } from './Dependencies'
@@ -166,7 +166,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   },[line,group,offsets,first,last,layout.sort])
 
   const gantt = kind === 'gantt'
-  const {name,folded,header}=useTaskColumn(width,gantt,toggleColumns)
+  const {name,folded,header}=useTaskColumn(width,height,gantt,toggleColumns)
   const other = folded ? 0 : fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
   const all = layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
@@ -304,10 +304,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
             <button className="row-select" data-testid={'select-'+row.id} aria-label={'选择 '+title}
               aria-pressed={multi.ids.includes(row.id)} onClick={e=>multi.pick(row.id,e)}>
-            {row.kind === 'stage' ? <svg width="17" height="16" viewBox="0 0 18 16" aria-hidden="true" className="phase-folder">
-              <path fill="currentColor" opacity=".5" d="M.5 4Q.5 1 3 1h4l2 2h6q2.5 0 2.5 3v6H.5Z" />
-              <rect x=".5" y="4.5" width="17" height="10" rx="2.5" fill="currentColor" />
-            </svg> : structural ? <Mark id={String(row.icon??'folder')} size={19} /> :
+            {row.kind === 'stage' ? <StageFolder /> : structural ? <Mark id={String(row.icon??'folder')} size={19} /> :
               milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
               progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
               <i className="ring" style={{ '--progress': progress(row) + '%' } as CSSProperties} />}

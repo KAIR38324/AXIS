@@ -9,7 +9,7 @@ function savedWidth() {
   } catch { /* The automatic width also works without local storage. */ }
 }
 
-export function useTaskColumn(available:number, gantt:boolean, toggleColumns:()=>void) {
+export function useTaskColumn(available:number, viewportHeight:number, gantt:boolean, toggleColumns:()=>void) {
   const [width, setWidth] = useState(savedWidth)
   const [collapsed, collapse] = useState(false)
   const [preview, resize] = useState<number>()
@@ -37,9 +37,11 @@ export function useTaskColumn(available:number, gantt:boolean, toggleColumns:()=
     {gantt && <button type="button" className="task-pane-toggle" title={action} aria-label={action}
       aria-expanded={!folded} onClick={()=>collapse(!folded)}><Icon id={folded?'right':'left'} size={15}/></button>}
     {!folded && <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15}/></button></>}
+    {/* Anchor to the sticky heading so the divider covers the visible rows, excluding the scrollbar. */}
     {gantt && !folded && <div role="separator" aria-label="任务名称列宽度" aria-orientation="vertical"
-      className="task-width-grip" tabIndex={0} aria-valuemin={124} aria-valuemax={max} aria-valuenow={name}
-      title="拖动调整列宽，双击恢复默认" data-resizing={preview!=null||undefined}
+      className="axis-split" style={{height:viewportHeight}} tabIndex={0}
+      aria-valuemin={124} aria-valuemax={max} aria-valuenow={name}
+      title="拖动调整列宽，双击恢复默认"
       onPointerDown={e=>{
         if(!e.isPrimary||e.button!==0)return
         e.preventDefault()
@@ -56,11 +58,14 @@ export function useTaskColumn(available:number, gantt:boolean, toggleColumns:()=
         if(start?.id!==e.pointerId)return
         if(start.x!==e.clientX)save(start.width+e.clientX-start.x)
         cancel()
+        e.currentTarget.blur()
       }}
       onLostPointerCapture={cancel} onPointerCancel={cancel} onDoubleClick={()=>save()}
       onKeyDown={e=>{
-        if(e.key==='Escape'&&drag.current)cancel()
-        else if(e.key==='ArrowRight'||e.key==='ArrowLeft')save(name+(e.key==='ArrowRight'?10:-10))
+        if(e.key==='Escape'&&drag.current){
+          cancel()
+          e.currentTarget.blur()
+        } else if(e.key==='ArrowRight'||e.key==='ArrowLeft')save(name+(e.key==='ArrowRight'?10:-10))
         else if(e.key==='Home')save()
         else return
         e.preventDefault()

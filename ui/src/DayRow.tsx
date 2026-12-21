@@ -3,6 +3,7 @@ import { Box, I, Btn } from './DayVisuals'
 import { live, inline, type IndexedRow } from './DayText'
 import { short } from './DayCalendar'
 import { formatTime } from './Calendar'
+import { StageFolder } from './Marks'
 import { agendaFields, type AgendaField, type CustomProperty, type Entry, type Row } from './useAgenda'
 
 function dateSpan(start?:string, end?:string) {
@@ -35,6 +36,7 @@ function TaskFields({entry, project, fields, customFields, inspect}:{
   const priority=effective==='high'?'高':effective==='medium'?'中':effective==='low'?'低':'未指定'
   const values:Record<AgendaField,string>={
     project,
+    stage:f?.stage?.name??'',
     baseline:base?'基线 '+dateSpan(base.start,base.end):'暂无基线',
     range:'排期 '+(dateSpan(f?.start,f?.end)||'未排期'),
     delta:delta ? (delta>0?'+':'')+delta+' 天' : '',
@@ -49,6 +51,10 @@ function TaskFields({entry, project, fields, customFields, inspect}:{
   return <div className="taskProperties" data-testid={'day-properties-'+entry.id}>
     {visible.map(key=>{
       const title=key==='baseline'&&base?[base.start,base.end].filter(Boolean).join(' – '):values[key]
+      if(key==='stage'&&f?.stage)return <span key={key} className="day-stage" data-field={key}
+        data-phase={f.stage.index%3} title={agendaFields.stage+' · '+title}>
+        <StageFolder width={13}/><span>{title}</span>
+      </span>
       return <span key={key} data-field={key} title={agendaFields[key]+' · '+title}
         data-late={key==='delta'&&Number(delta)>0||undefined}>{values[key]}</span>
     })}

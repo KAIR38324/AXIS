@@ -184,6 +184,7 @@ fn aggregate(
             && (a["project"].is_null() || a["project"] == *project)
     });
     let mut totals = if properties.is_some() {
+        annotate_stages(&mut entries);
         crate::rollup::summaries(&entries)?
     } else {
         Default::default()
@@ -216,6 +217,28 @@ fn aggregate(
         .into_iter()
         .map(|day| day.finish(details.then_some(&balances)))
         .collect())
+}
+
+// tree.list emits parents before their descendants. Reuse this scoped traversal
+// for the closest stage and its project-relative position, including sub-tasks.
+fn annotate_stages(rows: &mut [Value]) {
+    let mut stages = std::collections::HashMap::new();
+    let mut counts = std::collections::HashMap::new();
+    for row in rows {
+        if row["kind"] == "stage" {
+            let index = counts.entry(row["project"].clone()).or_insert(0usize);
+            stages.insert(
+                row["id"].clone(),
+                json!({"id":row["id"],"name":row["name"],"index":*index}),
+            );
+            *index += 1;
+        } else if row["kind"] == "task"
+            && let Some(stage) = stages.get(&row["parent"]).cloned()
+        {
+            stages.insert(row["id"].clone(), stage.clone());
+            row["stage"] = stage;
+        }
+    }
 }
 
 // Keep one entry per visible task, even across a six-week month. Reuse the
@@ -254,7 +277,7 @@ fn task_properties(s: &Store, rows: &mut [Value], requested: &Value) -> Result<V
         };
         let priority = crate::fields::resolve(s, r, "priority")?;
         result[id] = json!({"start":start,"end":end,"baseline":r["baseline"],"delta":r["delta"],
-            "priority":priority["raw"],
+            "priority":priority["raw"],"stage":r["stage"],
             "status":r["status"],"owner":r["owner"],"progress":r["summary"]["progress"]});
         for (&key, def) in &definitions {
             if !def["project"].is_null() && def["project"] != r["project"] {

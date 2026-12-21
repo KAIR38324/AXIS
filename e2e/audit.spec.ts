@@ -125,6 +125,41 @@ test('closing a drawer slides its original content right without copying task da
   await expect(opener).toBeFocused()
 })
 
+test('backdrop click slides the drawer out but a drag from inside never dismisses it',async({page,w})=>{
+  await w.open('gantt')
+  const opener=page.getByTestId('row-T2').locator('.task-name')
+  await opener.click()
+  const d=page.getByRole('dialog',{name:'任务详情'})
+  const title=d.getByLabel('标题',{exact:true})
+  await expect(title).toBeVisible()
+  await title.hover()
+  await page.mouse.down()
+  await page.mouse.move(60,180,{steps:5})
+  await page.mouse.up()
+  await expect(d).toBeVisible()
+  await expect(d).not.toHaveAttribute('data-closing','')
+  await d.getByLabel('追加记录').fill('待确认')
+  await page.mouse.click(60,180)
+  await d.getByRole('button',{name:'继续编辑'}).click({timeout:2000})
+  await expect(d.getByLabel('追加记录')).toHaveValue('待确认')
+  await d.getByLabel('追加记录').fill('')
+  await title.fill('更新设备选型')
+  await d.evaluate(el=>{
+    const observer=new MutationObserver(()=>{
+      if(el.hasAttribute('data-closing')){
+        observer.disconnect()
+        document.body.dataset.drawerAnimation=el.getAnimations().map(a=>a.id).join(',')
+      }
+    })
+    observer.observe(el,{attributeFilter:['data-closing']})
+  })
+  await page.mouse.click(60,180)
+  await expect(page.locator('dialog.details')).toHaveCount(0,{timeout:3500})
+  await expect(page.locator('body')).toHaveAttribute('data-drawer-animation',/drawer-out/)
+  await expect(opener).toBeFocused()
+  await expect(opener).toContainText('更新设备选型')
+})
+
 test('drawer close protects drafts and respects reduced motion',async({page,w})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await w.open('gantt')

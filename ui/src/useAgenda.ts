@@ -5,13 +5,14 @@ import { iso, serial } from './axis'
 import type { Project } from './TaskTree'
 
 export const agendaFields = {
-  project: '所属项目', baseline: '原始基线', range: '当前排期', delta: '结束日偏差',
+  project: '所属项目', stage: '所属阶段', baseline: '原始基线', range: '当前排期', delta: '结束日偏差',
   status: '状态', priority: '优先级', owner: '负责人', progress: '完成度',
 }
 export type AgendaField = keyof typeof agendaFields
 export const fieldKeys = Object.keys(agendaFields) as AgendaField[]
 export type CustomProperty = { name:string; type:string; value:unknown }
 type TaskProperties = {
+  stage?: { id:string; name:string; index:number } | null
   priority?: string | null
   custom?: Record<string,CustomProperty>
   start?: string
@@ -74,9 +75,11 @@ function preferences() {
   } catch {
     /* Default to all rows */
   }
-  const fields: AgendaField[] = Array.isArray(value?.fields)
+  // Upgrade only the previous default. Keep explicit field combinations, including an empty list.
+  const oldDefault = !value?.version && JSON.stringify(value?.fields)==='["project","baseline","delta"]'
+  const fields: AgendaField[] = Array.isArray(value?.fields) && !oldDefault
     ? fieldKeys.filter(k=>value.fields.includes(k))
-    : ['project','baseline','delta']
+    : ['stage','baseline','delta']
   const customFields:string[] = Array.isArray(value?.customFields)
     ? value.customFields.filter((v:unknown)=>typeof v==='string') : []
   return { showDone: value?.showDone !== false, showTime: value?.showTime !== false, fields, customFields }
@@ -84,7 +87,7 @@ function preferences() {
 function persistView(data: AgendaData) {
   try {
     const {showDone,showTime,fields,customFields}=data
-    localStorage.setItem(options, JSON.stringify({showDone,showTime,fields,customFields}))
+    localStorage.setItem(options, JSON.stringify({version:2,showDone,showTime,fields,customFields}))
   } catch {
     /* This is a view preference only */
   }

@@ -38,6 +38,54 @@ test('overview pending filter keeps project paths and updates on completion', as
   await expect(id(String(stage.id))).toBeVisible()
 })
 
+test('task name divider follows the sidebar across the full scrolling grid', async ({page,w},info)=>{
+  await page.setViewportSize({width:1280,height:700})
+  await w.open('gantt')
+  const sheet=page.locator('.axis-sheet.gantt')
+  const header=page.locator('.axis-head .axis-name')
+  const grip=page.getByRole('separator',{name:'任务名称列宽度'})
+  const sidebar=page.getByRole('separator',{name:'侧栏宽度'})
+  const width=async()=>Math.round((await header.boundingBox())!.width)
+  const rule=async()=>grip.evaluate(el=>{
+    const line=getComputedStyle(el,'::after')
+    return {height:parseFloat(line.height),color:line.backgroundColor}
+  })
+  await expect(grip).toBeVisible()
+  const rect=(await sheet.boundingBox())!
+  const height=await sheet.evaluate(el=>el.clientHeight)
+  const initial=await width()
+  const x=rect.x+initial
+  const y=rect.y+height-33
+  await sidebar.hover()
+  const color=await sidebar.evaluate(el=>getComputedStyle(el,'::after').backgroundColor)
+  await page.mouse.move(x,y)
+  await expect(grip).toHaveCSS('cursor','col-resize')
+  expect((await grip.boundingBox())!.height).toBeGreaterThanOrEqual(height-1)
+  await expect.poll(rule).toEqual({color,height:height-16})
+  await page.screenshot({path:info.outputPath('task-divider.png'),animations:'disabled'})
+  await page.mouse.down()
+  await page.mouse.move(x+75,rect.y+100,{steps:6})
+  await expect.poll(width).toBe(initial+75)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect.poll(width).toBe(initial)
+  await sheet.evaluate(el=>{el.scrollTop=el.scrollHeight;el.scrollLeft+=80})
+  await expect.poll(()=>sheet.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x+40,y,{steps:4})
+  await page.mouse.up()
+  await expect.poll(width).toBe(initial+40)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.mouse.move(rect.x+15,rect.y+18)
+  await expect.poll(()=>grip.evaluate(el=>({
+    hover:el.matches(':hover'),active:el.matches(':active'),keyboard:el.matches(':focus-visible'),
+    line:getComputedStyle(el,'::after').content
+  })),{timeout:900}).toEqual({hover:false,active:false,keyboard:false,line:'none'})
+  await page.getByRole('button',{name:'收起任务栏'}).click()
+  await expect(grip).toHaveCount(0)
+})
+
 test('dragging and collapsing the task pane keeps all time rows aligned', async ({page,w},info)=>{
   await page.setViewportSize({width:1440,height:900})
   await w.open('gantt')

@@ -13,6 +13,32 @@ fn item(h: &mut Lab, date: &str, id: &str) -> Option<Value> {
 }
 
 #[test]
+fn agenda_inherits_the_current_stage_through_nested_tasks() {
+    let mut h = Lab::demo();
+    let stage = h.call("stage.create", json!({"project":"A","name":"设计与装配"}))["id"].clone();
+    let parent = h.call("task.create", json!({"parent":stage,"name":"结构设计"}))["id"].clone();
+    let leaf = h.call(
+        "task.create",
+        json!({"parent":parent,"name":"结构图纸","start":"2026-12-21","end":"2026-12-21"}),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let query = json!({"date":"2026-12-21","properties":true});
+    let read = |h: &mut Lab| h.call("agenda", query.clone())["properties"][&leaf].clone();
+    let info = read(&mut h);
+    assert_eq!(info["stage"]["name"], "设计与装配");
+    assert_eq!(info["stage"]["id"], stage);
+    h.call("stage.edit", json!({"id":stage,"name":"设计复核"}));
+    assert_eq!(read(&mut h)["stage"]["name"], "设计复核");
+    h.call("tree.move", json!({"id":parent,"parent":"A"}));
+    let info = read(&mut h);
+    assert!(info.is_object() && info["stage"].is_null());
+    h.context.projects = vec!["B".into()];
+    assert!(read(&mut h).is_null());
+}
+
+#[test]
 fn daily_custom_fields_resolve_labels_and_zero_only_in_the_owning_project() {
     let mut h = Lab::demo();
     let make = |h: &mut Lab, project: &str| {

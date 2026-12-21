@@ -34,6 +34,24 @@ test('a second drag that returns to the original cell releases without a write',
   await expect(page.getByRole('tooltip')).toHaveCount(0)
 })
 
+test('a completed bar explains its lock, and a change task brings the project below 100%',async({page,w})=>{
+  await w.open('gantt')
+  const done=page.getByTestId('bar-DONE')
+  await expect(done).toHaveAttribute('aria-disabled','true')
+  await done.hover()
+  await expect(page.getByRole('tooltip')).toContainText('排期已锁定',{timeout:2400})
+  const project=await w.call('project.create',{name:'样机复核'})
+  const task=async(name:string)=>w.call('task.create',{parent:project.id,name,start:'2026-12-12',end:'2026-12-15'})
+  for(let i=0;i<4;i++) {
+    const item=await task('初版 '+i)
+    await w.call('complete',{id:item.id})
+  }
+  const progress=async()=>(await w.call('rollup',{id:project.id})).progress
+  expect(await progress()).toBe(100)
+  await task('变更复核')
+  expect(await progress()).toBe(80)
+})
+
 test('u5 move, reverse, cancel, undo and redo', async ({ page, w }) => {
   await w.open('gantt')
   await expect(page.getByTestId('bar-T2')).toBeVisible()

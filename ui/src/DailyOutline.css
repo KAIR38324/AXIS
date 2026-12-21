@@ -655,6 +655,10 @@
   .taskProperties [data-field=project] {
     padding:0 6px; max-width:min(100%,160px); border-radius:5px; background:var(--tint); color:var(--tone);
   }
+  .taskProperties .day-stage {
+    display:inline-flex;align-items:center;gap:4px;max-width:min(100%,180px);
+    padding:0 6px;border-radius:5px;background:var(--soft);color:var(--dark);
+  }
   .taskProperties [data-field=baseline]::before {
     content:''; display:inline-block; width:13px; height:7px; margin-right:5px;
     border-radius:3px; border:1px dashed #94a1b7; background:#edf0f5; vertical-align:0;

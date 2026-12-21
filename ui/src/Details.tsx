@@ -125,6 +125,13 @@ function Relations({row,tree,save,jump,projects}:{row:Row;tree:Row[];save:Save;j
       {bound&&<button onClick={()=>jump(bound.id)}>跳转</button>}<button onClick={()=>void save('node.detach',{})}>解除绑定</button></div>}
   </dd></>
 }
+// A native dialog receives backdrop clicks itself, as well as clicks on its padding.
+function onBackdrop(e: React.MouseEvent<HTMLDialogElement>) {
+  if(e.target!==e.currentTarget)return false
+  const box=e.currentTarget.getBoundingClientRect()
+  return e.clientX<box.left || e.clientX>=box.right || e.clientY<box.top || e.clientY>=box.bottom
+}
+
 export function Details({id,projects=[],bases,close,match,readOnly}:Props):ReactElement {
   const [stack,setStack]=useState([id])
   const current=stack.at(-1)!
@@ -136,6 +143,7 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
   const [confirm,ask]=useState(false)
   const [full,expand]=useState(match?.kind==='block'&&!readOnly)
   const dialog=useModal()
+  const backdropPress=useRef(false)
   useLayoutEffect(()=>{
     const el=dialog.current
     if(el && !el.contains(document.activeElement)){
@@ -217,6 +225,16 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
     void flush(current).then(()=>expand(false)).catch(()=>{})
   }
   return <dialog className={full?'details full-page':'details'} ref={dialog} aria-label="任务详情"
+    onPointerDownCapture={e=>{
+      backdropPress.current=!full && e.isPrimary && e.button===0 && onBackdrop(e)
+      if(backdropPress.current)e.preventDefault()
+    }}
+    onPointerCancel={()=>{backdropPress.current=false}}
+    onClick={e=>{
+      const outside=backdropPress.current && !full && onBackdrop(e)
+      backdropPress.current=false
+      if(outside){e.stopPropagation();leave()}
+    }}
     onKeyDown={e=>{
       if(full || readOnly || busy || e.nativeEvent.isComposing || e.key!=='Enter'||!(e.ctrlKey||e.metaKey))return
       const field=e.target as HTMLElement

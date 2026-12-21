@@ -57,6 +57,13 @@ export function Icon({ id, size = 17 }: { id: keyof typeof paths; size?: number 
   </svg>
 }
 
+export function StageFolder({width=17}:{width?:number}) {
+  return <svg width={width} height={width-1} viewBox="0 0 18 16" aria-hidden="true" className="phase-folder">
+    <path fill="currentColor" opacity=".5" d="M.5 4Q.5 1 3 1h4l2 2h6q2.5 0 2.5 3v6H.5Z" />
+    <rect x=".5" y="4.5" width="17" height="10" rx="2.5" fill="currentColor" />
+  </svg>
+}
+
 const art = {
   launch: <>
     <rect width="64" height="64" fill="var(--launch-sky)"/>
