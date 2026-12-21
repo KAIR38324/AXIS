@@ -12,8 +12,10 @@
 - MCP 工具依次命名 agenda、outline_get、outline_save、outline_promote。复用 calendar、write、项目授权、key 和 revision。navigate 扩展 month。
 
 ## 实施与验证
-- [ ] A 在 core/tests 增加并先跑无工时与跨天测试，修改 daily.rs、allocation.rs、shift.rs，新实现 agenda，复验旧测试。
-- [ ] B 在 core/tests 先覆盖大纲写回和跨范围拒绝，新增 outline.rs 并在 store/commit/history/lib 接入，A 负责 daily.rs，B 负责在 lib.rs 分发 agenda。验证撤销、转换与重开。
-- [ ] C 在 mcp/tests 先验证目录与授权，再接入四工具及导航，更新能力文档。验证受限项目不会读写其他分组。
-- [ ] D 在 e2e 下建立大纲、月历、编辑持久化回归。实现 Today、Shell、样式，保留原工时操作和授权事件。验证测试驱动和真实原型的视觉一致性。
-- [ ] 运行 pnpm typecheck、cargo test、Playwright 专项，检查失败原因并修正。用 D 盘缓存构建 MSI。独立数据试运行，正常退出旧版后备份、安装、保留桌面链接并比对数据。无需完整性能长测或最终发布审查。
+- [x] A 在 core/tests 增加并先跑无工时与跨天测试，修改 daily.rs、allocation.rs、shift.rs，新实现 agenda，复验旧测试。
+- [x] B 在 core/tests 先覆盖大纲写回和跨范围拒绝，新增 outline.rs 并在 store/commit/history/lib 接入，A 负责 daily.rs，B 负责在 lib.rs 分发 agenda。验证撤销、转换与重开。
+- [x] C 在 mcp/tests 先验证目录与授权，再接入四工具及导航，更新能力文档。验证受限项目不会读写其他分组。
+- [x] D 在 e2e 下建立大纲、月历、编辑持久化回归。实现 Today、Shell、样式，保留原工时操作和授权事件。验证测试驱动和真实原型的视觉一致性。
+- [x] 运行 pnpm typecheck、cargo test、Playwright 专项，检查失败原因并修正。用 D 盘缓存构建 MSI。独立数据试运行，正常退出旧版后备份、安装、保留桌面链接并比对数据。无需完整性能长测或最终发布审查。
+
+[桌面与 MCP 验收记录](../../evidence/daily-outline.md)
