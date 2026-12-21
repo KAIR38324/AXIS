@@ -12,7 +12,7 @@ function clearExit(){
 
 // Animate only the shell. A dismissed layer must never leave a second copy
 // of task content, attachment URLs or form values in the document.
-function leave(el:HTMLElement){
+function leave(el:HTMLElement,root=el){
   if(!el.isConnected || reduced() || !el.offsetWidth)return
   clearExit()
   const box=el.getBoundingClientRect()
@@ -25,7 +25,7 @@ function leave(el:HTMLElement){
   Object.assign(copy.style,{position:'fixed',left:box.left+'px',top:box.top+'px',margin:0,
     width:box.width+'px',height:box.height+'px',border:style.border,borderRadius:style.borderRadius,
     backgroundColor:style.backgroundColor,boxShadow:style.boxShadow,opacity:Number(style.opacity)*.65,zIndex:90})
-  const host=el.parentElement?.closest('dialog[open]')??document.body
+  const host=root.parentElement?.closest('dialog[open]')??document.body
   host.append(copy)
   departing=copy
   const a=copy.animate([{}, {opacity:0,translate:drawer?'24px 0':'0 5px'}],{duration:145,easing:ease})
@@ -43,9 +43,9 @@ export function useModal(){
     const from=document.activeElement
     clearExit()
     el.showModal()
-    el.querySelector<HTMLElement>('.find-input, input[autofocus]')?.focus()
+    el.querySelector<HTMLElement>('.find-input, input[autofocus], [data-initial-focus]')?.focus()
     return ()=>{
-      leave(el)
+      leave(el.querySelector<HTMLElement>(':scope > [data-motion-panel]') ?? el,el)
       el.close()
       if(from instanceof HTMLElement && from.isConnected)from.focus({preventScroll:true})
     }

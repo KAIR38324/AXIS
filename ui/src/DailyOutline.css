@@ -1,6 +1,6 @@
 @scope (.dailyDemo) {
   :scope {
-    --dim: #747d95;
+    --dim: #646d86;
     --teal: #0aa486;
     -webkit-font-smoothing: antialiased;
   }
@@ -11,6 +11,7 @@
     background: transparent;
   }
   button:focus-visible {
+    outline: 2px solid #5145c6;
     outline-offset: -2px;
   }
   h1,
@@ -156,7 +157,7 @@
     height: 25px;
   }
   .weekend {
-    color: #979eb4;
+    color: #626b85;
   }
   .mini button {
     font-size: 12.5px;
@@ -168,11 +169,11 @@
     padding-bottom: 1px;
   }
   .mini .weekend {
-    color: #7c839d;
+    color: #636b86;
   }
   .mini .faint,
   .cell.faint .daynum button {
-    color: #b4bbcd;
+    color: #686e87;
   }
   .mini button i {
     position: absolute;
@@ -460,7 +461,7 @@
     color: var(--body);
   }
   .metrics svg {
-    color: #7c86a3;
+    color: #69728b;
   }
   .metrics > :not(:last-child):after {
     content: '';
@@ -537,7 +538,7 @@
   }
   .row {
     --step: 25px;
-    --in: calc(var(--depth) * var(--step));
+    --in: min(calc(var(--depth) * var(--step)), 36cqw);
     position: relative;
     display: flex;
     align-items: flex-start;
@@ -588,6 +589,9 @@
     cursor: grab;
     color: #9da3ba;
   }
+  .handle:focus-visible,
+  .row:focus-within .handle,
+  .row:focus-within .ico {opacity:1}
   .handle:active {
     cursor: grabbing;
   }
@@ -604,7 +608,7 @@
     height: 17px;
     width: 17px;
     margin: 5.5px 10px 0 0;
-    border: 1.5px solid #b9c0d3;
+    border: 1.5px solid #858fa9;
     border-radius: 5px;
     background: white;
     transition:
@@ -681,13 +685,13 @@
     color: var(--violetDeep);
   }
   .checked:not(.editing) .display {
-    color: #888fa4;
+    color: #686f86;
     text-decoration: line-through;
     text-decoration-color: #a8aebf;
   }
   .placeholder,
   .blank {
-    color: #9198ac;
+    color: #69718b;
     font-weight: 400;
     font-size: 13px;
   }
@@ -784,7 +788,7 @@
   .actions button,
   .extra {
     font-size: 12px;
-    color: #737d98;
+    color: #646e88;
   }
   .actions .estimate,
   .actions .actual {
@@ -799,7 +803,7 @@
     background: var(--tint);
   }
   .actions .estimate.none {
-    color: #778099;
+    color: #606a84;
     background: #f4f5f9;
   }
   .actions .actual {
@@ -968,7 +972,7 @@
     background: #f8f9fd;
   }
   .cell.faint .event {
-    opacity: 0.62;
+    background: #eef0f7;
   }
   .cell.selected {
     background: #f8f8ff;
@@ -997,7 +1001,7 @@
   }
   .daynum span {
     margin-left: auto;
-    color: #868ba3;
+    color: #68708a;
   }
   .cell.calendarToday .daynum button {
     background: var(--violet);
@@ -1020,7 +1024,7 @@
     width: 13px;
     height: 13px;
     border-radius: 4px;
-    border: 1.3px solid var(--accent);
+    border: 1.3px solid var(--tone);
   }
   .event .box.done {
     border-color: var(--green);
@@ -1046,7 +1050,7 @@
   }
   .event.finished {
     background: #f4f5f9;
-    color: #82899f;
+    color: #636c85;
   }
   .finished .eventName {
     text-decoration: line-through;
@@ -1060,7 +1064,22 @@
   .rest:hover {
     color: var(--violetDeep);
   }
-  .shade,
+  dialog.shade[open]:not(.details) {
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    animation: none;
+    transition: none;
+  }
+  dialog.shade::backdrop { background: #20243a36; }
+  dialog.shade.clear::backdrop { background: transparent; animation: none; }
+  .shade[open],
   .backdrop {
     position: fixed;
     inset: 0;
@@ -1282,7 +1301,12 @@
     padding: 10px 16px;
     border-radius: 12px;
     box-shadow: var(--shadow);
-    animation: arrive 0.16s var(--ease);
+    max-width: min(480px, calc(100vw - 36px));
+    width: max-content;
+    animation: arrive .2s var(--ease), day-dismiss .15s 3.5s var(--ease) forwards;
+  }
+  @keyframes day-dismiss {
+    to {opacity:0;transform:translateY(5px)}
   }
   @keyframes arrive {
     from {
@@ -1761,7 +1785,8 @@
   @media (prefers-reduced-motion: reduce) {
     *,
     *:before,
-    *:after {
+    *:after,
+    dialog.shade::backdrop {
       transition: none !important;
       animation: none !important;
       scroll-behavior: auto !important;
@@ -1818,7 +1843,7 @@
   }
   .monthPage {
     position: relative;
-    min-width: 773px;
+    min-width: 0;
   }
   .monthPage .monthtop {
     position: sticky;
@@ -1841,9 +1866,7 @@
       right: -7%;
       mask-image: linear-gradient(90deg, transparent 18%, #000 64%);
     }
-    .monthPage {
-      min-width: 790px;
-    }
+
     .monthPage .weekday {
       font-size: 12px;
       height: 33px;
@@ -1876,6 +1899,9 @@
     .monthgrid {
       grid-template-rows: 33px repeat(var(--weeks), minmax(110px, 1fr));
     }
+  }
+  @container (max-width:635px) {
+    .monthPage {min-width: 706px}
   }
   @container (max-width:545px) {
     .land {

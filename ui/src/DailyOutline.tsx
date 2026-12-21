@@ -1,3 +1,4 @@
+import { DayLayer, DayNotice, type Notice, useDayMotion } from './DayLayer'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { Mark } from './Marks'
 import logo from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
@@ -65,13 +66,12 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
   const [hidden, hide] = useState(false),
     [drawer, side] = useState(false),
     [focused, focus] = useState(false),
-    [tip, tell] = useState('')
+    [tip, tell] = useState<Notice | null>(null)
   const [now, setNow] = useState(Date.now()),
-    [marked, setMarked] = useState('')
+    [marked, setMarked] = useState(''),
+    [spotlight, setSpotlight] = useState('')
   const caret = useRef<Caret | null>(null),
     msg = useRef<number | undefined>(undefined),
-    scroller = useRef<HTMLDivElement>(null),
-    search = useRef<HTMLInputElement>(null),
     drag = useRef<{ p: number; i: number; key: string } | null>(null)
   const groups = data.docs[sel] || blank(),
     todos = flat(groups, filter),
@@ -86,10 +86,11 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     actual =
       todos.reduce((s, r) => s + (r.actual || 0), 0) +
       (timer && todos.some(ticking) ? Math.floor(elapsed / 60) : 0)
-  const report = (t: string) => {
-    tell(t)
+  const { scroller, captureMove } = useDayMotion()
+  const report = (text: string, warning = false) => {
+    tell({ text, warning })
     clearTimeout(msg.current)
-    msg.current = window.setTimeout(() => tell(''), 2100)
+    msg.current = window.setTimeout(() => tell(null), 3650)
   }
   const tasksAt = (s: string) => flat(data.docs[s] || blank(), filter)
 
@@ -101,7 +102,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       await flush()
       await action()
     } catch (e) {
-      report(e instanceof Error ? e.message : '操作失败，请重试')
+      report(e instanceof Error ? e.message : '操作失败，请重试', true)
     } finally {
       wait(false)
     }
@@ -114,16 +115,6 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     })
   const undo = (redo = false) => act(() => agenda.undo(!!redo))
   const configure = (type: Panel) => act(() => popup({ type }))
-  useLayoutEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    scroller.current?.animate(
-      [
-        { opacity: 0.84, transform: 'translateY(5px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { duration: 210, easing: 'cubic-bezier(.2,.78,.22,1)' },
-    )
-  }, [])
   useEffect(() => () => clearTimeout(msg.current), [])
   useEffect(() => {
     if (!timer) return
@@ -200,18 +191,18 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     collapse({})
     const id = find ? identity(find.p, find.id, s) : ''
     setMarked(id)
+    setSpotlight(id)
     if (find) {
       requestAnimationFrame(() =>
-        document
-          .getElementById('r-' + id)
-          ?.scrollIntoView({
-            block: 'center',
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-          }),
+        document.getElementById('r-' + id)?.scrollIntoView({
+          block: 'center',
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        }),
       )
     }
   }
   function choose(p: number) {
+    setSpotlight('')
     scope(p === filter ? -1 : p)
     side(false)
     popup(null)
@@ -219,6 +210,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     collapse({})
   }
   function patch(p: number, i: number, props: Partial<Row>, key?: string) {
+    if (props.folded !== undefined) setSpotlight('')
     update((g) => {
       const r = g[p][i]
       if (!r) return false
@@ -227,7 +219,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
   }
   function add(p = notes, kind = 'note', idx = -1, nested = false) {
     if (!data.docs[sel]) {
-      report('请等清单加载后再添加')
+      report('请等清单加载后再添加', true)
       return
     }
     const parent = groups[p][idx]
@@ -274,7 +266,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       t = a[i]
     if (!t) return
     if (noteClock && ticking({ ...t, p })) {
-      report('请先停止计时，再移除待办')
+      report('请先停止计时，再移除待办', true)
       return false
     }
     if (t.link) {
@@ -297,11 +289,11 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     let a = groups[p],
       r = a[i]
     if (!r || (r.link && dir > 0)) {
-      report('项目任务保留在当前层级，可在下方添加子项')
+      report('项目任务保留在当前层级，可在下方添加子项', true)
       return
     }
     if (dir > 0 && (!i || a[i - 1].depth < r.depth)) {
-      report('当前行前面需要一条同级内容')
+      report('当前行前面需要一条同级内容', true)
       return
     }
     if (dir < 0 && r.depth === 0) return
@@ -324,22 +316,27 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       j = direction < 0 ? i - 1 : i + size
     if (direction < 0) while (j >= 0 && list[j].depth > r.depth) j--
     if (list[j]?.depth !== r.depth) return
+    captureMove(document.getElementById('r-' + identity(p, r.id)))
     update((g) => {
       const dest = direction < 0 ? j : i + spanOf(list, j)
       const moved = g[p].splice(i, size)
       g[p].splice(dest, 0, ...moved)
     })
   }
+  function endDrag() {
+    drag.current = null
+    scroller.current?.querySelectorAll('.row.drop').forEach((el) => el.classList.remove('drop'))
+  }
   function drop(e: React.DragEvent, p: number, i: number) {
     e.preventDefault()
-    e.currentTarget.classList.remove('drop')
     const a = drag.current
-    drag.current = null
+    endDrag()
     if (!a || a.p !== p || !groups[p][a.i] || identity(p, groups[p][a.i].id) !== a.key) return
     const list = groups[p],
       size = spanOf(list, a.i),
       cur = list[a.i]
     if ((i >= a.i && i < a.i + size) || (cur.link && list[i].depth > 0)) return
+    captureMove(document.getElementById('r-' + a.key))
     update((g) => {
       const moved = g[p].splice(a.i, size)
       for (const x of moved) x.depth += list[i].depth - cur.depth
@@ -540,7 +537,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         if (!next.checked) await run('daily.check', { id: r.link, date, checked: false })
       } else await append(date, r.p, { ...r, id: uid(), depth: 0, done: false, actual: 0 })
       popup(null)
-      report('次日清单已包含这项待办')
+      report('次日清单已包含这项待办', true)
     })
   }
   function showRowMenu(e: React.MouseEvent, r: IndexedRow) {
@@ -597,7 +594,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
             e.dataTransfer.setData('text/plain', label)
             e.dataTransfer.effectAllowed = 'move'
           }}
-          onDragEnd={() => (drag.current = null)}
+          onDragEnd={endDrag}
           onClick={(e) => showRowMenu(e, entry)}
         >
           <I n="dots" s={15} />
@@ -721,6 +718,21 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       a = groups[p]
     if (!a?.length && p !== notes && filter !== p) return null
     const list = a.filter((r) => r.kind === 'todo' && r.text.trim())
+    // Reveal only the path to the match. Searching must not persist a fold change.
+    const path = new Set<number>()
+    if (spotlight) {
+      const match = a.findIndex((r) => identity(p, r.id) === spotlight)
+      if (match >= 0) {
+        path.add(match)
+        let depth = a[match].depth
+        for (let i = match - 1; i >= 0 && depth > 0; i--) {
+          if (a[i].depth < depth) {
+            path.add(i)
+            depth = a[i].depth
+          }
+        }
+      }
+    }
     let skip = -1
     return (
       <section
@@ -762,6 +774,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
           <div className="rows">
             {a.map((r, i) => {
               if (i < skip) return null
+              if (path.has(i)) return rowView(r.folded ? { ...r, folded: false } : r, p, i, a)
               if (r.folded) skip = i + spanOf(a, i)
               if (
                 !data.showDone &&
@@ -809,14 +822,14 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       <>
         <input
           className="find"
-          ref={search}
           placeholder="搜索任务和笔记"
           aria-label="搜索任务和笔记"
-          autoFocus
+          data-initial-focus=""
           value={q}
           onChange={(e) => query(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && matches.length && !e.nativeEvent.isComposing) {
+              e.preventDefault()
               scope(-1)
               reveal(matches[0].s, matches[0])
             }
@@ -834,7 +847,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                   reveal(r.s, r)
                 }}
               >
-                <Mark id={projects[r.p].mark} size={23} />
+                {r.p === notes ? <I n="writing" s={20} /> : <Mark id={projects[r.p].mark} size={23} />}
                 <span>{inline(r.text)}</span>
                 <small>{r.s === today ? '今天' : r.s.slice(5).replace('-', '/')}</small>
               </button>
@@ -873,12 +886,12 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     const conflict = '这条记录已经修改或移除。请保留你的输入并重新打开。'
     if (stale && type !== 'time')
       return (
-        <div className="shade">
-          <section className="dialog" role="dialog">
+        <DayLayer key="stale" title="记录已变更" close={close}>
+          <section className="dialog" data-motion-panel="">
             <p role="alert">{conflict}</p>
             <button onClick={close}>关闭</button>
           </section>
-        </div>
+        </DayLayer>
       )
     if (type === 'hours')
       return r.entry ? <Hours row={r.entry} date={sel} revision={sheet.revision} close={closed} /> : null
@@ -897,14 +910,9 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       add: '添加待办',
     }[type]
     return (
-      <div
-        className={'shade ' + (type === 'row' || type === 'options' ? 'clear' : '')}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) close()
-        }}
-      >
+      <DayLayer key={type} title={heading || '每日大纲'} menu={type === 'row' || type === 'options'} close={close}>
         {type === 'row' ? (
-          <div className="popover" role="menu" style={{ top: resolved.y, left: resolved.x }}>
+          <div className="popover" role="menu" data-motion-panel="" style={{ top: resolved.y, left: resolved.x }}>
             {r.link && (
               <button onClick={() => leave(() => open(r.link!))}>
                 <I n="arrow" />
@@ -986,7 +994,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
             </button>
           </div>
         ) : type === 'options' ? (
-          <div className="popover options" role="menu">
+          <div className="popover options" role="menu" data-motion-panel="">
             <button
               onClick={() => {
                 setView('day')
@@ -1040,7 +1048,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
             </button>
           </div>
         ) : (
-          <section className={'dialog ' + type} role="dialog" aria-label={heading} aria-modal="true">
+          <section className={'dialog ' + type} data-motion-panel="">
             <header>
               <h2>{heading}</h2>
               <Btn n="close" t="关闭" onClick={close} />
@@ -1114,7 +1122,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                     <input
                       type="number"
                       name="min"
-                      autoFocus
+                      data-initial-focus=""
                       min="0"
                       placeholder="未估时"
                       defaultValue={r.min ?? ''}
@@ -1208,7 +1216,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                     str = String(f.get('text')).trim()
                   if (!str) return
                   if (p < 0) {
-                    report('原项目已移除，请选择其他项目')
+                    report('原项目已移除，请选择其他项目', true)
                     return
                   }
                   const min = f.get('min') === '' ? null : Number(f.get('min'))
@@ -1257,7 +1265,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                   placeholder="需要做什么？"
                   required
                   pattern=".*\S.*"
-                  autoFocus
+                  data-initial-focus=""
                 />
                 <label>
                   所属项目
@@ -1290,17 +1298,30 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
             )}
           </section>
         )}
-      </div>
+        {tip && <DayNotice key={tip.text} notice={tip} />}
+      </DayLayer>
     )
   }
 
   useLayoutEffect(() => {
-    if (!isDay && scroller.current) {
-      const col = scroller.current.querySelector<HTMLElement>('.cell.selected')
-      const w = scroller.current
-      if (col && w.scrollWidth > w.clientWidth)
-        w.scrollLeft = Math.max(0, col.offsetLeft - w.clientWidth / 2 + col.offsetWidth / 2)
+    const viewport = scroller.current
+    if (!viewport) return
+    if (isDay) {
+      viewport.scrollLeft = 0
+      return
     }
+    function align() {
+      const col = viewport?.querySelector<HTMLElement>('.cell.selected')
+      if (!viewport || !col || viewport.scrollWidth <= viewport.clientWidth) return
+      const bounds = col.getBoundingClientRect(),
+        frame = viewport.getBoundingClientRect()
+      if (bounds.left < frame.left || bounds.right > frame.right)
+        viewport.scrollLeft += bounds.left - frame.left + (bounds.width - viewport.clientWidth) / 2
+    }
+    align()
+    const observer = new ResizeObserver(align)
+    observer.observe(viewport)
+    return () => observer.disconnect()
   }, [view, mon, sel])
   const labelMonth = mo.getFullYear() + ' 年 ' + (mo.getMonth() + 1) + ' 月'
   const showSearch = () => {
@@ -1635,12 +1656,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         </footer>
       </main>
       {modal()}
-      {tip && (
-        <div role="status" className="hint" key={tip}>
-          <I n="check" />
-          {tip}
-        </div>
-      )}
+      {tip && !pop && <DayNotice key={tip.text} notice={tip} />}
     </div>
   )
 }
