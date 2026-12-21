@@ -6,7 +6,7 @@ test('w1 six hours planned against five available, neutral editing and reload',a
   await expect(planned).toHaveText('6 小时')
   await expect(page.getByTestId('available')).toHaveText('5 小时')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByText('方案对接',{exact:true})).toBeVisible()
+  await expect(page.getByRole('textbox',{name:'项目任务 方案对接',exact:true})).toHaveValue('方案对接')
   for (const width of [1440,985]) {
     await page.setViewportSize({width,height:width===985?889:900})
     await page.screenshot({path:info.outputPath('w1-'+width+'.png'),animations:'disabled'})

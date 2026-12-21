@@ -25,7 +25,15 @@ fn demo_is_explicit_atomic_and_persistent() {
     let day = host.dispatch(json!({"op":"daily","args":{"date":"2027-01-03","details":true}}));
     assert_eq!(day["total"], 195, "{day}");
     let items = day["items"].as_array().unwrap();
-    assert_eq!(items.len(), 3);
+    assert_eq!(items.len(), 5);
+    let unestimated = items
+        .iter()
+        .filter(|r| r["min"].is_null())
+        .collect::<Vec<_>>();
+    assert_eq!(unestimated.len(), 2);
+    for name in ["资料核对", "外观复查"] {
+        assert!(unestimated.iter().any(|r| r["name"] == name));
+    }
     assert_eq!(
         items
             .iter()
@@ -37,7 +45,8 @@ fn demo_is_explicit_atomic_and_persistent() {
     assert!(
         items
             .iter()
-            .all(|i| i["min"].as_i64().unwrap() > 0 && i["slots"] == json!([]))
+            .all(|i| (i["min"].is_null() || i["min"].as_i64().unwrap() > 0)
+                && i["slots"] == json!([]))
     );
     let overview = host.dispatch(
         json!({"op":"view.read","args":{"kind":"gantt","portfolio":true,"compare":true}}),
@@ -45,10 +54,9 @@ fn demo_is_explicit_atomic_and_persistent() {
     assert_eq!(overview["projects"].as_array().unwrap().len(), 3);
     for item in items {
         let rows = overview["rows"].as_array().unwrap();
-        assert!(
-            rows.iter()
-                .any(|r| r["id"] == item["id"] && r["end"] == "2027-01-03")
-        );
+        assert!(rows.iter().any(|r| r["id"] == item["id"]
+            && r["start"].as_str().unwrap() <= "2027-01-03"
+            && r["end"].as_str().unwrap() >= "2027-01-03"));
         assert!(
             rows.iter()
                 .any(|r| r["project"] == item["project"] && r["kind"] == "milestone")

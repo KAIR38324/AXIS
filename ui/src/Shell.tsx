@@ -7,7 +7,8 @@ import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, typ
 import { Preferences } from './Preferences'
 import { Approval } from './Approval'
 import { StartPage } from './StartPage'
-import { Today, useOpeningDay } from './Today'
+import { useOpeningDay } from './useAgenda'
+import { DailyOutline } from './DailyOutline'
 import { LoadingRows, SelectionMarker, WorkspaceFrame } from './WorkspaceMotion'
 import { Details } from './Details'
 import { ProjectIcon,ProjectSettings } from './ProjectIcon'
@@ -191,8 +192,10 @@ export function Shell(): ReactElement {
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
   const [personal,setPersonal] = useState(false)
+  const [monthView,setMonthView]=useState(false)
+  const [routeSeq,changeRoute]=useState(0)
   const openingDate = planDay ?? today()
-  const opening = useOpeningDay(personal,openingDate)
+  const opening = useOpeningDay(personal,openingDate,routeSeq)
   const [details,inspect]=useState('')
   const [settings,editProject]=useState<Project>()
   const [links,setLinks]=useState(()=>{
@@ -243,6 +246,7 @@ export function Shell(): ReactElement {
 
   function chooseProject(id: string) {
     setLayout({})
+    setMonthView(false)
     setPersonal(false)
     setScope(undefined)
     setTarget(undefined)
@@ -268,12 +272,14 @@ export function Shell(): ReactElement {
     setHome(true)
   }
   useEffect(() => onNavigate(target => {
-    if (!Object.keys(target).length) return
+    if (!Object.keys(target).length || document.querySelector('.dailyDemo [data-axis-draft],dialog[open]')) return
     if(target.view==='start'){openStart();return}
     setHome(false)
     const date = typeof target.date === 'string' ? target.date : undefined
     const id = typeof target.id === 'string' ? target.id : ''
-    if (target.view === 'day') {
+    if (target.view === 'day' || target.view === 'month') {
+      setMonthView(target.view==='month')
+      changeRoute(n=>n+1)
       setPlanDay(date)
       setPersonal(true)
       setPanel(false)
@@ -294,7 +300,7 @@ export function Shell(): ReactElement {
       if (innerWidth > 900) setPanel(false)
     }
     function onKey(e: KeyboardEvent) {
-      if (home || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
+      if (home || personal || e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') {
         if (menu) {
           document.querySelector<HTMLElement>('.axis-work [aria-haspopup][aria-expanded=true]')?.focus({preventScroll:true})
@@ -333,7 +339,7 @@ export function Shell(): ReactElement {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', dismiss)
     }
-  }, [home, menu, mobile, panel, focus, selected, revision, project, kind, scope])
+  }, [home, personal, menu, mobile, panel, focus, selected, revision, project, kind, scope])
 
   function locate() {
     const target = tasks.find(t => t.id === selected) ?? tasks.find(running) ?? tasks[0]
@@ -361,6 +367,11 @@ export function Shell(): ReactElement {
     configure(false);refreshView(n=>n+1)
   }
   const shownProjects = new Set(tasks.map(t => t.project))
+  if(!home && personal && opening?.sheet)return <Appearance.Provider value={comparison}>
+    <DailyOutline key={routeSeq} initial={opening.sheet} startMonth={monthView} open={inspect} home={openStart}
+      goProject={id=>enterProject(id||active?.id||'*')}/>
+    {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
+  </Appearance.Provider>
   if(home)return <Appearance.Provider value={comparison}><StartPage projects={projects} groups={groups} rows={rows}
     loading={revision===undefined} busy={demoBusy} error={error||demoError}
     retry={()=>{setDemoError('');retry()}} create={createProject} enter={enterProject} importDemo={importDemo}
@@ -516,7 +527,7 @@ export function Shell(): ReactElement {
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
       {demoError && <div className="schedule-error" role="alert">{demoError}<button onClick={()=>setDemoError('')}>关闭</button></div>}
-      {personal ? (opening?<Today key={planDay} day={openingDate} initial={opening} projects={projects} open={inspect}/>:<LoadingRows/>) :
+      {personal ? (opening?.error?<p role="alert">{opening.error}<button onClick={openStart}>返回开始页</button></p>:<LoadingRows/>) :
         revision === undefined ? (!error && <LoadingRows/>) :
         projects.length === 0 ? <section className="demo-start">
           <svg viewBox="0 0 124 76" width="124" height="76" aria-hidden="true">

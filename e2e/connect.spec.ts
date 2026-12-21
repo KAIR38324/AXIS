@@ -186,7 +186,7 @@ test('explicit demo starts on parallel projects, with a real daily plan after re
   await expect(picker).toHaveText('总览')
   await expect(page.locator('.axis-group[data-testid^=project-]')).toHaveCount(3)
   await page.getByRole('button',{name:'我的一天',exact:true}).click()
-  await expect(page.locator('.daily-row')).toHaveCount(3)
+  await expect(page.locator('.daily-row')).toHaveCount(5)
   await expect(page.getByTestId('planned')).toContainText('3 小时 15 分')
   await page.waitForTimeout(270)
   await page.screenshot({path:info.outputPath('audit-today.png')})
