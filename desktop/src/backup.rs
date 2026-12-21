@@ -56,6 +56,7 @@ fn snapshot(host: &Host, path: &Path) -> Result<(), Fault> {
         "saved_views",
         "field_defs",
         "templates",
+        "outlines",
     ] {
         let fields = if table == "objects" { "id,data" } else { "*" };
         tx.execute_batch(&format!(

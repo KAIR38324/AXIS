@@ -57,6 +57,17 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
     if !a.is_object() {
         return Err(Fault::invalid());
     }
+    if matches!(op, "outline.get" | "outline.save" | "outline.promote") {
+        if !permits(&c.scopes, "calendar") {
+            return Err(forbidden());
+        }
+        for key in ["project", "target"] {
+            if let Some(p) = a.get(key) {
+                outline_project(c, p)?;
+            }
+        }
+        return Ok(());
+    }
     // Views have their own ID namespace. Resolve the saved and effective scopes together.
     if op.starts_with("view.") {
         return Ok(());
@@ -101,7 +112,23 @@ pub(crate) fn authorize(s: &Store, c: &Context, req: &Value, scope: &str) -> Res
     Ok(())
 }
 
+fn outline_project(c: &Context, p: &Value) -> Result<(), Fault> {
+    if p == "" {
+        require_all(c)
+    } else {
+        project(c, p)
+    }
+}
+
 pub fn check_impact(c: &Context, changes: &Value) -> Result<(), Fault> {
+    if let Some(ds) = changes["outlineDeltas"].as_array() {
+        if !permits(&c.scopes, "calendar") {
+            return Err(forbidden());
+        }
+        for d in ds {
+            outline_project(c, &d["project"])?;
+        }
+    }
     if let Some(delta) = changes.get("templateDelta")
         && [&delta["before"], &delta["after"]]
             .iter()
@@ -208,6 +235,11 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
                 .collect::<Vec<_>>()
         );
     }
+    if let Some(ds) = change["outlineDeltas"].as_array() {
+        for d in ds {
+            crate::outline::stage(s, c, d, change.get("target").is_some())?;
+        }
+    }
     crate::timer::stage(s, &change)?;
     Ok(change)
 }
@@ -307,6 +339,17 @@ fn replay(
         return Err(Fault::new("KEY_REUSE", "历史已清理，不能重复提交"));
     }
     check_impact(c, &event["draft"])?;
+    if event["draft"].get("outlineDeltas").is_some() && require_all(c).is_err() {
+        // An old receipt may name a task moved to a different project.
+        for id in event["draft"]["affected"]
+            .as_array()
+            .ok_or_else(Fault::storage)?
+        {
+            if let Ok(node) = s.get(id.as_str().ok_or_else(Fault::storage)?) {
+                check_object(c, &node)?;
+            }
+        }
+    }
     if saved != request {
         return Err(Fault::new("KEY_REUSE", "同一键对应不同请求"));
     }
@@ -426,6 +469,7 @@ pub(crate) fn commit(
         crate::history::validate(s, &change)?;
     }
     if purge {
+        crate::outline::purge(s, &change["remove"])?;
         crate::trash::redact(s, &mut change)?;
     }
     let mut result = change["result"].clone();

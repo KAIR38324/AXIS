@@ -234,6 +234,15 @@ pub(crate) fn verified_schema(
             return Err(invalid());
         }
     }
+    // Earlier workspaces predate daily outlines. Compare their exact schema
+    // against a fresh reference without this table, never migrate the source.
+    if !db
+        .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='outlines'")?
+        .exists([])?
+    {
+        Connection::open(reference.path().join("axis.sqlite"))?
+            .execute_batch("DROP TABLE outlines")?;
+    }
     if schema(&db)? != schema(&readonly(reference.path())?)? {
         return Err(invalid());
     }

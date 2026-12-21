@@ -9,6 +9,7 @@ mod demo;
 pub mod fields;
 pub mod history;
 pub mod links;
+mod outline;
 pub mod rollup;
 pub mod shift;
 pub mod store;
@@ -155,11 +156,22 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             commit::authorize(s, c, req, "read")?;
             rollup::rollup(s, req)
         }
-        Some("daily") => {
+        Some("outline.get") => {
+            let tx = s.db.unchecked_transaction()?;
+            commit::authorize(s, c, req, "read")?;
+            let result = outline::get(s, c, &req["args"])?;
+            tx.commit()?;
+            Ok(result)
+        }
+        Some("daily" | "agenda") => {
             commit::authorize(s, c, req, "read")?;
             let mut command = timed(c, req);
             command["allowed"] = json!(c.projects);
-            daily::daily(s, &command)
+            if req["op"] == "agenda" {
+                daily::agenda(s, &command)
+            } else {
+                daily::daily(s, &command)
+            }
         }
         Some("allocation") => {
             commit::authorize(s, c, req, "read")?;
@@ -208,6 +220,7 @@ fn draft(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
         Some("move.preview" | "move.commit" | "template.save" | "template.apply") => {
             return templates::templates(s, req);
         }
+        Some("outline.save" | "outline.promote") => return outline::draft(s, req),
         Some("document.save" | "log.append") => return content::command(s, c, req),
         Some("view.save" | "view.copy" | "view.delete") => return views::command(s, c, req),
         Some("field.define" | "field.edit" | "field.archive" | "field.convert" | "value.set") => {

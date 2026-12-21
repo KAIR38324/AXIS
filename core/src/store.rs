@@ -34,6 +34,9 @@ impl Store {
         tx.execute_batch("CREATE TABLE IF NOT EXISTS saved_views(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS field_defs(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS templates(id TEXT PRIMARY KEY,data TEXT NOT NULL CHECK(json_valid(data))) STRICT")?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS outlines(
+            date TEXT NOT NULL, project TEXT NOT NULL, data TEXT NOT NULL CHECK(json_type(data)='array'),
+            PRIMARY KEY(date,project)) STRICT")?;
         let session = tx.query_row("SELECT hex(randomblob(16))", [], |r| r.get(0))?;
         tx.commit()?;
         let store = Self {

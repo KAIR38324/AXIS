@@ -267,6 +267,17 @@ fn compensate(s: &Store, req: &Value) -> Result<Value, Fault> {
     if let Some(projects) = d.get("linkedProjects") {
         change["linkedProjects"] = projects.clone();
     }
+    if let Some(ds) = d["outlineDeltas"].as_array() {
+        let mut deltas = ds.clone();
+        if !redo {
+            for delta in &mut deltas {
+                let before = delta["before"].take();
+                delta["before"] = delta["after"].take();
+                delta["after"] = before;
+            }
+        }
+        change["outlineDeltas"] = Value::Array(deltas);
+    }
     if let Some(ds) = d["fieldDeltas"].as_array() {
         change["fieldDeltas"] = json!(
             ds.iter()
@@ -304,6 +315,8 @@ pub(crate) fn validate(s: &Store, d: &Value) -> Result<(), Fault> {
         if s.db.query_row(
             "SELECT EXISTS(SELECT 1 FROM objects WHERE parent=?1 OR data->>'project'=?1
         OR EXISTS(SELECT 1 FROM json_each(data,'$.projects') WHERE value=?1)
+        UNION ALL SELECT 1 FROM outlines WHERE project=?1
+           OR EXISTS(SELECT 1 FROM json_each(data) WHERE value->>'task'=?1)
         UNION ALL SELECT 1 FROM field_defs WHERE data->>'project'=?1 UNION ALL SELECT 1 FROM snapshots WHERE object_id=?1 OR data->>'project'=?1)",
             [id.as_str().ok_or_else(Fault::storage)?],
             |r| r.get::<_, bool>(0),
