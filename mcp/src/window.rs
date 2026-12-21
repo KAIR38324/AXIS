@@ -13,10 +13,11 @@ pub fn navigate(host: &mut dyn Runtime, c: &Context, mut target: Value) -> Resul
         axis_core::calendar::date(date)?;
     }
     let view = target["view"].as_str().unwrap_or("gantt");
-    if !matches!(view, "gantt" | "table" | "milestones" | "day") {
+    if !matches!(view, "gantt" | "table" | "milestones" | "day" | "month") {
         return Err(invalid());
     }
-    if view == "day" && !has(c, "calendar") {
+    let calendar_view = matches!(view, "day" | "month");
+    if calendar_view && !has(c, "calendar") {
         return Err(denied());
     }
     if let Some(id) = target["id"].as_str() {
@@ -30,7 +31,7 @@ pub fn navigate(host: &mut dyn Runtime, c: &Context, mut target: Value) -> Resul
         if target.get("project").is_some_and(|p| p != &row["project"]) {
             return Err(denied());
         }
-        if view == "day" || (view == "milestones" && row["kind"] != "milestone") {
+        if calendar_view || (view == "milestones" && row["kind"] != "milestone") {
             return Err(invalid());
         }
         target["project"] = row["project"].clone()

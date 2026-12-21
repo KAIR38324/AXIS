@@ -159,10 +159,47 @@ pub fn query(s: &mut Store, c: &Context, op: &str, mut args: Value) -> Result<Va
         "history" => page(&mut data, "events", &args)?,
         _ => (),
     }
+    finish(s, c, op, data)
+}
+
+fn finish(s: &Store, c: &Context, op: &str, mut data: Value) -> Result<Value, Fault> {
     clean(&mut data, c);
     if !data.is_object() {
         data = json!({"value":data})
     }
-    data["revision"] = json!(s.revision()?);
+    // A later revision would let a stale group replacement pass the write check.
+    // These commands already captured the revision inside their read transaction.
+    if !matches!(op, "agenda" | "outline.get") {
+        data["revision"] = json!(s.revision()?);
+    }
     Ok(data)
+}
+
+#[test]
+fn calendar_snapshots_keep_the_version_that_was_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = Store::open(dir.path()).unwrap();
+    let c = Context {
+        actor: "reader".into(),
+        workspace: "test".into(),
+        origin: "mcp".into(),
+        now: "2026-12-21T08:00:00+08:00".into(),
+        scopes: vec!["read".into(), "calendar".into(), "write".into()],
+        projects: vec!["*".into()],
+    };
+    let snapshots = ["agenda", "outline.get"].map(|op| {
+        let data = execute(&mut s, &c, json!({"op":op,"args":{"date":"2026-12-21"}}));
+        assert_eq!(data["revision"], 1, "{data}");
+        (op, data)
+    });
+    let saved = execute(
+        &mut s,
+        &c,
+        json!({"op":"outline.save","key":"later","revision":1,
+        "args":{"date":"2026-12-21","project":"","rows":[{"id":"n","text":"new","kind":"note","depth":0}]}}),
+    );
+    assert_eq!(saved["revision"], 2, "{saved}");
+    for (op, data) in snapshots {
+        assert_eq!(finish(&s, &c, op, data).unwrap()["revision"], 1, "{op}");
+    }
 }

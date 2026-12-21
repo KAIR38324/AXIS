@@ -67,3 +67,29 @@ fn no_window_scope_or_rpc_shortcuts() {
     assert!(c.wire(req).is_null());
     assert_eq!(c.store.revision().unwrap(), 1);
 }
+
+#[test]
+fn month_navigation_requires_calendar_and_checks_project() {
+    let mut c = Client::demo();
+    let target = json!({"view":"month","project":"A","date":"2026-12-22"});
+    c.grant(json!(["A"]), json!(["read", "window"]));
+    assert_eq!(c.ask("navigate", target.clone())["code"], "FORBIDDEN");
+    c.grant(json!(["A"]), json!(["read", "window", "calendar"]));
+    assert_eq!(
+        c.ask("navigate", json!({"view":"month","project":"B"}))["code"],
+        "FORBIDDEN"
+    );
+    assert_eq!(
+        c.ask("navigate", json!({"view":"month","id":"T2"}))["code"],
+        "INVALID"
+    );
+    let mut tray = Background {
+        store: &mut c.store,
+        wakes: vec![],
+    };
+    let msg = json!({"jsonrpc":"2.0","id":1,"method":"tools/call",
+        "params":{"name":"navigate","arguments":target}});
+    let reply = c.host.rpc(&c.token, msg, &c.context, &mut tray);
+    assert_eq!(reply["result"]["structuredContent"]["opened"], true);
+    assert_eq!(tray.wakes, vec![target]);
+}

@@ -71,6 +71,10 @@ tools![
  ("day","day",Read,"calendar","个人时间","查询工作日","date ?settings ?count"),
  ("duration","duration",Read,"calendar","个人时间","计算工期","end ?start ?kind"),
  ("daily","daily",Read,"calendar","个人时间","每日清单","date"),
+ ("agenda","agenda",Read,"calendar","个人时间","从指定日期起查询每日清单，含未估时任务","date ?count"),
+ ("outline_get","outline.get",Read,"calendar","个人时间","按日期读取每日大纲，省略项目时返回全部已授权分组","date ?count ?project"),
+ ("outline_save","outline.save",Write,"write+calendar","个人时间","按给定顺序完整替换当日一个分组，空数组清空该组","date project rows"),
+ ("outline_promote","outline.promote",Write,"write+calendar","个人时间","将手写行转为当日项目任务，子树随行移至目标项目","date project rowId target"),
  ("allocation","allocation",Read,"calendar","个人时间","查看分配","id"),
  ("timer_resumeCheck","timer.resumeCheck",Read,"calendar","个人时间","查看计时状态",""),
  ("calendar_set","calendar.set",Write,"write+calendar","个人时间","配置大小周","weekStart anchor anchorWeek big small"),
@@ -124,6 +128,27 @@ pub fn has(ctx: &Context, scope: &str) -> bool {
 pub fn all(ctx: &Context) -> bool {
     ctx.projects.iter().any(|p| p == "*")
 }
+fn outline_rows() -> Value {
+    json!({
+        "type":"array",
+        "items":{
+            "type":"object","additionalProperties":false,
+            "required":["id","text","kind","depth"],
+            "properties":{
+                "id":{"type":"string","description":"稳定的行 ID"},
+                "text":{"type":"string"},
+                "kind":{"type":"string","enum":["todo","note","bullet","number","quote","h1","h2","h3"]},
+                "depth":{"type":"integer","minimum":0},
+                "done":{"type":"boolean"},
+                "folded":{"type":"boolean"},
+                "min":{"type":"integer","minimum":0,"description":"预计分钟数"},
+                "actual":{"type":"integer","minimum":0,"description":"实际分钟数"},
+                "task":{"type":"string","description":"关联真实任务的 ID。此行须为顶层 todo，text 为空，省略 done、min、actual"}
+            }
+        }
+    })
+}
+
 impl Tool {
     pub fn allowed(&self, ctx: &Context) -> bool {
         let global = matches!(
@@ -146,6 +171,20 @@ impl Tool {
                 required.push(k)
             }
             properties[k] = match k {
+                "count" if matches!(self.op, "agenda" | "outline.get") => {
+                    json!({"type":"integer","minimum":1,"maximum":42,"default":1})
+                }
+                "project" if self.op.starts_with("outline.") => {
+                    json!({"type":"string","description":"分组的项目 ID。空字符串表示随手记录，仅限全项目授权"})
+                }
+                "target" if self.op == "outline.promote" => {
+                    json!({"type":"string","minLength":1,"description":"创建任务的目标项目 ID"})
+                }
+                "rows" => outline_rows(),
+                "view" if self.op == "navigate" => {
+                    json!({"type":"string","enum":["gantt","table","milestones","day","month"],
+                        "description":"day 和 month 另需 calendar 权限，可传日期和项目，不支持任务 id"})
+                }
                 "available" | "offset" | "length" | "count" | "limit" | "weekStart" | "days"
                 | "minutes" | "min" | "progress" => json!({"type":"integer"}),
                 "work" | "browse" | "includeAttachments" | "includeExternal"

@@ -53,6 +53,10 @@
 | 个人时间 | `day` | `day` | date ?settings ?count | calendar | 查询工作日 · 只读 |
 | 个人时间 | `duration` | `duration` | end ?start ?kind | calendar | 计算工期 · 只读 |
 | 个人时间 | `daily` | `daily` | date | calendar | 每日清单 · 只读 |
+| 个人时间 | `agenda` | `agenda` | date ?count | calendar | 查询连续多天的清单和工时 · 只读 |
+| 个人时间 | `outline_get` | `outline.get` | date ?count ?project | calendar | 读取授权范围内的每日大纲 · 只读 |
+| 个人时间 | `outline_save` | `outline.save` | date project rows | write+calendar | 整组替换当日大纲 · 提交并记录历史 |
+| 个人时间 | `outline_promote` | `outline.promote` | date project rowId target | write+calendar | 将手写行转为项目任务并移动子树 · 提交并记录历史 |
 | 个人时间 | `allocation` | `allocation` | id | calendar | 查看分配 · 只读 |
 | 个人时间 | `timer_resumeCheck` | `timer.resumeCheck` | — | calendar | 查看计时状态 · 只读 |
 | 个人时间 | `calendar_set` | `calendar.set` | weekStart anchor anchorWeek big small | write+calendar | 配置大小周 · 提交并记录历史 |
@@ -100,12 +104,51 @@
 | 历史与维护 | `history_clear` | `history.clear` | — | maintenance | 申请清空历史 · 本机逐次确认，先核对差异和不可撤销部分 |
 | 界面控制 | `navigate` | `navigate` | ?project ?id ?view ?date | window | 打开主窗口并定位 · 立即定位，不写历史 |
 
-M2 登记 9 个领域、91 个工具名。M3 验证普通写入和连带授权，M4 验证本机审批，M5 验证显式导航和客户端往返。每个工具按权限筛选，授权决定客户端可见数量。详见[通用客户端实测](lifeos.md)。测试覆盖关键路径，未逐一实测所有参数组合。
+目录共 9 个领域、95 个工具名。M3 验证普通写入和连带授权，M4 验证本机审批，M5 验证显式导航和客户端往返。每个工具按权限筛选，授权决定客户端可见数量。详见[通用客户端实测](lifeos.md)。测试覆盖关键路径，未逐一实测所有参数组合。
 
 ## 客户端使用
 
 在设置中选择「本机 MCP → 连接助手」，输入客户端名称，勾选项目和操作。复制一次性显示的配置到本机助手的 stdio 配置中，妥善保护其中的环境变量。重发同名配置会使旧凭据失效。安装包升级后如启动路径变化，请同步更新客户端命令。
 
-导航使用 `navigate`，参数可包含项目、任务、日期及 `gantt`、`table`、`milestones`、`day` 之一。日期使用 YYYY-MM-DD。仅显式导航会发出窗口定位事件。平移可传单个 id 或一组 ids，同一次请求不能兼用。
+导航使用 `navigate`，参数可包含项目、任务、日期及 `gantt`、`table`、`milestones`、`day`、`month` 之一。`day` 和 `month` 另需 `calendar` 权限，可传日期和项目，不能传任务 `id`。日期使用 YYYY-MM-DD。仅显式导航会发出窗口定位事件。平移可传单个 id 或一组 ids，同一次请求不能兼用。
 
 需要本人确认的操作也必须提供操作键与版本。申请返回 CONFIRM_REQUIRED、申请编号和有效期。完成、拒绝或超时后用原键、原版本和原参数重试查询结果。恢复只能从备份清单选择编号，不能指定文件路径。恢复成功后需重新授权。
+
+### 外部助手示例 · 在每日大纲中记录并转换任务
+
+以下是 `tools/call` 的 `params` 示例。先从 `list_projects` 获取项目 ID。示例假设用户授权了项目 A，读到的版本为 12，且对应日期的项目组为空。实际调用须使用当前版本，为每次新写入生成不同的键。
+
+1. 通过 `agenda` 查看本周，按 `days[].date` 合并 `outline_get` 返回的 `groups`。两个查询都从指定日期开始，`count` 默认 1，最多 42 天。未估时的排期任务也会出现在清单中，`min` 为 `null`，不计入预计总时长。若两个版本不同，重新读取后再合并。
+
+```json
+{"name":"agenda","arguments":{"date":"2026-12-21","count":7}}
+```
+
+```json
+{"name":"outline_get","arguments":{"date":"2026-12-21","count":7,"project":"A"}}
+```
+
+2. 写入当天的待办和一行子笔记。`rows` **完整替换**该日该组，空数组会清空该组。组内已有内容时应保留原行及顺序，再合并用户要求的修改。省略 `project` 仅适用于读取所有授权分组。空字符串表示随手记录，须有全项目和日历授权。
+
+```json
+{"name":"outline_save","arguments":{"date":"2026-12-22","project":"A","revision":12,"key":"example-add-1","rows":[
+  {"id":"plan1","kind":"todo","depth":0,"text":"核对设备清单"},
+  {"id":"memo1","kind":"note","depth":1,"text":"核对型号和数量"}
+]}}
+```
+
+3. 用户明确要求创建任务时，使用保存回执的 `revision` 转换该行。来源组和目标项目都需在授权范围内。返回的 `id` 是新任务 ID。子笔记一同移动，原行改为任务引用。重新查询清单与大纲核对结果。
+
+```json
+{"name":"outline_promote","arguments":{"date":"2026-12-22","project":"A","rowId":"plan1","target":"A","revision":13,"key":"example-promote-1"}}
+```
+
+4. 仅在用户要求打开月历且已授予 `window` 和 `calendar` 时调用导航。
+
+```json
+{"name":"navigate","arguments":{"view":"month","date":"2026-12-22","project":"A"}}
+```
+
+每行都需组内唯一且稳定的 `id`、`text`、`depth` 和 `kind`。首行深度为 0，后续每次最多加深一级。类型支持 `todo`、`note`、`bullet`、`number`、`quote`、`h1`、`h2`、`h3`。手写行可带 `done`、`folded`、`min`、`actual`，工时单位为分钟。已有 `task` 的行保持顶层待办，文本为空，可带 `folded`，标题和投入从真实任务读取。当日勾选使用 `daily_check`。普通保存不创建项目任务。
+
+本机连接或客户端中断后，使用完全相同的参数和键重试可取回原回执，不重复创建任务。收到 `CONFLICT` 时重新读取、合并并使用新键提交。`KEY_REUSE` 表示操作键已用于其他请求。
