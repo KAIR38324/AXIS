@@ -38,6 +38,25 @@ pub(crate) fn duration(slots: &Value) -> Result<i64, Fault> {
                 .ok_or_else(Fault::invalid)
         })
 }
+// Older schedule edits wrote zero minutes and automatic zero shares even
+// when there was no estimate. Only an explicit lock can suppress such a day.
+fn unestimated(row: &Value, d: &str) -> bool {
+    row["kind"] == "task"
+        && (row["minutes"].is_null() || row["minutes"] == 0)
+        && row["start"].as_str().is_some_and(|a| a <= d)
+        && row["end"].as_str().is_some_and(|b| d <= b)
+        && row["locks"].get(d).is_none()
+        && row["reserved"][d].as_i64().unwrap_or(0) == 0
+}
+
+fn project_id(row: &Value) -> &Value {
+    if row["kind"] == "project" {
+        &row["id"]
+    } else {
+        &row["project"]
+    }
+}
+
 fn entry(row: &Value, d: &str) -> Result<Value, Fault> {
     // Each closed interval excludes its completion day and its reopening day.
     let hidden = row["closedOn"].as_str().is_some_and(|start| start < d)
@@ -48,6 +67,8 @@ fn entry(row: &Value, d: &str) -> Result<Value, Fault> {
         });
     let min = if hidden {
         json!(0)
+    } else if unestimated(row, d) {
+        Value::Null
     } else {
         row["reserved"][d].clone()
     };
@@ -57,11 +78,7 @@ fn entry(row: &Value, d: &str) -> Result<Value, Fault> {
         row["blocks"][d].clone()
     };
     let scheduled = duration(&slots)?;
-    let project = if row["kind"] == "project" {
-        &row["id"]
-    } else {
-        &row["project"]
-    };
+    let project = project_id(row);
     Ok(
         json!({"id":row["id"],"project":project,"name":row["name"],"priority":row["priority"],"date":d,"min":min,"slots":slots,"scheduled":scheduled,"remaining":min.as_i64().unwrap_or(0)-scheduled,"checked":row["checks"][d]==true,"completed":row["completed"]==true}),
     )
@@ -69,60 +86,39 @@ fn entry(row: &Value, d: &str) -> Result<Value, Fault> {
 fn valid(row: &Value) -> bool {
     row["deleted"] != true && matches!(row["kind"].as_str(), Some("task" | "project" | "stage"))
 }
-fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
-    let a = &req["args"];
-    let d = date(&a["date"])?.to_string();
-    let now = today(req)?;
-    let mut items = vec![];
-    let mut balances = vec![];
-    let details = a["details"] == true;
-    // An archived container also hides its descendants. Use the same active
-    // hierarchy as the Gantt view, including the project's own direct hours.
-    let mut active = crate::tree::tree(s, &json!({"op":"tree.list","args":{}}))?;
-    let Value::Array(mut entries) = active["rows"].take() else {
-        return Err(Fault::storage());
-    };
-    for name in active["projects"].as_array().ok_or_else(Fault::storage)? {
-        entries.push(s.get(name.as_str().ok_or_else(Fault::storage)?)?);
-    }
-    let (mut total, mut scheduled) = (0i64, 0i64);
-    for mut row in entries {
-        if !valid(&row) {
-            continue;
-        }
-        let project = if row["kind"] == "project" {
-            &row["id"]
-        } else {
-            &row["project"]
-        };
-        if req["allowed"]
-            .as_array()
-            .is_some_and(|ids| !ids.iter().any(|p| p == "*" || p == project))
-            || (!a["project"].is_null() && a["project"] != *project)
+#[derive(Default)]
+struct Day {
+    date: String,
+    items: Vec<Value>,
+    total: i64,
+    scheduled: i64,
+}
+
+impl Day {
+    fn add(&mut self, row: &Value, details: bool) -> Result<(), Fault> {
+        let d = self.date.as_str();
+        // Avoid constructing empty entries for every task on a six-week calendar.
+        let share = &row["reserved"][d];
+        if share.as_i64().unwrap_or(0) == 0
+            && !unestimated(row, d)
+            && !(share.is_null() && row["checks"].get(d).is_some())
         {
-            continue;
+            return Ok(());
         }
-        prepare(&mut row, cal, now)?;
-        let mut item = entry(&row, &d)?;
-        if details && row["unassigned"].as_i64().unwrap_or(0) > 0 && row["completed"] != true {
-            balances.push(
-                json!({"id":row["id"],"name":row["name"],"project":item["project"],
-                "minutes":row["unassigned"]}),
-            );
+        let mut item = entry(row, d)?;
+        if item["min"] == 0 {
+            return Ok(());
         }
-        if item["min"].as_i64().unwrap_or(0) == 0
-            && !(item["min"].is_null() && row["checks"].get(&d).is_some())
-        {
-            continue;
-        }
-        total = total
+        self.total = self
+            .total
             .checked_add(item["min"].as_i64().unwrap_or(0))
             .ok_or_else(Fault::invalid)?;
-        scheduled = scheduled
+        self.scheduled = self
+            .scheduled
             .checked_add(item["scheduled"].as_i64().unwrap_or(0))
             .ok_or_else(Fault::invalid)?;
         if details {
-            item["locked"] = json!(row["locks"].get(&d).is_some());
+            item["locked"] = json!(row["locks"].get(d).is_some());
             item["actual"] = json!(
                 row["actual"]
                     .as_array()
@@ -132,18 +128,102 @@ fn aggregate(s: &Store, req: &Value, cal: &Calendar) -> Result<Value, Fault> {
                     .collect::<Vec<_>>()
             );
         }
-        items.push(item);
+        self.items.push(item);
+        Ok(())
     }
-    items.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
-    let mut out = json!({"date":d,"items":items,"min":total,"total":total,"scheduled":scheduled,"remaining":total-scheduled});
-    if details {
-        out["balances"] = json!(balances);
+
+    fn finish(mut self, balances: Option<&[Value]>) -> Value {
+        self.items
+            .sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+        let mut out = json!({"date":self.date,"min":self.total,"total":self.total,"scheduled":self.scheduled,"remaining":self.total-self.scheduled});
+        out["items"] = Value::Array(self.items);
+        if let Some(balances) = balances {
+            out["balances"] = Value::Array(balances.to_vec());
+        }
+        out
     }
-    Ok(out)
 }
+
+fn aggregate(
+    s: &Store,
+    req: &Value,
+    cal: &Calendar,
+    count: i64,
+    details: bool,
+) -> Result<Vec<Value>, Fault> {
+    let a = &req["args"];
+    let start = date(&a["date"])?;
+    let mut days = (0..count)
+        .map(|offset| {
+            let day = start
+                .checked_add(time::Duration::days(offset))
+                .ok_or_else(Fault::invalid)?;
+            Ok(Day {
+                date: day.to_string(),
+                ..Day::default()
+            })
+        })
+        .collect::<Result<Vec<_>, Fault>>()?;
+    let now = today(req)?;
+    let mut balances = vec![];
+    // An archived container also hides its descendants. Use the same active
+    // hierarchy as the Gantt view, including the project's own direct hours.
+    let mut active = crate::tree::tree(s, &json!({"op":"tree.list","args":{}}))?;
+    let Value::Array(mut entries) = active["rows"].take() else {
+        return Err(Fault::storage());
+    };
+    for name in active["projects"].as_array().ok_or_else(Fault::storage)? {
+        entries.push(s.get(name.as_str().ok_or_else(Fault::storage)?)?);
+    }
+    for mut row in entries {
+        if !valid(&row) {
+            continue;
+        }
+        let project = project_id(&row);
+        if req["allowed"]
+            .as_array()
+            .is_some_and(|ids| !ids.iter().any(|p| p == "*" || p == project))
+            || (!a["project"].is_null() && a["project"] != *project)
+        {
+            continue;
+        }
+        prepare(&mut row, cal, now)?;
+        if details && row["unassigned"].as_i64().unwrap_or(0) > 0 && row["completed"] != true {
+            let project = project_id(&row);
+            balances.push(json!({"id":row["id"],"name":row["name"],"project":project,"minutes":row["unassigned"]}));
+        }
+        for day in &mut days {
+            day.add(&row, details)?;
+        }
+    }
+    Ok(days
+        .into_iter()
+        .map(|day| day.finish(details.then_some(&balances)))
+        .collect())
+}
+
+pub fn agenda(s: &Store, req: &Value) -> Result<Value, Fault> {
+    let count = match req["args"].get("count") {
+        None => 1,
+        Some(n) => n
+            .as_i64()
+            .filter(|n| (1..=42).contains(n))
+            .ok_or_else(Fault::invalid)?,
+    };
+    let tx = s.db.unchecked_transaction()?;
+    let revision = s.revision()?;
+    let days = aggregate(s, req, &Calendar::load(s)?, count, true)?;
+    tx.commit()?;
+    let mut result = json!({"revision":revision});
+    result["days"] = Value::Array(days);
+    Ok(result)
+}
+
 // Materialize new estimates once. Reading a later day must not redistribute history.
 fn prepare(row: &mut Value, cal: &Calendar, now: time::Date) -> Result<(), Fault> {
-    if !row["manual"].is_null() || (row["reserved"].is_null() && !row["minutes"].is_null()) {
+    if !row["manual"].is_null()
+        || (row["reserved"].is_null() && (!row["minutes"].is_null() || !row["locks"].is_null()))
+    {
         recompute(row, cal, now)?;
     }
     Ok(())
@@ -153,7 +233,9 @@ pub fn daily(s: &Store, req: &Value) -> Result<Value, Fault> {
     let now = today(req)?;
     let cal = Calendar::load(s)?;
     if req["op"] == "daily" && a.get("id").is_none() {
-        return aggregate(s, req, &cal);
+        return aggregate(s, req, &cal, 1, a["details"] == true)?
+            .pop()
+            .ok_or_else(Fault::storage);
     }
     let id = a["id"].as_str().ok_or_else(Fault::invalid)?;
     let old = s.get(id)?;

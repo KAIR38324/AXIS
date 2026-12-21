@@ -87,6 +87,14 @@ pub fn recompute(row: &mut Value, cal: &Calendar, today: Date) -> Result<(), Fau
     } else {
         minutes(&row["minutes"])?.max(kept)
     };
+    // A zero lock on an otherwise unestimated task is local to that day.
+    // Moving or resizing the task must not invent a zero estimate.
+    if total == 0 && row["minutes"].is_null() {
+        row["reserved"] = json!(locks);
+        row["locks"] = json!(locks);
+        row["unassigned"] = json!(0);
+        return Ok(());
+    }
     let mut auto = Vec::new();
     if let Some((start, end)) = span {
         let mut d = start.max(today);
@@ -147,7 +155,7 @@ pub fn allocation(s: &Store, req: &Value) -> Result<Value, Fault> {
     }
     recompute(&mut row, &Calendar::load(s)?, today(req)?)?;
     let days: Vec<_> = plan(&row["reserved"])?.into_values().collect();
-    let result = json!({"id":id,"total":row["minutes"],"days":days,"byDate":row["reserved"],"locks":row["locks"],"unassigned":row["unassigned"]});
+    let result = json!({"id":id,"total":row["minutes"].as_i64().unwrap_or(0),"days":days,"byDate":row["reserved"],"locks":row["locks"],"unassigned":row["unassigned"]});
     if req["op"] == "allocation" {
         return Ok(result);
     }
