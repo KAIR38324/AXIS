@@ -161,6 +161,45 @@ fn first_scheduled_child_sets_the_original_parent_span_once() {
 }
 
 #[test]
+fn moving_a_dated_child_or_subtree_creates_only_the_new_parents_first_plan() {
+    for nested in [false, true] {
+        let mut h = Lab::demo();
+        let parent = ok(
+            &mut h,
+            "task.create",
+            json!({"parent":"B","name":"新父任务"}),
+        )["id"]
+            .clone();
+        let group = if nested {
+            ok(&mut h, "task.create", json!({"parent":"B","name":"任务组"}))["id"].clone()
+        } else {
+            json!("B")
+        };
+        let child = ok(&mut h, "task.create", dated(group.as_str().unwrap()))["id"].clone();
+        let target = if nested { &group } else { &child };
+        ok(&mut h, "tree.move", json!({"id":target,"parent":parent}));
+        let summary = ok(&mut h, "compare", json!({"id":parent}));
+        assert_eq!(summary["baseline"]["end"], "2026-12-10", "{summary}");
+        ok(&mut h, "shift", json!({"ids":[child],"days":2}));
+        assert_eq!(ok(&mut h, "compare", json!({"id":parent}))["delta"], 2);
+    }
+}
+
+#[test]
+fn moving_an_undated_child_does_not_create_an_empty_original() {
+    let mut h = Lab::demo();
+    let parent = ok(
+        &mut h,
+        "task.create",
+        json!({"parent":"B","name":"新父任务"}),
+    )["id"]
+        .clone();
+    let child = ok(&mut h, "task.create", json!({"parent":"B","name":"无日期"}))["id"].clone();
+    ok(&mut h, "tree.move", json!({"id":child,"parent":parent}));
+    assert!(ok(&mut h, "compare", json!({"id":parent}))["base"].is_null());
+}
+
+#[test]
 fn manual_snapshot_still_protects_a_task_and_legacy_edits_do_not_backfill() {
     let mut h = Lab::demo();
     ok(&mut h, "rename", json!({"id":"B-task","name":"旧任务"}));

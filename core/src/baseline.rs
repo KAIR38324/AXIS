@@ -278,7 +278,7 @@ fn first_parent_plans(
     if plans.is_empty() {
         return Ok(plans);
     }
-    let new_dates: BTreeSet<_> = nodes.iter().filter_map(|r| r["id"].as_str()).collect();
+    let changed: BTreeSet<_> = nodes.iter().filter_map(|r| r["id"].as_str()).collect();
     tree.retain_mut(|row| {
         let Some(id) = row["id"].as_str() else {
             return true;
@@ -287,7 +287,7 @@ fn first_parent_plans(
             *row = (*old).clone();
             true
         } else {
-            !new_dates.contains(id)
+            !changed.contains(id)
         }
     });
     let old = crate::rollup::summaries(&tree)?;
@@ -304,22 +304,30 @@ fn first_parent_plans(
 // are staged. Never infer a historical first date from an unrelated edit.
 pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Result<(), Fault> {
     let after = change["after"].as_array().ok_or_else(Fault::storage)?;
-    if !after.iter().any(dated) {
-        return Ok(());
-    }
     let before: BTreeMap<_, _> = change["before"]
         .as_array()
         .ok_or_else(Fault::storage)?
         .iter()
         .filter_map(|r| Some((r["id"].as_str()?, r)))
         .collect();
+    let first_dates = |row: &Value| {
+        dated(row)
+            && !row["id"]
+                .as_str()
+                .and_then(|id| before.get(id))
+                .is_some_and(|old| dated(old))
+    };
     let mut projects = BTreeMap::<&str, Vec<&Value>>::new();
     for row in after {
-        if !matches!(row["kind"].as_str(), Some("task" | "milestone"))
-            || row["deleted"] == true
-            || !dated(row)
-            || before.get(text(&row["id"])?).is_some_and(|old| dated(old))
-        {
+        if !matches!(row["kind"].as_str(), Some("task" | "milestone")) || row["deleted"] == true {
+            continue;
+        }
+        // A moved subtree can give a new ancestor its first range even when
+        // the root of that subtree has no explicit dates of its own.
+        let moved = before
+            .get(text(&row["id"])?)
+            .is_some_and(|old| old["parent"] != row["parent"]);
+        if !moved && !first_dates(row) {
             continue;
         }
         projects
@@ -333,6 +341,13 @@ pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Res
     let mut exists =
         s.db.prepare("SELECT EXISTS(SELECT 1 FROM snapshots WHERE baseline=? AND object_id=?)")?;
     for (project, nodes) in projects {
+        let mut plans = first_parent_plans(s, project, &nodes, &before)?;
+        for node in nodes.into_iter().filter(|node| first_dates(node)) {
+            plans.push(plan(s, node, &json!({"range":node["parentRange"]}))?);
+        }
+        if plans.is_empty() {
+            continue;
+        }
         let mut rows = Vec::new();
         let base = match original(s, project)? {
             Some(id) => id,
@@ -341,10 +356,6 @@ pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Res
                 fresh_id(s)?
             }
         };
-        let mut plans = first_parent_plans(s, project, &nodes, &before)?;
-        for node in nodes {
-            plans.push(plan(s, node, &json!({"range":node["parentRange"]}))?);
-        }
         for mut item in plans {
             let id = text(&item["id"])?;
             if exists.query_row(params![base, id], |row| row.get::<_, bool>(0))? {
