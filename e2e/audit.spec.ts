@@ -96,27 +96,53 @@ test('Ctrl+Enter saves the active detail without completing the task',async({pag
   expect((await w.call('get',{id:'T2'})).completed).not.toBe(true)
 })
 
-test('closing a drawer leaves no readable task content or focusable form copy',async({page,w})=>{
+test('closing a drawer slides its original content right without copying task data',async({page,w},info)=>{
   await w.open('gantt')
   const opener=page.getByTestId('row-T2').locator('.task-name')
   await opener.click()
   await expect(page.getByLabel('追加记录')).toBeVisible()
-  const samples=await page.evaluate(async()=>{
-    const closed=new Promise<boolean>(resolve=>{
-      const watch=new MutationObserver(records=>{
-        for(const r of records)for(const n of Array.from(r.addedNodes)){
-          if(!(n instanceof HTMLElement) || !n.hasAttribute('data-exiting'))continue
-          watch.disconnect()
-          resolve(n.inert && !n.textContent && !n.querySelector('input,button,textarea,select,[contenteditable]'))
-        }
-      })
-      watch.observe(document.body,{subtree:true,childList:true})
-    })
-    document.querySelector<HTMLButtonElement>('button[aria-label="关闭详情"]')!.click()
-    return closed
+  const dialog=page.getByRole('dialog',{name:'任务详情'})
+  await expect(dialog.getByRole('button',{name:'关闭',exact:true})).toBeVisible()
+  await dialog.screenshot({path:info.outputPath('drawer.png'),animations:'disabled'})
+  const sample=await dialog.evaluate(el=>{
+    const before=el.getBoundingClientRect().x
+    el.querySelector<HTMLButtonElement>('footer .detail-close')!.click()
+    const anim=el.getAnimations().find(a=>a.id==='drawer-out')
+    if(!anim)return null
+    anim.pause()
+    anim.currentTime=Number(anim.effect!.getTiming().duration)/2
+    const offset=el.getBoundingClientRect().x-before
+    const inert=el.inert
+    const copies=document.querySelectorAll('.details,[data-exiting]').length
+    anim.finish()
+    return {inert,offset,copies}
   })
-  expect(samples).toBe(true)
+  expect(sample?.offset).toBeGreaterThan(20)
+  expect(sample?.copies).toBe(1)
+  expect(sample?.inert).toBe(true)
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('[data-exiting]')).toHaveCount(0)
   await expect(opener).toBeFocused()
+})
+
+test('drawer close protects drafts and respects reduced motion',async({page,w})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await w.open('gantt')
+  const opener=page.getByTestId('row-T2').locator('.task-name')
+  await opener.click()
+  const d=page.getByRole('dialog',{name:'任务详情'})
+  await d.getByLabel('追加记录').fill('未提交')
+  await d.getByRole('button',{name:'关闭',exact:true}).click()
+  await d.getByRole('button',{name:'继续编辑'}).click()
+  await expect(d.getByLabel('追加记录')).toHaveValue('未提交')
+  await d.getByLabel('关闭详情').click()
+  await d.getByRole('button',{name:'放弃并关闭'}).click()
+  await expect(opener).toBeFocused()
+  await opener.click()
+  await expect(d.getByLabel('追加记录')).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await expect(d).toHaveCount(0)
+  await expect(page.locator('[data-exiting]')).toHaveCount(0)
 })
 
 test('narrow project icon, switcher and daily navigation stay usable',async({page,w},info)=>{

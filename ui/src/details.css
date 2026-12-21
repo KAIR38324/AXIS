@@ -2,7 +2,9 @@
   border:none; border-radius:18px 0 0 18px; box-shadow:var(--shadow); color:var(--body); font-size:13px; animation:axisIn .24s var(--ease) }
 .details[open] {display:flex; flex-direction:column}
 .details::backdrop {background:#20243a24}
-@keyframes axisIn {from {transform:translateX(36px);opacity:.4}}
+@keyframes axisIn {from {transform:translateX(100%);opacity:.75}}
+.details[open][data-closing]::backdrop {animation:detailVeilOut .205s ease forwards}
+@keyframes detailVeilOut {to {background-color:transparent}}
 @media(max-width:510px) { .details {width:100vw; border-radius:0} }
 @media(prefers-reduced-motion:reduce) { .details {animation:none} }
 .details header,.details footer,.detail-confirm,.task-link,.detail-percent {display:flex; align-items:center; gap:7px}
@@ -12,6 +14,13 @@
 .details small,.details dt,.details header {color:var(--muted);font-size:12px}
 .details button {padding:6px 9px; font-size:12px}
 .details footer button {padding:9px 12px;font-size:13px}
+.details footer small {min-width:0;line-height:1.55}
+.details footer .detail-close {margin-left:auto;background:var(--surface);color:var(--body);padding-inline:16px}
+.details footer .detail-close:hover {background:var(--hover);color:var(--violetDeep)}
+@media (max-width:420px) {
+  .details footer {flex-wrap:wrap;padding:12px 16px}
+  .details footer small {flex-basis:100%}
+}
 .detail-scroll {flex:1;overflow:auto;padding:20px 24px 26px}
 .details :is(input,select,textarea) {font:inherit; color:inherit; min-width:0; max-width:100%; padding:6px; border:1px solid transparent; border-radius:7px; background:transparent; accent-color:var(--violet)}
 .details :is(input,select):hover {background:var(--surface)}

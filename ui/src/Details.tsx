@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactElement} from 'react'
-import {useModal} from './Interaction'
+import {reduced,useModal} from './Interaction'
 import {subscribe,type Data} from './bridge'
 import {request,formatTime} from './Calendar'
 import {Icon,Mark} from './Marks'
@@ -182,10 +182,30 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
       finally{if(!--saving.current){wait(false);reload(n=>n+1)}}
     })
   }
-  function leave(){
-    if(saving.current)return
-    if(note.trim()){ask(true);return}
-    close?.()
+  function dismiss(){
+    const el=dialog.current
+    if(!el?.open || el.inert)return
+    if(reduced()){close?.();return}
+    // Keep the original drawer on the top layer until the last animation
+    // frame. The document behind it remains modal, and no form is cloned.
+    const style=getComputedStyle(el)
+    const start={transform:style.transform,opacity:style.opacity}
+    el.inert=true
+    el.dataset.closing=''
+    const motion=el.animate([start,{transform:'translateX(100%)',opacity:.75}],{
+      duration:205,easing:'cubic-bezier(.45,0,.78,.45)',fill:'forwards'
+    })
+    motion.id='drawer-out'
+    const finish=()=>{if(el.isConnected && el.open)close?.()}
+    void motion.finished.then(finish,finish)
+  }
+  function leave(discard=false){
+    if(note.trim()&&!discard){ask(true);return}
+    const focus=document.activeElement
+    if(focus instanceof HTMLInputElement && dialog.current?.contains(focus))focus.blur()
+    if(saving.current) {
+      void queue.current.then(ok=>{if(ok&&!saving.current)dismiss()})
+    } else dismiss()
   }
   function jump(next?:string){
     if(note.trim()){fail('请先写入日志或清空草稿。');return}
@@ -215,11 +235,11 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
       {project&&<Mark id={project.icon} size={22}/>}<span title={path.join(' / ')}>{[project?.name,...path].filter(Boolean).join(' / ')}</span>
       {busy&&<small>保存中…</small>}
       {!readOnly&&<button aria-label="打开完整页" disabled={busy} onClick={()=>{if(note.trim())fail('请先写入日志或清空草稿。');else expand(true)}}><Icon id="expand" size={15}/>打开完整页</button>}
-      <button aria-label="关闭详情" onClick={leave}><Icon id="close"/></button>
+      <button aria-label="关闭详情" onClick={()=>leave()}><Icon id="close"/></button>
     </header>
     {error&&<p role="alert">{error}<button onClick={()=>{fail('');reload(n=>n+1)}}>重新读取</button></p>}
     {confirm&&<div className="detail-confirm">尚有未写入的日志。<button onClick={()=>ask(false)}>继续编辑</button>
-      <button onClick={close}>放弃并关闭</button></div>}
+      <button onClick={()=>leave(true)}>放弃并关闭</button></div>}
     {readOnly&&row?<div className="detail-scroll">
       <input aria-label="标题" className="detail-title" readOnly value={row.name}/>
       <p>{row.deleted?'回收站':'已归档'} · {span([row.start,row.end])}</p>
@@ -254,13 +274,16 @@ export function Details({id,projects=[],bases,close,match,readOnly}:Props):React
       </section>
       <div className="record-actions">
         {['archive','trash'].map(op=><button key={op} className={op==='trash'?'danger':''} disabled={busy||!!note}
-          onClick={()=>void save(op,{}).then(ok=>{if(ok)close?.()})}>{op==='archive'?'归档':'移入回收站'}</button>)}
+          onClick={()=>void save(op,{}).then(ok=>{if(ok)dismiss()})}>{op==='archive'?'归档':'移入回收站'}</button>)}
       </div>
     </div>}
-    {!readOnly&&row?.kind==='task'&&<footer><small>当日勾选只标记当天。{row.completed?'重开恢复未来安排。':'完成整项会移除未来安排。'}</small>
-      <button className="primary" disabled={busy} data-testid={(row.completed?'reopen-':'complete-')+current}
+    <footer>
+      {!readOnly&&row?.kind==='task'&&<small>当日勾选只标记当天。{row.completed?'重开恢复未来安排。':'完成整项会移除未来安排。'}</small>}
+      <button type="button" className="detail-close" onClick={()=>leave()}>关闭</button>
+      {!readOnly&&row?.kind==='task'&&<button className="primary" disabled={busy} data-testid={(row.completed?'reopen-':'complete-')+current}
         onClick={()=>void save(row.completed?'reopen':'complete',{})}>
-        <Icon id="check" size={15}/>{row.completed?'重新打开':'完成整项'}</button></footer>}
+        <Icon id="check" size={15}/>{row.completed?'重新打开':'完成整项'}</button>}
+    </footer>
     </>}
   </dialog>
 }

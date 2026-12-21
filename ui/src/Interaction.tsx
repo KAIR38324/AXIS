@@ -16,7 +16,6 @@ function leave(el:HTMLElement,root=el){
   if(!el.isConnected || reduced() || !el.offsetWidth)return
   clearExit()
   const box=el.getBoundingClientRect()
-  const drawer=el.classList.contains('details')
   const copy=document.createElement('div')
   copy.inert=true
   copy.setAttribute('aria-hidden','true')
@@ -28,7 +27,7 @@ function leave(el:HTMLElement,root=el){
   const host=root.parentElement?.closest('dialog[open]')??document.body
   host.append(copy)
   departing=copy
-  const a=copy.animate([{}, {opacity:0,translate:drawer?'24px 0':'0 5px'}],{duration:145,easing:ease})
+  const a=copy.animate([{}, {opacity:0,translate:'0 5px'}],{duration:145,easing:ease})
   a.oncancel=a.onfinish=()=>{copy.remove();if(departing===copy)departing=undefined}
 }
 export function menuMotion(el:HTMLElement|null){
@@ -45,7 +44,7 @@ export function useModal(){
     el.showModal()
     el.querySelector<HTMLElement>('.find-input, input[autofocus], [data-initial-focus]')?.focus()
     return ()=>{
-      leave(el.querySelector<HTMLElement>(':scope > [data-motion-panel]') ?? el,el)
+      if(!el.classList.contains('details'))leave(el.querySelector<HTMLElement>(':scope > [data-motion-panel]') ?? el,el)
       el.close()
       if(from instanceof HTMLElement && from.isConnected)from.focus({preventScroll:true})
     }
