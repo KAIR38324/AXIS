@@ -4,6 +4,23 @@ import { request, type DaySettings } from './Calendar'
 import { iso, serial } from './axis'
 import type { Project } from './TaskTree'
 
+export const agendaFields = {
+  project: '所属项目', baseline: '原始基线', range: '当前排期', delta: '结束日偏差',
+  status: '状态', priority: '优先级', owner: '负责人', progress: '完成度',
+}
+export type AgendaField = keyof typeof agendaFields
+export const fieldKeys = Object.keys(agendaFields) as AgendaField[]
+export type CustomProperty = { name:string; type:string; value:unknown }
+type TaskProperties = {
+  custom?: Record<string,CustomProperty>
+  start?: string
+  end?: string
+  baseline?: { start?: string; end?: string }
+  delta?: number
+  status?: string
+  owner?: string
+  progress?: number
+}
 export type Entry = {
   id: string
   project: string
@@ -13,6 +30,7 @@ export type Entry = {
   slots?: [string, string][]
   remaining?: number
   priority?: string
+  fields?: TaskProperties
   actual?: { entryId: string; minutes: number }[]
   checked?: boolean
   completed?: boolean
@@ -33,7 +51,7 @@ type RawRow = {
 }
 export type Group = { date: string; project: string; rows: RawRow[] }
 export type Row = Omit<RawRow, 'task'> & { link?: string; entry?: Entry }
-export type AgendaData = { docs: Record<string, Row[][]>; showDone: boolean; showTime: boolean }
+export type AgendaData = { docs: Record<string, Row[][]>; showDone: boolean; showTime: boolean; fields: AgendaField[]; customFields:string[] }
 export type Sheet = {
   data: AgendaData
   projects: Project[]
@@ -55,11 +73,17 @@ function preferences() {
   } catch {
     /* Default to all rows */
   }
-  return { showDone: value?.showDone !== false, showTime: value?.showTime !== false }
+  const fields: AgendaField[] = Array.isArray(value?.fields)
+    ? fieldKeys.filter(k=>value.fields.includes(k))
+    : ['project','baseline','delta']
+  const customFields:string[] = Array.isArray(value?.customFields)
+    ? value.customFields.filter((v:unknown)=>typeof v==='string') : []
+  return { showDone: value?.showDone !== false, showTime: value?.showTime !== false, fields, customFields }
 }
 function persistView(data: AgendaData) {
   try {
-    localStorage.setItem(options, JSON.stringify({ showDone: data.showDone, showTime: data.showTime }))
+    const {showDone,showTime,fields,customFields}=data
+    localStorage.setItem(options, JSON.stringify({showDone,showTime,fields,customFields}))
   } catch {
     /* This is a view preference only */
   }
@@ -122,6 +146,7 @@ export function startOfMonth(day: string) {
   return day.slice(0, 7) + '-01'
 }
 export async function readAgenda(selected: string, month = startOfMonth(selected), tries = 2): Promise<Sheet> {
+  const display=preferences()
   const date = iso(serial(month) - ((new Date(month + 'T12:00:00Z').getUTCDay() + 6) % 7))
   const ranges = [{ date, count: 42 }]
   if (selected < date || serial(selected) >= serial(date) + 42) ranges.push({ date: selected, count: 2 })
@@ -129,7 +154,7 @@ export async function readAgenda(selected: string, month = startOfMonth(selected
     request('tree.list', { catalog: true }),
     request('day', { date: selected, settings: true }),
     request('timer.resumeCheck'),
-    ...ranges.flatMap((a) => [request('agenda', a), request('outline.get', a)]),
+    ...ranges.flatMap((a) => [request('agenda', { ...a, properties:true, customFields:display.customFields }), request('outline.get', a)]),
   ])
   const revision = Number(catalog.revision)
   if ([settings, ...both].some((v) => v.revision !== revision)) {
@@ -148,12 +173,13 @@ export async function readAgenda(selected: string, month = startOfMonth(selected
       raw.set(k, canonical(g.rows))
       byDate.set(k, g.rows)
     }
+    const properties = both[j].properties as Record<string,TaskProperties> | undefined
     for (const day of both[j].days as List[]) {
       if (day.date === selected) balances = day.balances ?? []
       const grouped = new Map<string, Entry[]>()
       for (const row of day.items) {
         const a = grouped.get(row.project) ?? []
-        a.push(row)
+        a.push({ ...row, fields:properties?.[row.id] })
         grouped.set(row.project, a)
       }
       docs[day.date] = keys.map((p) => materialize(grouped.get(p) ?? [], byDate.get(key(day.date, p)) ?? []))
@@ -168,7 +194,7 @@ export async function readAgenda(selected: string, month = startOfMonth(selected
     settings: settings as DaySettings,
     timer: timer as Timer,
     balances,
-    data: { docs, ...preferences() },
+    data: { docs, ...display },
   }
 }
 function canonical(rows: RawRow[]) {
@@ -373,7 +399,8 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
   }
   function publish(old: Sheet, date: string, snapshot: AgendaData, batch: string) {
     const rows = snapshot.docs[date]
-    if (snapshot.showDone !== old.data.showDone || snapshot.showTime !== old.data.showTime) persistView(snapshot)
+    if (snapshot.showDone !== old.data.showDone || snapshot.showTime !== old.data.showTime ||
+      snapshot.fields !== old.data.fields || snapshot.customFields !== old.data.customFields) persistView(snapshot)
     const ids = [...old.projects.map((p) => p.id), '']
     for (const [i, group] of rows.entries()) {
       const before = old.data.docs[date][i],

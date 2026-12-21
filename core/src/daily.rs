@@ -95,7 +95,7 @@ struct Day {
 }
 
 impl Day {
-    fn add(&mut self, row: &Value, details: bool) -> Result<(), Fault> {
+    fn add(&mut self, row: &Value, details: bool) -> Result<bool, Fault> {
         let d = self.date.as_str();
         // Avoid constructing empty entries for every task on a six-week calendar.
         let share = &row["reserved"][d];
@@ -103,11 +103,11 @@ impl Day {
             && !unestimated(row, d)
             && !(share.is_null() && row["checks"].get(d).is_some())
         {
-            return Ok(());
+            return Ok(false);
         }
         let mut item = entry(row, d)?;
         if item["min"] == 0 {
-            return Ok(());
+            return Ok(false);
         }
         self.total = self
             .total
@@ -129,7 +129,7 @@ impl Day {
             );
         }
         self.items.push(item);
-        Ok(())
+        Ok(true)
     }
 
     fn finish(mut self, balances: Option<&[Value]>) -> Value {
@@ -150,6 +150,7 @@ fn aggregate(
     cal: &Calendar,
     count: i64,
     details: bool,
+    properties: Option<&mut Value>,
 ) -> Result<Vec<Value>, Fault> {
     let a = &req["args"];
     let start = date(&a["date"])?;
@@ -175,16 +176,21 @@ fn aggregate(
     for name in active["projects"].as_array().ok_or_else(Fault::storage)? {
         entries.push(s.get(name.as_str().ok_or_else(Fault::storage)?)?);
     }
-    for mut row in entries {
-        if !valid(&row) {
-            continue;
-        }
-        let project = project_id(&row);
-        if req["allowed"]
+    entries.retain(|row| {
+        let project = project_id(row);
+        !req["allowed"]
             .as_array()
             .is_some_and(|ids| !ids.iter().any(|p| p == "*" || p == project))
-            || (!a["project"].is_null() && a["project"] != *project)
-        {
+            && (a["project"].is_null() || a["project"] == *project)
+    });
+    let mut totals = if properties.is_some() {
+        crate::rollup::summaries(&entries)?
+    } else {
+        Default::default()
+    };
+    let mut visible = Vec::new();
+    for mut row in entries {
+        if !valid(&row) {
             continue;
         }
         prepare(&mut row, cal, now)?;
@@ -192,14 +198,78 @@ fn aggregate(
             let project = project_id(&row);
             balances.push(json!({"id":row["id"],"name":row["name"],"project":project,"minutes":row["unassigned"]}));
         }
+        let mut shown = false;
         for day in &mut days {
-            day.add(&row, details)?;
+            shown |= day.add(&row, details)?;
         }
+        if properties.is_some() && shown && row["kind"] == "task" {
+            if let Some(summary) = row["id"].as_str().and_then(|id| totals.remove(id)) {
+                row["summary"] = summary;
+            }
+            visible.push(row);
+        }
+    }
+    if let Some(fields) = properties {
+        *fields = task_properties(s, &mut visible, &a["customFields"])?;
     }
     Ok(days
         .into_iter()
         .map(|day| day.finish(details.then_some(&balances)))
         .collect())
+}
+
+// Keep one entry per visible task, even across a six-week month. Reuse the
+// Gantt comparison so rollups, legacy baselines and date offsets agree.
+fn task_properties(s: &Store, rows: &mut [Value], requested: &Value) -> Result<Value, Fault> {
+    let projects: std::collections::BTreeSet<_> = rows
+        .iter()
+        .filter_map(|row| row["project"].as_str())
+        .collect();
+    let mut definitions = std::collections::BTreeMap::new();
+    if !requested.is_null() {
+        for k in requested.as_array().ok_or_else(Fault::invalid)? {
+            let id = k.as_str().ok_or_else(Fault::invalid)?;
+            match crate::fields::definition(s, id) {
+                Ok(d)
+                    if d["archived"] != true
+                        && d["project"].as_str().is_none_or(|p| projects.contains(p)) =>
+                {
+                    definitions.insert(id, d);
+                }
+                Ok(_) => (),
+                Err(e) if e.code == "NOT_FOUND" => (),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+    crate::baseline::annotate(s, &json!(projects), rows, &Value::Null)?;
+    let mut result = json!({});
+    for r in rows {
+        let id = r["id"].as_str().ok_or_else(Fault::storage)?;
+        let range = &r["summary"]["range"];
+        let (start, end) = if r["summary"]["hasChildren"] == true || !r["parentRange"].is_null() {
+            (&range[0], &range[1])
+        } else {
+            (&r["start"], &r["end"])
+        };
+        result[id] = json!({"start":start,"end":end,"baseline":r["baseline"],"delta":r["delta"],
+            "status":r["status"],"owner":r["owner"],"progress":r["summary"]["progress"]});
+        for (&key, def) in &definitions {
+            if !def["project"].is_null() && def["project"] != r["project"] {
+                continue;
+            }
+            let value = crate::fields::resolve(s, r, key)?;
+            // Attachments are opened in task details. Never project a local path.
+            let display = if def["type"] == "attachment" && !value["value"].is_null() {
+                json!("已添加")
+            } else {
+                value["value"].clone()
+            };
+            result[id]["custom"][key] =
+                json!({"name":def["name"],"type":def["type"],"value":display});
+        }
+    }
+    Ok(result)
 }
 
 pub fn agenda(s: &Store, req: &Value) -> Result<Value, Fault> {
@@ -212,9 +282,10 @@ pub fn agenda(s: &Store, req: &Value) -> Result<Value, Fault> {
     };
     let tx = s.db.unchecked_transaction()?;
     let revision = s.revision()?;
-    let days = aggregate(s, req, &Calendar::load(s)?, count, true)?;
-    tx.commit()?;
     let mut result = json!({"revision":revision});
+    let fields = (req["args"]["properties"] == true).then(|| &mut result["properties"]);
+    let days = aggregate(s, req, &Calendar::load(s)?, count, true, fields)?;
+    tx.commit()?;
     result["days"] = Value::Array(days);
     Ok(result)
 }
@@ -233,7 +304,7 @@ pub fn daily(s: &Store, req: &Value) -> Result<Value, Fault> {
     let now = today(req)?;
     let cal = Calendar::load(s)?;
     if req["op"] == "daily" && a.get("id").is_none() {
-        return aggregate(s, req, &cal, 1, a["details"] == true)?
+        return aggregate(s, req, &cal, 1, a["details"] == true, None)?
             .pop()
             .ok_or_else(Fault::storage);
     }

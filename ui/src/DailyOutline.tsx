@@ -4,10 +4,11 @@ import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { Mark } from './Marks'
 import logo from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import word from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
-import { useAgenda, encode, type Sheet, type Row, type Group } from './useAgenda'
+import { useAgenda, encode, agendaFields, fieldKeys, type Sheet, type Row, type Group } from './useAgenda'
 import { request, Calendar, formatTime } from './Calendar'
 import { Hours, AddDaily } from './Today'
 import { Preferences } from './Preferences'
+import { useFields } from './Properties'
 import { Approval } from './Approval'
 import './DailyOutline.css'
 
@@ -75,6 +76,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     [drawer, side] = useState(false),
     [focused, focus] = useState(false),
     [tip, tell] = useState<Notice | null>(null)
+  const definitions = useFields(pop?.type==='settings'?sheet.projects.map(p=>p.id):[])
   const [now, setNow] = useState(Date.now()),
     [marked, setMarked] = useState(''),
     [spotlight, setSpotlight] = useState('')
@@ -607,6 +609,9 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         mmss={ticking({ ...r, p }) ? mmss : ''}
         timerDisabled={busy || sheet.timer.state === 'pending'}
         showTime={data.showTime}
+        fields={data.fields}
+        customFields={data.customFields}
+        projectName={projects[p].name}
       />
     )
   }
@@ -1052,11 +1057,28 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                   update((_, v) => {
                     v.showDone = f.has('done')
                     v.showTime = f.has('hours')
+                    v.fields = fieldKeys.filter(key=>f.has(key))
+                    if(definitions.length)v.customFields=f.getAll('custom').map(String)
                   })
+                  void refresh()
                   close()
                   report('显示偏好已更新')
                 }}
               >
+                <fieldset className="fieldChoices">
+                  <legend>任务显示属性</legend>
+                  {fieldKeys.map(key=><label key={key}>
+                    <input type="checkbox" name={key} defaultChecked={data.fields.includes(key)} />
+                    {agendaFields[key]}
+                  </label>)}
+                </fieldset>
+                {definitions.length>0 && <fieldset className="fieldChoices customChoices">
+                  <legend>自定义属性</legend>
+                  {definitions.map(def=><label key={def.id}>
+                    <input type="checkbox" name="custom" value={def.id} defaultChecked={data.customFields.includes(def.id)}/>
+                    <span>{def.name}<small>{projects.find(p=>p.id===def.project)?.name??'所有项目'}</small></span>
+                  </label>)}
+                </fieldset>}
                 <label>
                   显示已完成的待办
                   <input type="checkbox" name="done" defaultChecked={data.showDone} />
@@ -1378,6 +1400,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
           <div className="topBtns">
             <Approval />
             <Btn n="search" cn="mobileSearch" t="搜索任务和笔记" onClick={showSearch} />
+            {isDay && <Btn n="sliders" cn="dayFields" t="显示属性" onClick={()=>popup({type:'settings'})} />}
             <button className="primary addmain" onClick={() => popup({ type: 'add' })} aria-label="添加待办">
               <I n="add" s={18} />
               <span>添加待办</span>

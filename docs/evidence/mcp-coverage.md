@@ -30,7 +30,7 @@
 | 任务与阶段 | `tree_move` | `tree.move` | id parent ?before | write | 排序或改父级 · 提交并记录历史 |
 | 任务与阶段 | `move_preview` | `move.preview` | id target | read | 预览跨项目移动 · 只读 |
 | 任务与阶段 | `move_commit` | `move.commit` | id target confirm | write | 按预览移动 · 提交并记录历史 |
-| 任务与阶段 | `batch` | `batch` | ops | write | 原子批量操作_每步含核心op与平铺参数 · 提交并记录历史 |
+| 任务与阶段 | `batch` | `batch` | ops | write | 批量编辑和创建。每步按权限检查，整批提交或回滚 |
 | 任务与阶段 | `trash` | `trash` | id | write | 移入回收站 · 提交并记录历史 |
 | 任务与阶段 | `restore` | `restore` | id | write | 从回收站恢复 · 提交并记录历史 |
 | 日期和关系 | `preview` | `preview` | ?id ?ids ?action ?days ?start ?end | read | 预览改期 · 只读 |
@@ -45,15 +45,15 @@
 | 日期和关系 | `node_detach` | `node.detach` | id | write | 取消绑定 · 提交并记录历史 |
 | 日期和关系 | `node_move` | `node.move` | id date | write | 移动里程碑 · 提交并记录历史 |
 | 日期和关系 | `node_edit` | `node.edit` | id name | write | 编辑里程碑 · 提交并记录历史 |
-| 日期和关系 | `dependency_set` | `dependency.set` | id target ?enabled | write | 设置依赖 · 提交并记录历史 |
-| 计划快照 | `compare` | `compare` | id base | read | 比较基线 · 只读 |
-| 计划快照 | `freeze` | `freeze` | project base | baseline | 冻结原始基线 · 只追加，保持承诺 |
-| 计划快照 | `snapshot` | `snapshot` | project base name | baseline | 保存快照 · 只追加，保持承诺 |
-| 计划快照 | `supplement` | `supplement` | id base | baseline | 补录缺失项 · 只追加，保持承诺 |
+| 日期和关系 | `dependency_set` | `dependency.set` | id target ?enabled | write | target 是前置，id 是后续，传 enabled=false 解除 |
+| 计划快照 | `compare` | `compare` | id ?base | read | 默认比较首次排期的原始基线 |
+| 计划快照 | `freeze` | `freeze` | project ?base | baseline | 为尚无原始基线的项目手动冻结 |
+| 计划快照 | `snapshot` | `snapshot` | project ?base name | baseline | 独立命名快照，保留原始基线 |
+| 计划快照 | `supplement` | `supplement` | id ?base | baseline | 为原始基线补录缺失项 |
 | 个人时间 | `day` | `day` | date ?settings ?count | calendar | 查询工作日 · 只读 |
 | 个人时间 | `duration` | `duration` | end ?start ?kind | calendar | 计算工期 · 只读 |
 | 个人时间 | `daily` | `daily` | date | calendar | 每日清单 · 只读 |
-| 个人时间 | `agenda` | `agenda` | date ?count | calendar | 查询连续多天的清单和工时 · 只读 |
+| 个人时间 | `agenda` | `agenda` | date ?count ?properties ?customFields | calendar | 查询每日清单和工时，可选返回任务属性、原始基线和偏差 |
 | 个人时间 | `outline_get` | `outline.get` | date ?count ?project | calendar | 读取授权范围内的每日大纲 · 只读 |
 | 个人时间 | `outline_save` | `outline.save` | date project rows | write+calendar | 整组替换当日大纲 · 提交并记录历史 |
 | 个人时间 | `outline_promote` | `outline.promote` | date project rowId target | write+calendar | 将手写行转为项目任务并移动子树 · 提交并记录历史 |
@@ -77,7 +77,7 @@
 | 字段和视图 | `value_get` | `value.get` | id field | read | 读取属性 · 只读 |
 | 字段和视图 | `color_resolve` | `color.resolve` | id field ?colors | read | 解析颜色 · 只读 |
 | 字段和视图 | `view_list` | `view.list` | — | read | 已存视图 · 只读 |
-| 字段和视图 | `view_read` | `view.read` | ?id ?project ?projects ?kind ?where ?group ?columns ?date | read | 打开视图数据 · 只读 |
+| 字段和视图 | `view_read` | `view.read` | ?id ?project ?projects ?kind ?where ?group ?columns ?date ?compare ?bases ?relations | read | compare 返回日期对比，bases 指定各项目的快照，relations 附带前置和后续任务 |
 | 字段和视图 | `field_define` | `field.define` | name type inherit ?project ?options | structure | 定义属性 · 提交并记录历史 |
 | 字段和视图 | `field_edit` | `field.edit` | field ?name ?options ?inherit | structure | 编辑字段选项 · 提交并记录历史 |
 | 字段和视图 | `field_archive` | `field.archive` | field | structure | 停用字段 · 提交并记录历史 |
@@ -108,11 +108,23 @@
 
 ## 客户端使用
 
-在设置中选择「本机 MCP → 连接助手」，输入客户端名称，勾选项目和操作。复制一次性显示的配置到本机助手的 stdio 配置中，妥善保护其中的环境变量。重发同名配置会使旧凭据失效。安装包升级后如启动路径变化，请同步更新客户端命令。
+在「本地设置 → 助手连接 → 连接助手」输入客户端名称，勾选项目和操作。复制一次性显示的配置到本机助手的 stdio 配置中，妥善保护其中的环境变量。重发同名配置会使旧凭据失效。安装包升级后如启动路径变化，请同步更新客户端命令。
 
 导航使用 `navigate`，参数可包含项目、任务、日期及 `gantt`、`table`、`milestones`、`day`、`month` 之一。`day` 和 `month` 另需 `calendar` 权限，可传日期和项目，不能传任务 `id`。日期使用 YYYY-MM-DD。仅显式导航会发出窗口定位事件。平移可传单个 id 或一组 ids，同一次请求不能兼用。
 
 需要本人确认的操作也必须提供操作键与版本。申请返回 CONFIRM_REQUIRED、申请编号和有效期。完成、拒绝或超时后用原键、原版本和原参数重试查询结果。恢复只能从备份清单选择编号，不能指定文件路径。恢复成功后需重新授权。
+
+### 批量编辑任务
+
+勾选「编辑任务与文档」后，在 `tools/list` 中查找 `batch`。可用步骤列在 `inputSchema.properties.ops.items.properties.op.enum`。步骤用点号形式的核心操作名，例如 `task.edit`，参数与 `op` 同级。下例须换成真实条目 ID、最近读取的版本号和新的操作键。
+
+```json
+{"name":"batch","arguments":{"key":"edit-01","revision":12,"ops":[{"op":"task.edit","id":"T1","progress":60},{"op":"task.edit","id":"T2","owner":"小林"}]}}
+```
+
+同一批只写一个工作区版本。有一步失败，所有步骤回滚。多条任务统一移动相同天数用 `shift` 的 `ids` 和 `days`。分别改日期用 `resize`，单条依赖用 `dependency_set`。带排期新建和首次设置日期自动记录原始基线，无需额外调用 `freeze`。
+
+开启 `agenda` 的 `properties` 后，可把 `field_list` 返回的字段 ID 数组传给 `customFields`。同一任务每天的工时在 `days[].items[]`，共同属性在 `properties[任务ID]`，自定义值在 `properties[任务ID].custom[字段ID].value`。附件只返回是否已添加。修改自定义值使用 `value_set`。
 
 ### 外部助手示例 · 在每日大纲中记录并转换任务
 
@@ -121,7 +133,7 @@
 1. 通过 `agenda` 查看本周，按 `days[].date` 合并 `outline_get` 返回的 `groups`。两个查询都从指定日期开始，`count` 默认 1，最多 42 天。未估时的排期任务也会出现在清单中，`min` 为 `null`，不计入预计总时长。若两个版本不同，重新读取后再合并。
 
 ```json
-{"name":"agenda","arguments":{"date":"2026-12-21","count":7}}
+{"name":"agenda","arguments":{"date":"2026-12-21","count":7,"properties":true}}
 ```
 
 ```json

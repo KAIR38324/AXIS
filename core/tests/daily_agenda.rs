@@ -13,6 +13,71 @@ fn item(h: &mut Lab, date: &str, id: &str) -> Option<Value> {
 }
 
 #[test]
+fn daily_custom_fields_resolve_labels_and_zero_only_in_the_owning_project() {
+    let mut h = Lab::demo();
+    let make = |h: &mut Lab, project: &str| {
+        h.call(
+            "task.create",
+            json!({"parent":project,"name":"今日任务","start":"2026-12-21","end":"2026-12-21"}),
+        )["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let a = make(&mut h, "A");
+    let b = make(&mut h, "B");
+    let def=h.call("field.define",json!({"project":"A","type":"single","inherit":true,"name":"验收","options":[{"id":"ok","name":"通过"}]}));
+    let flag = h.call("field.define", json!({"type":"checkbox","name":"出库"}));
+    let amount = h.call("field.define", json!({"type":"percent","name":"进度"}));
+    let f = def["id"].as_str().unwrap();
+    let c = flag["id"].as_str().unwrap();
+    let n = amount["id"].as_str().unwrap();
+    for (id, field, value) in [
+        ("A", f, json!("ok")),
+        (a.as_str(), c, json!(false)),
+        (a.as_str(), n, json!(0)),
+    ] {
+        assert!(
+            h.call("value.set", json!({"id":id,"field":field,"value":value}))["code"].is_null()
+        );
+    }
+    let query = json!({"date":"2026-12-21","properties":true,"customFields":[f,c,n]});
+    let agenda = h.call("agenda", query.clone());
+    let info = &agenda["properties"][&a]["custom"];
+    assert_eq!(info[f]["value"], "通过");
+    assert_eq!(info[c]["value"], false);
+    assert_eq!(info[n]["value"], 0);
+    assert!(agenda["properties"][&b]["custom"][f].is_null());
+    h.call("field.archive", json!({"field":f}));
+    assert!(h.call("agenda", query)["properties"][&a]["custom"][f].is_null());
+}
+
+#[test]
+fn agenda_fields_include_scoped_original_dates_once_for_the_whole_range() {
+    let mut h = Lab::demo();
+    let id=h.call("task.create",json!({"parent":"A","name":"校对","owner":"小林","status":"doing","start":"2026-12-20","end":"2026-12-22"}))["id"].clone();
+    assert!(id.is_string());
+    h.call(
+        "resize",
+        json!({"id":id,"start":"2026-12-21","end":"2026-12-24"}),
+    );
+    let args = json!({"date":"2026-12-21","count":2,"properties":true});
+    let agenda = h.call("agenda", args.clone());
+    let fields = &agenda["properties"][id.as_str().unwrap()];
+    assert_eq!(fields["baseline"]["start"], "2026-12-20");
+    assert_eq!(fields["baseline"]["end"], "2026-12-22");
+    assert_eq!(fields["end"], "2026-12-24");
+    assert_eq!(fields["delta"], 2);
+    assert_eq!(fields["owner"], "小林");
+    assert_eq!(fields["status"], "doing");
+    assert!(agenda["properties"]["N"]["baseline"].is_null());
+    assert!(agenda["properties"]["T2"].is_null());
+    assert!(h.call("agenda", json!({"date":"2026-12-21"}))["properties"].is_null());
+    h.context.projects = vec!["B".into()];
+    assert!(h.call("agenda", args)["properties"][id.as_str().unwrap()].is_null());
+}
+
+#[test]
 fn unestimated_tasks_cover_inclusive_dates_including_past_and_days_off() {
     let mut h = Lab::demo();
     for (id, date) in [

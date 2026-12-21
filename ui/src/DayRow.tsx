@@ -3,7 +3,61 @@ import { Box, I, Btn } from './DayVisuals'
 import { live, inline, type IndexedRow } from './DayText'
 import { short } from './DayCalendar'
 import { formatTime } from './Calendar'
-import type { Row } from './useAgenda'
+import { agendaFields, type AgendaField, type CustomProperty, type Entry, type Row } from './useAgenda'
+
+function dateSpan(start?:string, end?:string) {
+  const showYear = start && end && start.slice(0,4)!==end.slice(0,4)
+  const format = (s:string) => (showYear?s:s.slice(5)).replaceAll('-','/')
+  if(!start)return end?format(end):''
+  if(!end||start===end)return format(start)
+  return format(start)+' – '+format(end)
+}
+
+function customValue({type,value}:CustomProperty) {
+  if (value==null || value==='' || (Array.isArray(value)&&!value.length))return '未设置'
+  if(typeof value==='boolean')return value?'是':'否'
+  if(Array.isArray(value))return value.join('、')
+  if(typeof value==='object'){
+    const link=value as {text?:string;url?:string}
+    return link.text || link.url || '未设置'
+  }
+  return String(value)+(type==='percent'?'%':'')
+}
+
+function TaskFields({entry, project, fields, customFields, inspect}:{
+  entry:Entry; project:string; fields:AgendaField[]; customFields:string[]; inspect:()=>void
+}) {
+  const f=entry.fields
+  const base=f?.baseline
+  const delta=f?.delta
+  const status=entry.completed||f?.progress===100?'已完成':f?.status==='doing'?'进行中':f?.status==='paused'?'已暂停':'未开始'
+  const priority=entry.priority==='high'?'高':entry.priority==='medium'?'中':entry.priority==='low'?'低':'未指定'
+  const values:Record<AgendaField,string>={
+    project,
+    baseline:base?'基线 '+dateSpan(base.start,base.end):'暂无基线',
+    range:'排期 '+(dateSpan(f?.start,f?.end)||'未排期'),
+    delta:delta ? (delta>0?'+':'')+delta+' 天' : '',
+    owner:f?.owner||'未指定负责人',
+    priority:'优先级 '+priority,
+    progress:(f?.progress??0)+'%',
+    status,
+  }
+  const visible=fields.filter(key=>values[key] && (key==='project'||f))
+  const custom=customFields.filter(id=>f?.custom?.[id])
+  if(!visible.length && !custom.length)return null
+  return <div className="taskProperties" data-testid={'day-properties-'+entry.id}>
+    {visible.map(key=>{
+      const title=key==='baseline'&&base?[base.start,base.end].filter(Boolean).join(' – '):values[key]
+      return <span key={key} data-field={key} title={agendaFields[key]+' · '+title}
+        data-late={key==='delta'&&Number(delta)>0||undefined}>{values[key]}</span>
+    })}
+    {custom.map(id=>{
+      const property=f!.custom![id]
+      const label=property.name+' '+customValue(property)
+      return <button key={id} type="button" title={label+' · 打开详情编辑'} onClick={inspect}>{label}</button>
+    })}
+  </div>
+}
 
 export type DayActions = {
   drop: (e: React.DragEvent, p: number, i: number) => void
@@ -35,6 +89,9 @@ type Props = {
   mmss: string
   timerDisabled: boolean
   showTime: boolean
+  fields: AgendaField[]
+  customFields: string[]
+  projectName: string
   actions: RefObject<DayActions>
   drag: RefObject<{ p: number; i: number; key: string } | null>
 }
@@ -54,6 +111,9 @@ export const DayRow = memo(function DayRow({
   mmss,
   timerDisabled,
   showTime,
+  fields,
+  customFields,
+  projectName,
   actions,
   drag,
 }: Props) {
@@ -132,6 +192,7 @@ export const DayRow = memo(function DayRow({
         <span className="numberMark">{ordinal}.</span>
       ) : null}
       <div className="writing">
+        <div className="editorLine">
         <div className="display" aria-hidden="true">
           {r.text ? isEdit ? live(r.text) : inline(r.text) : <span className="placeholder">{hint}</span>}
           {r.text.endsWith('\n') ? ' ' : ''}
@@ -157,6 +218,9 @@ export const DayRow = memo(function DayRow({
             actions.current.edit((v) => (v === domId ? null : v))
           }}
         />
+        </div>
+        {r.entry && <TaskFields entry={r.entry} project={projectName} fields={fields}
+          customFields={customFields} inspect={()=>actions.current.inspect(r.entry!.id)}/>}
       </div>
       {has && r.folded && (
         <button className="foldnum" onClick={() => actions.current.patch(p, i, { folded: false })}>

@@ -71,7 +71,7 @@ tools![
  ("day","day",Read,"calendar","个人时间","查询工作日","date ?settings ?count"),
  ("duration","duration",Read,"calendar","个人时间","计算工期","end ?start ?kind"),
  ("daily","daily",Read,"calendar","个人时间","每日清单","date"),
- ("agenda","agenda",Read,"calendar","个人时间","从指定日期起查询每日清单，含未估时任务","date ?count"),
+ ("agenda","agenda",Read,"calendar","个人时间","查询每日清单，含未估时任务。properties 为 true 时按任务 ID 返回原始基线、偏差、当前日期、状态、负责人和完成度。customFields 可指定要同时读取的自定义字段 ID","date ?count ?properties ?customFields"),
  ("outline_get","outline.get",Read,"calendar","个人时间","按日期读取每日大纲，省略项目时返回全部已授权分组","date ?count ?project"),
  ("outline_save","outline.save",Write,"write+calendar","个人时间","按给定顺序完整替换当日一个分组，空数组清空该组","date project rows"),
  ("outline_promote","outline.promote",Write,"write+calendar","个人时间","将手写行转为当日项目任务，子树随行移至目标项目","date project rowId target"),
@@ -171,7 +171,10 @@ impl Tool {
                 required.push(k)
             }
             properties[k] = match k {
-                "compare" | "relations" => json!({"type":"boolean"}),
+                "compare" | "relations" | "properties" => json!({"type":"boolean"}),
+                "customFields" => {
+                    json!({"type":"array","items":{"type":"string"},"uniqueItems":true})
+                }
                 "ops" if self.op == "batch" => {
                     let allowed: Vec<_> = TOOLS
                         .iter()

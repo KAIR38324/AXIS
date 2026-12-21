@@ -645,6 +645,25 @@
     color: #282e47;
     font-weight: 550;
   }
+  .editorLine {position:relative}
+  .taskProperties {
+    display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin:0 0 3px;
+    font-family:inherit; font-size:11.5px; font-weight:400;
+    line-height:18px; font-variant-numeric:tabular-nums; color:var(--muted);
+  }
+  .taskProperties span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .taskProperties [data-field=project] {
+    padding:0 6px; max-width:min(100%,160px); border-radius:5px; background:var(--tint); color:var(--tone);
+  }
+  .taskProperties [data-field=baseline]::before {
+    content:''; display:inline-block; width:13px; height:7px; margin-right:5px;
+    border-radius:3px; border:1px dashed #94a1b7; background:#edf0f5; vertical-align:0;
+  }
+  .taskProperties [data-field=delta] {color:#077968}
+  .taskProperties [data-late] {color:#b34521}
+  .taskProperties button {display:block;max-width:100%;padding:0 6px;color:var(--body);background:var(--surface);
+    font:inherit;overflow:hidden;text-overflow:ellipsis;border-radius:5px}
+  .taskProperties button:hover {color:var(--violetDeep);background:var(--iris)}
   .writing .display,
   .writing .write {
     letter-spacing: inherit;
@@ -1226,8 +1245,19 @@
     justify-content: space-between;
   }
   .settings footer button:first-child {
-    color: var(--red);
+    color: var(--violetDeep);
   }
+  .fieldChoices {padding:4px 0 15px; margin:0; border:0; border-bottom:1px solid var(--rule);
+    display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .fieldChoices legend {color:var(--muted); font-size:12px; padding:0 0 6px}
+  .dialog .fieldChoices label {justify-content:flex-start; gap:8px; margin:0; padding:8px; border-radius:8px; cursor:pointer}
+  .fieldChoices label:has(:checked) {background:#f4f4ff; color:var(--violetDeep)}
+  .fieldChoices label:hover {background:var(--iris)}
+  .fieldChoices input[type=checkbox] {margin:0}
+  .customChoices {margin-top:14px}
+  .customChoices span {min-width:0;overflow-wrap:anywhere}
+  .customChoices small {display:block;font-size:11px;color:var(--muted)}
+  .customChoices input {flex:none}
   .matches {
     max-height: 45dvh;
     overflow: auto;
@@ -2071,6 +2101,11 @@
     margin-top: 18px;
   }
   @container (max-width:600px) {
+    .topBtns .dayFields {display:none}
+    .row.linked:has(.taskProperties) {flex-wrap:wrap}
+    .linked .writing:has(.taskProperties) {display:contents}
+    .linked .writing:has(.taskProperties) .editorLine {flex:1;min-width:26px;margin-right:6px}
+    .taskProperties {order:10;width:100%;min-width:0;padding-left:43px;gap:4px 8px;font-size:11px}
     .detailsLink.ico {
       display: none;
     }
