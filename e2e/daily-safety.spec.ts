@@ -174,3 +174,52 @@ test('timer explains a remote deletion and can be released without trapping the 
   await expect(page.locator('.ongoing')).toHaveCount(0)
   expect((await w.call('outline.get', { date, project: '' })).groups).toEqual([])
 })
+
+test('an empty day explains optional hours and makes room for personal todos', async ({ page, w }) => {
+  await w.open('today')
+  await page.getByLabel('清单日期').fill('2030-01-03')
+  const empty = page.locator('.emptyDay')
+  await expect(empty).toBeVisible()
+  await expect.soft(empty).toContainText('工时', { timeout: 750 })
+  await w.call('outline.save', {
+    date: '2030-01-03',
+    project: '',
+    rows: [{ kind: 'todo', id: 'one', depth: 0, text: '回访客户' }],
+  })
+  await expect(page.getByLabel('大纲行 回访客户')).toBeVisible()
+  await expect(empty).toHaveCount(0, { timeout: 900 })
+})
+
+test('an open project time editor cannot overwrite another client’s newer slots', async ({ page, w }) => {
+  await w.open('today')
+  await page.getByTestId('hours-E').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('添加时间段').click()
+  const start = dialog.getByLabel('开始时间 1')
+  await start.fill('09:00')
+  await dialog.getByLabel('结束时间 1').fill('10:00')
+  const other = await w.call('block.set', { date, id: 'E', slots: [['13:00', '14:00']] })
+  expect(other.code).toBeUndefined()
+  await expect(page.locator('.scheduled').filter({ hasText: '13:00' })).toBeVisible()
+  await dialog.getByText('保存时段').click()
+  await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 2000 })
+  await expect(start).toHaveValue('09:00')
+  const saved = await w.call('agenda', { date, count: 1 })
+  expect(JSON.stringify(saved.days)).toContain('13:00')
+})
+
+test('a working-day form never borrows a revision from a later calendar update', async ({ page, w }) => {
+  await w.open('today')
+  await page.getByRole('button', { name: '工作日历' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('单日调整').click()
+  const field = dialog.getByLabel('当日可用分钟')
+  await field.fill('120')
+  const change = await w.call('override', { date, work: true, available: 420 })
+  expect(change.code).toBeUndefined()
+  await expect(page.getByTestId('available')).toHaveText('7 小时')
+  await dialog.getByText('保存当日').click()
+  await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 2000 })
+  await expect(field).toHaveValue('120')
+  expect((await w.call('day', { date })).available).toBe(420)
+})

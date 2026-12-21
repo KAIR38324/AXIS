@@ -46,7 +46,7 @@ export function DayLayer({ title, menu, close, children }: LayerProps) {
   )
 }
 
-export type Notice = { text: string; warning: boolean }
+export type Notice = { text: string; warning: boolean; id: number }
 export function DayNotice({ notice }: { notice: Notice }) {
   return (
     <div role="status" className="hint">

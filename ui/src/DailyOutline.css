@@ -886,7 +886,9 @@
     color: var(--muted);
     margin-bottom: 20px;
   }
+  .emptyDay > svg, .emptyDay button {flex: none}
   .emptyDay button {
+    white-space: nowrap;
     margin-left: auto;
     color: var(--violetDeep);
     font-size: 13px;
@@ -1303,10 +1305,13 @@
     box-shadow: var(--shadow);
     max-width: min(480px, calc(100vw - 36px));
     width: max-content;
-    animation: arrive .2s var(--ease), day-dismiss .15s 3.5s var(--ease) forwards;
+    animation: day-feedback .2s var(--ease), day-dismiss .15s 3.5s var(--ease) forwards;
+  }
+  @keyframes day-feedback {
+    from {opacity:0;transform:translateY(10px)}
   }
   @keyframes day-dismiss {
-    to {opacity:0;transform:translateY(5px)}
+    to {opacity:0;transform:translateY(6px)}
   }
   @keyframes arrive {
     from {
@@ -1814,7 +1819,7 @@
     visibility: visible;
   }
   .editing .syntax {
-    color: #9188de;
+    color: #6556b8;
   }
   .editing .bold {
     -webkit-text-stroke: 0.48px;

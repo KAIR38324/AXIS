@@ -34,9 +34,14 @@ export function spanOf(rows: Row[], i: number) {
   return j - i
 }
 export function flat(groups: Row[][], only = -1): IndexedRow[] {
-  return groups
-    .flatMap((g, p) => (only >= 0 && p !== only ? [] : g.map((r, i) => ({ ...r, p, i }))))
-    .filter((r) => r.kind === 'todo' && r.text.trim())
+  const result: IndexedRow[] = []
+  groups.forEach((group, p) => {
+    if (only >= 0 && p !== only) return
+    group.forEach((r, i) => {
+      if (r.kind === 'todo' && r.text.trim()) result.push({ ...r, p, i })
+    })
+  })
+  return result
 }
 export function inline(str: string) {
   return str

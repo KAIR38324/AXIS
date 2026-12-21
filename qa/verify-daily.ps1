@@ -48,6 +48,8 @@ try{
   $null=Get-AxisControl "当日完成 $task" 'CheckBox'
  }
  $null=Get-AxisControl '3 小时 15 分' 'Text'
+ # Wait for the import notice to finish before capturing the reading surface.
+ $null=Wait-AxisResult {!(Find-AxisControl '已导入 3 个示范项目，今日安排可在「我的一天」查看' 'Text')} 'Import notice did not clear'
  Start-Sleep -Milliseconds 420
  Save-AxisFrame $window.Current.NativeWindowHandle 'daily'
  'PASS native daily 5 tasks / 195 minutes'
@@ -95,6 +97,14 @@ try{
  )}
  $null=Get-AxisControl '大纲行 联调待办' 'Edit'
  'PASS stdio MCP agenda and write reflected in WebView2'
+ $edit=Get-AxisControl '大纲行 标注 **校对结果**' 'Edit'
+ Set-DailyTestValue $edit '复核 **校对结果**'
+ $null=Wait-AxisResult {
+   $doc=Invoke-DailyTool 'outline_get' @{date=$day;project=''}
+   $child=$doc.groups[0].rows[1]
+   $child.text -eq '复核 **校对结果**' -and $child.depth -eq 1 -and $child.id -eq 'two'
+ } 'Native Markdown did not reach MCP'
+ 'PASS native nested Markdown edit -> MCP'
  $check=Get-AxisControl '当日完成 联调待办' 'CheckBox'
  $check.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
  $get=Wait-AxisResult {
@@ -103,16 +113,34 @@ try{
  } 'MCP did not see native check'
  $promoted=Invoke-DailyTool 'outline_promote' @{date=$day;project='';rowId='one';target=$project;revision=$get.revision;key='isolated-promote-1'}
  $null=Get-AxisControl '项目任务 联调待办' 'Edit'
- $null=Get-AxisControl '大纲行 标注 **校对结果**' 'Edit'
+ $null=Get-AxisControl '大纲行 复核 **校对结果**' 'Edit'
  $post=Invoke-DailyTool 'agenda' @{date=$day;count=1}
  if($post.days[0].total -ne 220 -or $post.days[0].items.Count -ne 6){throw 'promotion totals'}
- $null=Invoke-DailyTool 'navigate' @{date=$day;view='month'}
+ $foreign=$week.days[0].items | Where-Object { $_.project -ne $project } | Select-Object -First 1
+ if(!$foreign.name){throw 'Expected a task from a second project'}
+ $null=Invoke-DailyTool 'navigate' @{date=$day;view='month';project=$project}
  $null=Get-AxisControl '上月'
+ $null=Get-AxisControl '清除筛选'
  Start-Sleep -Milliseconds 260
  Invoke-AxisButton '每日大纲'
  $null=Get-AxisControl '项目任务 联调待办' 'Edit'
  Start-Sleep -Milliseconds 300
+ if(Find-AxisControl ("项目任务 "+$foreign.name) 'Edit'){throw 'Project-scoped navigation leaked other tasks'}
  Save-AxisFrame $window.Current.NativeWindowHandle 'joint'
+ $null=Invoke-DailyTool 'navigate' @{date=$day;view='day'}
+ $null=Get-AxisControl ("项目任务 "+$foreign.name) 'Edit'
+ $null=Get-AxisControl '项目任务 联调待办' 'Edit'
+ 'PASS scoped month -> scoped day -> all projects'
+ Invoke-AxisButton '添加待办'
+ $draft=Get-AxisControl '待办名称' 'Edit'
+ Set-DailyTestValue $draft '临时草稿，仅供取消验证'
+ Start-Sleep -Milliseconds 260
+ Save-AxisFrame $window.Current.NativeWindowHandle 'add'
+ Invoke-AxisButton '取消'
+ $null=Wait-AxisResult {!(Find-AxisControl '待办名称' 'Edit')} 'Draft failed to close'
+ $afterCancel=Invoke-DailyTool 'agenda' @{date=$day;count=1}
+ if($afterCancel.days[0].items.Count -ne 6 -or $afterCancel.revision -ne $post.revision){throw 'Cancelled draft wrote to workspace'}
+ 'PASS native dialog cancellation preserves revision'
  'PASS native checkbox to MCP, promote retained nested note, month navigation and 220 minutes'
  $helper.StandardInput.Close()
  $null=$helper.WaitForExit(3000)
@@ -123,7 +151,7 @@ try{
  Open-AxisWindow $proc
  Invoke-AxisButton '我的一天'
  $null=Get-AxisControl '项目任务 联调待办' 'Edit'
- $null=Get-AxisControl '大纲行 标注 **校对结果**' 'Edit'
+ $null=Get-AxisControl '大纲行 复核 **校对结果**' 'Edit'
  Invoke-AxisButton '设置'
  Invoke-AxisButton '完全退出'
  if(!$proc.WaitForExit(9000)){throw 'Native restart did not exit'}

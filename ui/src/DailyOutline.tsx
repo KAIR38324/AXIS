@@ -1,3 +1,4 @@
+import { DayRow, type DayActions } from './DayRow'
 import { DayLayer, DayNotice, type Notice, useDayMotion } from './DayLayer'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { Mark } from './Marks'
@@ -11,7 +12,7 @@ import { Approval } from './Approval'
 import './DailyOutline.css'
 
 import { I, Btn, Box, Ring, Landscape } from './DayVisuals'
-import { flat, inline, live, item, spanOf, uid, parse, pasteRows, type IndexedRow } from './DayText'
+import { flat, inline, item, spanOf, uid, parse, pasteRows, type IndexedRow } from './DayText'
 import { DayCalendar, local, palette, pad, week, date, month, plus, short, type DayProject } from './DayCalendar'
 
 type DayProps = {
@@ -22,12 +23,19 @@ type DayProps = {
   startMonth: boolean
   project?: string
 }
-type Panel = 'calendar' | 'existing' | 'settings' | 'add' | 'help' | 'search' | 'options'
+type Panel = 'settings' | 'add' | 'help' | 'search' | 'options'
 type FormRow = IndexedRow & { projectId: string; day: string }
 type Popup =
   | { type: Panel; r?: never; s?: never }
   | { type: 'row'; r: FormRow; x: number; y: number; s?: never }
-  | { type: 'transfer' | 'time' | 'hours'; r: FormRow; s?: never }
+  | { type: 'transfer' | 'time'; r: FormRow; s?: never }
+  | { type: 'hours'; r: FormRow; revision: number; s?: never }
+  | (({ type: 'calendar' } | { type: 'existing' }) & {
+      settings: Sheet['settings']
+      project: string
+      s: string
+      r?: never
+    })
   | { type: 'more'; s: string; r?: never }
 type NoteClock = { id: string; date: string; project: string; start: number }
 type Caret = { id: string; pos?: number; end?: number }
@@ -72,6 +80,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     [spotlight, setSpotlight] = useState('')
   const caret = useRef<Caret | null>(null),
     msg = useRef<number | undefined>(undefined),
+    noticeId = useRef(0),
     drag = useRef<{ p: number; i: number; key: string } | null>(null)
   const groups = data.docs[sel] || blank(),
     todos = flat(groups, filter),
@@ -88,7 +97,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       (timer && todos.some(ticking) ? Math.floor(elapsed / 60) : 0)
   const { scroller, captureMove } = useDayMotion()
   const report = (text: string, warning = false) => {
-    tell({ text, warning })
+    tell({ text, warning, id: ++noticeId.current })
     clearTimeout(msg.current)
     msg.current = window.setTimeout(() => tell(null), 3650)
   }
@@ -114,7 +123,17 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       fn()
     })
   const undo = (redo = false) => act(() => agenda.undo(!!redo))
-  const configure = (type: Panel) => act(() => popup({ type }))
+  // Snapshot a form and its revision together. A subscription refresh may
+  // update the underlying day, but cannot authorize a stale form submission.
+  const configure = (type: 'calendar' | 'existing') =>
+    act(() =>
+      popup({
+        type,
+        s: sel,
+        project: projects[filter]?.id ?? '',
+        settings: { ...sheet.settings, revision: agenda.currentRevision() },
+      }),
+    )
   useEffect(() => () => clearTimeout(msg.current), [])
   useEffect(() => {
     if (!timer) return
@@ -211,11 +230,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
   }
   function patch(p: number, i: number, props: Partial<Row>, key?: string) {
     if (props.folded !== undefined) setSpotlight('')
-    update((g) => {
-      const r = g[p][i]
-      if (!r) return false
-      Object.assign(r, props)
-    }, key)
+    agenda.patchRow(p, i, props, key)
   }
   function add(p = notes, kind = 'note', idx = -1, nested = false) {
     if (!data.docs[sel]) {
@@ -514,7 +529,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
   }
   function editTime(row: IndexedRow) {
     const r = snapshotRow(row)
-    if (r.link) act(() => popup({ type: 'hours', r }))
+    if (r.link) act(() => popup({ type: 'hours', r, revision: agenda.currentRevision() }))
     else popup({ type: 'time', r })
   }
   function moveTo(p: number, i: number, to: number) {
@@ -549,167 +564,41 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       y: Math.max(10, Math.min(innerHeight - 369, b.bottom + 4)),
     })
   }
-  function rowView(r: Row, p: number, i: number, a: Row[]) {
+  const handlers: DayActions = {
+    drop,
+    endDrag,
+    showRowMenu,
+    patch,
+    check: (r) => check(sel, r),
+    inspect: (id) => leave(() => open(id)),
+    composition: agenda.composition,
+    change,
+    keys,
+    paste,
+    edit,
+    setMarked,
+    editTime,
+    add,
+    clock,
+  }
+  const actions = useRef(handlers)
+  useLayoutEffect(() => {
+    actions.current = handlers
+  })
+  function rowView(r: Row, p: number, i: number, a: Row[], ordinal: number) {
     const domId = identity(p, r.id),
-      isEdit = domId === active,
-      has = a[i + 1]?.depth > r.depth,
-      entry = { ...r, p, i }
-    const checked = r.kind === 'todo' && r.done,
-      run = ticking(entry)
-    const label = r.text || '空白行',
-      hint = r.kind === 'todo' ? '输入待办内容…' : '写点什么，或输入 - [ ] 新建待办…'
+      has = a[i + 1]?.depth > r.depth
     return (
-      <div
+      <DayRow
         key={r.id}
-        id={'r-' + domId}
-        className={[
-          'row',
-          r.kind,
-          isEdit ? 'editing' : '',
-          r.link ? 'daily-row linked' : 'local',
-          checked ? 'checked' : '',
-          marked === domId ? 'found' : '',
-        ].join(' ')}
-        style={{ '--depth': r.depth } as React.CSSProperties}
-        onDragOver={(e) => {
-          if (drag.current?.p === p) {
-            e.preventDefault()
-            e.currentTarget.classList.add('drop')
-          }
-        }}
-        onDragLeave={(e) => {
-          if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))
-            e.currentTarget.classList.remove('drop')
-        }}
-        onDrop={(e) => drop(e, p, i)}
-      >
-        <div className="guide" aria-hidden="true" />
-        <button
-          className="handle"
-          title="拖动排序，点击打开选项"
-          aria-label={'行选项 ' + label}
-          draggable
-          onDragStart={(e) => {
-            drag.current = { p, i, key: domId }
-            e.dataTransfer.setData('text/plain', label)
-            e.dataTransfer.effectAllowed = 'move'
-          }}
-          onDragEnd={endDrag}
-          onClick={(e) => showRowMenu(e, entry)}
-        >
-          <I n="dots" s={15} />
-        </button>
-        {has ? (
-          <Btn
-            cn={'twist ' + (r.folded ? 'closed' : '')}
-            n="down"
-            t={(r.folded ? '展开 ' : '折叠 ') + label}
-            s={14}
-            onClick={() => patch(p, i, { folded: !r.folded })}
-          />
-        ) : (
-          <span className="gap" />
-        )}
-        {r.kind === 'todo' ? (
-          <span className="checkGroup">
-            <Box r={entry} on={() => check(sel, entry)} />
-            {r.link && (
-              <Btn
-                n="arrow"
-                s={14}
-                t={'打开详情 ' + label}
-                cn="detailsLink"
-                onClick={() => leave(() => open(r.link!))}
-              />
-            )}
-          </span>
-        ) : r.kind === 'bullet' ? (
-          <span className="bulletMark" />
-        ) : r.kind === 'number' ? (
-          <span className="numberMark">
-            {a.slice(0, i + 1).filter((x) => x.depth === r.depth && x.kind === 'number').length}.
-          </span>
-        ) : null}
-        <div className="writing">
-          <div className="display" aria-hidden="true">
-            {r.text ? isEdit ? live(r.text) : inline(r.text) : <span className="placeholder">{hint}</span>}
-            {r.text.endsWith('\n') ? ' ' : ''}
-          </div>
-          <textarea
-            id={'input-' + domId}
-            className="write"
-            spellCheck={false}
-            value={r.text}
-            data-id={domId}
-            aria-label={r.link ? '项目任务 ' + label : '大纲行 ' + label}
-            onCompositionStart={() => agenda.composition(true)}
-            onCompositionEnd={() => agenda.composition(false)}
-            onChange={(e) => change(p, i, e.target.value, (e.nativeEvent as InputEvent).isComposing)}
-            onKeyDown={(e) => keys(e, p, i)}
-            onPaste={(e) => paste(e, p, i)}
-            onFocus={() => {
-              edit(domId)
-              setMarked('')
-            }}
-            onBlur={() => {
-              agenda.composition(false)
-              edit((v) => (v === domId ? null : v))
-            }}
-          />
-        </div>
-        {has && r.folded && (
-          <button className="foldnum" onClick={() => patch(p, i, { folded: false })}>
-            {spanOf(a, i) - 1} 项
-          </button>
-        )}
-
-        {!!r.entry?.slots?.length && (
-          <button className="scheduled" onClick={() => editTime(entry)}>
-            {r.entry.slots.map(([a, b]) => a + '–' + b).join(' · ')}
-            {!!r.entry.remaining && ' · 未指定时段 ' + formatTime(r.entry.remaining)}
-          </button>
-        )}
-        <div className="actions">
-          <Btn cn="extra" n="add" t={'添加子项 ' + label} s={16} onClick={() => add(p, 'note', i, true)} />
-          {r.kind === 'todo' && (r.link || r.min != null || run || !!r.actual) && data.showTime && (
-            <>
-              <button
-                data-testid={r.link ? 'hours-' + r.link : undefined}
-                className={'estimate ' + (r.min == null ? 'none' : '')}
-                title={'编辑工时 · ' + label}
-                onClick={() => editTime(entry)}
-              >
-                {r.min != null && <I n="clock" s={14} />}
-                {short(r.min)}
-              </button>
-              {(r.actual ?? 0) > 0 && (
-                <button
-                  data-testid={r.link ? 'actual-' + r.link : undefined}
-                  className="actual"
-                  title="实际投入"
-                  onClick={() => editTime(entry)}
-                >
-                  <I n="timer" s={13} />
-                  {short(r.actual)}
-                </button>
-              )}
-              <Btn
-                aria-pressed={!!run}
-                disabled={busy || sheet.timer.state === 'pending'}
-                data-testid={r.link ? 'timer-' + r.link : undefined}
-                n={run ? 'stop' : 'play'}
-                t={(run ? '停止计时 ' : '开始计时 ') + label}
-                cn={'runbtn ' + (run ? 'running' : '')}
-                s={15}
-                onClick={() => clock(entry)}
-              >
-                {run ? mmss : null}
-              </Btn>
-            </>
-          )}
-          <Btn cn="more" n="more" s={16} t={'更多 ' + label} onClick={(e) => showRowMenu(e, entry)} />
-        </div>
-      </div>
+        {...{ r, p, i, domId, has, ordinal, actions, drag }}
+        isEdit={domId === active}
+        marked={marked === domId}
+        hiddenCount={has && r.folded ? spanOf(a, i) - 1 : 0}
+        mmss={ticking({ ...r, p }) ? mmss : ''}
+        timerDisabled={busy || sheet.timer.state === 'pending'}
+        showTime={data.showTime}
+      />
     )
   }
 
@@ -733,6 +622,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         }
       }
     }
+    const numbering = new Map<number, number>()
     let skip = -1
     return (
       <section
@@ -773,8 +663,10 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         {!fold[p] && (
           <div className="rows">
             {a.map((r, i) => {
+              const ordinal = r.kind === 'number' ? (numbering.get(r.depth) ?? 0) + 1 : 0
+              if (ordinal) numbering.set(r.depth, ordinal)
               if (i < skip) return null
-              if (path.has(i)) return rowView(r.folded ? { ...r, folded: false } : r, p, i, a)
+              if (path.has(i)) return rowView(r.folded ? { ...r, folded: false } : r, p, i, a, ordinal)
               if (r.folded) skip = i + spanOf(a, i)
               if (
                 !data.showDone &&
@@ -783,7 +675,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                 !a.slice(i + 1, i + spanOf(a, i)).some((t) => !t.done)
               )
                 return null
-              return rowView(r, p, i, a)
+              return rowView(r, p, i, a, ordinal)
             })}
             {(p === notes || !a.length || filter === p) && (
               <button className="blank" onClick={() => add(p)}>
@@ -875,15 +767,21 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         current.min !== saved.min ||
         current.actual !== saved.actual ||
         !!current.done !== !!saved.done)
-    const resolved = pop.r ? { ...pop, r: { ...pop.r, p, i } } : pop
-    const { type, r, s } = resolved,
-      close = () => popup(null)
-
+    const close = () => popup(null)
     const closed = () => {
       close()
       void refresh()
     }
     const conflict = '这条记录已经修改或移除。请保留你的输入并重新打开。'
+    if (pop.type === 'hours') {
+      const { entry, day } = pop.r
+      return entry ? <Hours row={entry} date={day} revision={pop.revision} close={closed} /> : null
+    }
+    if (pop.type === 'calendar') return <Calendar date={pop.s} settings={pop.settings} close={closed} />
+    if (pop.type === 'existing')
+      return <AddDaily date={pop.s} project={pop.project} revision={pop.settings.revision} close={closed} />
+    const resolved = pop.r ? { ...pop, r: { ...pop.r, p, i } } : pop
+    const { type, r, s } = resolved
     if (stale && type !== 'time')
       return (
         <DayLayer key="stale" title="记录已变更" close={close}>
@@ -893,11 +791,6 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
           </section>
         </DayLayer>
       )
-    if (type === 'hours')
-      return r.entry ? <Hours row={r.entry} date={sel} revision={sheet.revision} close={closed} /> : null
-    if (type === 'calendar') return <Calendar date={sel} settings={sheet.settings} close={closed} />
-    if (type === 'existing')
-      return <AddDaily date={sel} project={projects[filter]?.id || ''} revision={sheet.revision} close={closed} />
     const heading = {
       row: '行选项',
       help: '大纲快捷键',
@@ -1298,7 +1191,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
             )}
           </section>
         )}
-        {tip && <DayNotice key={tip.text} notice={tip} />}
+        {tip && <DayNotice key={tip.id} notice={tip} />}
       </DayLayer>
     )
   }
@@ -1562,10 +1455,10 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                     <I n="close" s={14} />
                   </button>
                 )}
-                {data.docs[sel] && !groups.slice(0, notes).some((x) => x.length) && filter === -1 && (
+                {data.docs[sel] && !groups.some((x) => x.length) && filter === -1 && (
                   <div className="emptyDay empty">
                     <Mark id="coffee" size={38} />
-                    <span>当天没有安排</span>
+                    <span>当天没有安排，添加待办时工时可留空</span>
                     <button onClick={() => popup({ type: 'add' })}>
                       <I n="add" />
                       添加待办
@@ -1656,7 +1549,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
         </footer>
       </main>
       {modal()}
-      {tip && !pop && <DayNotice key={tip.text} notice={tip} />}
+      {tip && !pop && <DayNotice key={tip.id} notice={tip} />}
     </div>
   )
 }

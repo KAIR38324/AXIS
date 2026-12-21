@@ -347,17 +347,31 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
     const old = visible.current
     const date = route.current.selected
     if (!old.data.docs[date]) return
-    const snapshot = { ...old.data, docs: { ...old.data.docs } }
-    // Only the edited date is cloned. A whole month must not be serialized per keystroke.
     const rows = structuredClone(old.data.docs[date])
-    snapshot.docs[date] = rows
-    if (f(rows, snapshot) === false) return
+    const snapshot = { ...old.data, docs: { ...old.data.docs, [date]: rows } }
+    if (f(rows, snapshot) !== false) publish(old, date, snapshot, batch)
+  }
+  // A normal keystroke copies one row, the enclosing array and the date
+  // index. Keep unrelated rows stable so memoized editors can be reused.
+  function patchRow(p: number, i: number, props: Partial<Row>, batch = '') {
+    const old = visible.current,
+      date = route.current.selected
+    const previous = old.data.docs[date]
+    if (!previous?.[p]?.[i]) return
+    const rows = previous.slice()
+    rows[p] = previous[p].slice()
+    rows[p][i] = { ...rows[p][i], ...props }
+    publish(old, date, { ...old.data, docs: { ...old.data.docs, [date]: rows } }, batch)
+  }
+  function publish(old: Sheet, date: string, snapshot: AgendaData, batch: string) {
+    const rows = snapshot.docs[date]
     if (snapshot.showDone !== old.data.showDone || snapshot.showTime !== old.data.showTime) persistView(snapshot)
     const ids = [...old.projects.map((p) => p.id), '']
     for (const [i, group] of rows.entries()) {
       const before = old.data.docs[date][i],
         project = ids[i]
       if (!project && i !== ids.length - 1) throw new Error('项目范围已变化')
+      if (before === group) continue
       const sources = new Map(before.map((row) => [row.link, row]))
       for (const r of group) {
         if (!r.link) continue
@@ -431,6 +445,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
     hasPending: () => !!(queue.current.size || writing.current),
     data: sheet.data,
     update,
+    patchRow,
     flush,
     run,
     undo,

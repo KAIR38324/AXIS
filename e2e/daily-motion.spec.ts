@@ -157,6 +157,18 @@ test('feedback appears and exits on time and search can reveal folded descendant
     [200, 0],
     [150, 3500],
   ])
+  const motion = await notice.evaluate((el) =>
+    el.getAnimations().map((a) =>
+      (a.effect as KeyframeEffect)
+        .getKeyframes()
+        .map((k) => k.transform)
+        .filter((v) => v && v !== 'none'),
+    ),
+  )
+  expect.soft(motion).toEqual([['translateY(10px)'], ['translateY(6px)']])
+  await notice.evaluate((el) => el.setAttribute('data-test-first', 'true'))
+  await page.keyboard.press('Tab')
+  await expect.soft(notice).not.toHaveAttribute('data-test-first', 'true', { timeout: 750 })
   await expect(notice).toHaveCount(0, { timeout: 5200 })
   await page.getByLabel('折叠 校对设计稿').click()
   await expect(page.getByLabel('大纲行 确认细节')).toHaveCount(0)
