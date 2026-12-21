@@ -42,7 +42,7 @@ tools![
  ("rollup","rollup",Read,"read","任务与阶段","汇总子项","id"),
  ("stage_create","stage.create",Write,"write","任务与阶段","新建阶段","name project"),
  ("stage_edit","stage.edit",Write,"write","任务与阶段","编辑阶段","id name"),
- ("task_create","task.create",Write,"write","任务与阶段","新建任务","name parent ?start ?end ?owner ?priority ?status"),
+ ("task_create","task.create",Write,"write","任务与阶段","新建任务，可同时传 start 和 end。首次排期自动保存原始基线","name parent ?start ?end ?owner ?priority ?status"),
  ("task_edit","task.edit",Write,"write","任务与阶段","编辑任务","id ?name ?owner ?priority ?status ?progress"),
  ("rename","rename",Write,"write","任务与阶段","重命名","id name"),
  ("tree_move","tree.move",Write,"write","任务与阶段","排序或改父级","id parent ?before"),
@@ -53,7 +53,7 @@ tools![
  ("restore","restore",Write,"write","任务与阶段","从回收站恢复","id"),
  ("preview","preview",Read,"read","日期和关系","预览改期","?id ?ids ?action ?days ?start ?end"),
  ("shift","shift",Write,"write","日期和关系","整组或单项平移","days ?id ?ids ?confirm"),
- ("resize","resize",Write,"write","日期和关系","调整任务时段","id ?start ?end ?edge ?date"),
+ ("resize","resize",Write,"write","日期和关系","设置或调整任务时段。首次排期自动记录原始基线，后续改期保留首次日期","id ?start ?end ?edge ?date"),
  ("unschedule","unschedule",Write,"write","日期和关系","取消排期","id"),
  ("override_parent","override.parent",Write,"write","日期和关系","指定父任务汇总值","id ?range ?progress"),
  ("clear_parent","clear.parent",Write,"write","日期和关系","恢复自动汇总","id field"),
@@ -64,10 +64,10 @@ tools![
  ("node_move","node.move",Write,"write","日期和关系","移动里程碑","id date"),
  ("node_edit","node.edit",Write,"write","日期和关系","编辑里程碑","id name"),
  ("dependency_set","dependency.set",Write,"write","日期和关系","设置依赖","id target ?enabled"),
- ("compare","compare",Read,"read","计划快照","比较基线","id base"),
- ("freeze","freeze",Write,"baseline","计划快照","冻结原始基线","project base"),
- ("snapshot","snapshot",Write,"baseline","计划快照","保存快照","project base name"),
- ("supplement","supplement",Write,"baseline","计划快照","补录缺失项","id base"),
+ ("compare","compare",Read,"read","计划快照","按任务或里程碑 ID 比较日期。省略 base 时使用原始基线，delta 为结束日期偏差天数","id ?base"),
+ ("freeze","freeze",Write,"baseline","计划快照","为尚无原始基线的旧项目冻结计划。首次排期已自动记录，无需再次冻结","project ?base"),
+ ("snapshot","snapshot",Write,"baseline","计划快照","保存独立的命名快照，保留原始基线。省略 base 时由 AXIS 分配快照 ID","project ?base name"),
+ ("supplement","supplement",Write,"baseline","计划快照","为缺少原始日期的已排期条目补录一次，已有日期不可覆盖","id ?base"),
  ("day","day",Read,"calendar","个人时间","查询工作日","date ?settings ?count"),
  ("duration","duration",Read,"calendar","个人时间","计算工期","end ?start ?kind"),
  ("daily","daily",Read,"calendar","个人时间","每日清单","date"),
@@ -95,7 +95,7 @@ tools![
  ("value_get","value.get",Read,"read","字段和视图","读取属性","id field"),
  ("color_resolve","color.resolve",Read,"read","字段和视图","解析颜色","id field ?colors"),
  ("view_list","view.list",Read,"read","字段和视图","已存视图",""),
- ("view_read","view.read",Read,"read","字段和视图","打开视图数据","?id ?project ?projects ?kind ?where ?group ?columns ?date"),
+ ("view_read","view.read",Read,"read","字段和视图","读取视图。设 compare 为 true 可获取原始基线、偏差和项目快照列表","?id ?project ?projects ?kind ?where ?group ?columns ?date ?compare ?bases"),
  ("field_define","field.define",Write,"structure","字段和视图","定义属性","name type inherit ?project ?options"),
  ("field_edit","field.edit",Write,"structure","字段和视图","编辑字段选项","field ?name ?options ?inherit"),
  ("field_archive","field.archive",Write,"structure","字段和视图","停用字段","field"),
@@ -171,6 +171,9 @@ impl Tool {
                 required.push(k)
             }
             properties[k] = match k {
+                "compare" => json!({"type":"boolean"}),
+                "bases" => json!({"type":"object","additionalProperties":{"type":"string"},
+                    "description":"compare 为 true 时按项目 ID 指定快照 ID，未指定的项目使用原始基线"}),
                 "count" if matches!(self.op, "agenda" | "outline.get") => {
                     json!({"type":"integer","minimum":1,"maximum":42,"default":1})
                 }
