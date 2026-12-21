@@ -86,3 +86,28 @@ export function parse(text: string, kind = 'note') {
               : 'bullet'
   return { kind: k, text: m[2], ...(k === 'todo' ? { done: /x/i.test(t) } : {}) }
 }
+
+// Preserve the current task and its metadata. Pasted sibling rows follow
+// its complete subtree, so the existing children keep their parent.
+export function pasteRows(row: Row, text: string, start: number, end: number) {
+  const lines = text.split('\n')
+  let first: Row | undefined
+  const suffix = row.link ? '' : row.text.slice(end)
+  if (!row.link) {
+    const initial = lines.shift() ?? ''
+    const value = !row.text && row.kind === 'note' ? parse(initial) : { text: row.text.slice(0, start) + initial }
+    first = { ...row, ...value, folded: false }
+  }
+  let level = row.depth
+  const inserted = lines.map((line, index) => {
+    const indent = (line.match(/^\s*/)?.[0] ?? '').replace(/\t/g, '  ').length
+    const canNest = first || index > 0
+    level = Math.min(level + Number(!!canNest), row.depth + Math.floor(indent / 2))
+    const parsed = parse(line.trimStart())
+    return item(parsed.text, parsed.kind, level, parsed)
+  })
+  const last = inserted[inserted.length - 1]
+  const caret = last.text.length
+  last.text += suffix
+  return { first, inserted, caret }
+}

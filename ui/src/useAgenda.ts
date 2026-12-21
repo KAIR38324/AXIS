@@ -225,6 +225,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
   const version = useRef(initial.revision),
     generation = useRef(0),
     alive = useRef(true)
+  const composing = useRef(false)
   const dirty = useRef(false),
     delay = useRef<number | undefined>(undefined),
     remote = useRef(false)
@@ -262,6 +263,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
         remote.current = true
         return
       }
+      if (next.revision < version.current) return
       version.current = next.revision
       show(next)
       fail('')
@@ -293,7 +295,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
       // write when the exact source group is unchanged.
       const latest = await request('outline.get', { date: args.date, project: args.project })
       const group = (latest.groups as Group[])[0]
-      if (canonical(group?.rows ?? []) !== edit.base)
+      if (queue.current.size > 1 || canonical(group?.rows ?? []) !== edit.base)
         throw new Error('这组笔记已被其他客户端修改。请先复制当前输入，再重新读取。')
       version.current = Number(latest.revision)
       res = await send()
@@ -308,13 +310,23 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
     }
     if (queue.current.get(slot) === edit) queue.current.delete(slot)
   }
+  // An IME session may last many seconds. Leave the candidate visible in
+  // React, never enqueue a disk write mid-composition or expose it to MCP.
+  function composition(active: boolean) {
+    if (active === composing.current) return
+    composing.current = active
+    window.clearTimeout(delay.current)
+    if (!active && queue.current.size) delay.current = window.setTimeout(() => void flush().catch(() => {}), 230)
+  }
   function flush(): Promise<void> {
+    if (composing.current) return Promise.reject(new Error('请先完成输入法选词'))
     window.clearTimeout(delay.current)
     if (writing.current) return writing.current.then(() => (queue.current.size ? flush() : undefined))
     if (!queue.current.size) return Promise.resolve()
     const work = async () => {
       try {
-        while (queue.current.size) await writeOne(queue.current.values().next().value!)
+        while (queue.current.size && !composing.current) await writeOne(queue.current.values().next().value!)
+        if (queue.current.size) return
         pending(false)
         fail('')
       } catch (e) {
@@ -346,9 +358,10 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
       const before = old.data.docs[date][i],
         project = ids[i]
       if (!project && i !== ids.length - 1) throw new Error('项目范围已变化')
+      const sources = new Map(before.map((row) => [row.link, row]))
       for (const r of group) {
         if (!r.link) continue
-        const was = before.find((x) => x.link === r.link)
+        const was = sources.get(r.link)
         if (was && was.done !== r.done)
           enqueue('check:' + date + ':' + r.link, 'daily.check', { date, id: r.link, checked: r.done })
         if (was && was.text !== r.text) enqueue('title:' + r.link, 'rename', { id: r.link, name: r.text.trim() })
@@ -359,7 +372,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
       enqueue(slot, 'outline.save', { date, project, rows: next }, old.raw.get(slot) ?? '[]')
     }
     show({ ...old, data: snapshot })
-    if (!queue.current.size) return
+    if (!queue.current.size || composing.current) return
     window.clearTimeout(delay.current)
     delay.current = window.setTimeout(() => void flush().catch(() => {}), batch ? 230 : 0)
   }
@@ -413,7 +426,9 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
   }
   return {
     sheet,
+    composition,
     currentRevision: () => version.current,
+    hasPending: () => !!(queue.current.size || writing.current),
     data: sheet.data,
     update,
     flush,

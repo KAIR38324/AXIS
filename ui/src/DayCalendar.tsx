@@ -53,7 +53,7 @@ type MonthProps = {
   projects: DayProject[]
   data: AgendaData
   check: (s: string, r: IndexedRow) => void
-  reveal: (s: string, id?: string) => void
+  reveal: (s: string, row?: IndexedRow) => void
   more: (s: string) => void
 }
 export function DayCalendar({
@@ -143,7 +143,7 @@ export function DayCalendar({
                   className="eventName"
                   onClick={(e) => {
                     e.stopPropagation()
-                    reveal(s, r.id)
+                    reveal(s, r)
                   }}
                 >
                   {r.text}

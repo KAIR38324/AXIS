@@ -10,7 +10,7 @@ import { Approval } from './Approval'
 import './DailyOutline.css'
 
 import { I, Btn, Box, Ring, Landscape } from './DayVisuals'
-import { flat, inline, live, item, spanOf, uid, parse, type IndexedRow } from './DayText'
+import { flat, inline, live, item, spanOf, uid, parse, pasteRows, type IndexedRow } from './DayText'
 import { DayCalendar, local, palette, pad, week, date, month, plus, short, type DayProject } from './DayCalendar'
 
 type DayProps = {
@@ -19,16 +19,18 @@ type DayProps = {
   home: () => void
   goProject: (id: string) => void
   startMonth: boolean
+  project?: string
 }
 type Panel = 'calendar' | 'existing' | 'settings' | 'add' | 'help' | 'search' | 'options'
+type FormRow = IndexedRow & { projectId: string; day: string }
 type Popup =
   | { type: Panel; r?: never; s?: never }
-  | { type: 'row'; r: IndexedRow; x: number; y: number; s?: never }
-  | { type: 'transfer' | 'time' | 'hours'; r: IndexedRow; s?: never }
+  | { type: 'row'; r: FormRow; x: number; y: number; s?: never }
+  | { type: 'transfer' | 'time' | 'hours'; r: FormRow; s?: never }
   | { type: 'more'; s: string; r?: never }
 type NoteClock = { id: string; date: string; project: string; start: number }
 type Caret = { id: string; pos?: number; end?: number }
-export function DailyOutline({ initial, open, home, goProject, startMonth }: DayProps) {
+export function DailyOutline({ initial, open, home, goProject, startMonth, project }: DayProps) {
   const today = local(new Date())
   const [sel, setSel] = useState(initial.selected),
     [mon, setMon] = useState(initial.month),
@@ -50,9 +52,12 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     noteClock ??
     (sheet.timer.state === 'running' ? { id: sheet.timer.id, start: Date.parse(sheet.timer.start) } : null)
   const [busy, wait] = useState(false)
-  const [scopeId, selectScope] = useState<string | null>(null)
+  const [scopeId, selectScope] = useState<string | null>(project ?? null)
   const filter = projects.findIndex((p) => p.id === scopeId),
     scope = (p: number) => selectScope(projects[p]?.id ?? null)
+  function identity(p: number, id: string, day = sel) {
+    return JSON.stringify([day, projects[p].id, id])
+  }
   const [fold, collapse] = useState<Record<number, boolean>>({}),
     [active, edit] = useState<string | null>(null),
     [pop, popup] = useState<Popup | null>(null),
@@ -67,7 +72,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     msg = useRef<number | undefined>(undefined),
     scroller = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null),
-    drag = useRef<{ p: number; i: number } | null>(null)
+    drag = useRef<{ p: number; i: number; key: string } | null>(null)
   const groups = data.docs[sel] || blank(),
     todos = flat(groups, filter),
     done = todos.filter((r) => r.done).length
@@ -177,8 +182,15 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     edit(id)
     setMarked('')
   }
-  function reveal(s: string, find?: string) {
+  async function reveal(s: string, find?: { id: string; p: number }) {
     if (!s || s.length !== 10 || !Number.isFinite(date(s).valueOf())) return
+    if (agenda.hasPending()) {
+      try {
+        await flush()
+      } catch {
+        return
+      }
+    }
     setView('day')
     setSel(s)
     setMon(month(s))
@@ -186,10 +198,16 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     side(false)
     edit(null)
     collapse({})
-    setMarked(find || '')
+    const id = find ? identity(find.p, find.id, s) : ''
+    setMarked(id)
     if (find) {
       requestAnimationFrame(() =>
-        document.getElementById('r-' + find)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+        document
+          .getElementById('r-' + id)
+          ?.scrollIntoView({
+            block: 'center',
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          }),
       )
     }
   }
@@ -208,6 +226,10 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     }, key)
   }
   function add(p = notes, kind = 'note', idx = -1, nested = false) {
+    if (!data.docs[sel]) {
+      report('请等清单加载后再添加')
+      return
+    }
     const parent = groups[p][idx]
     const r = item('', kind, parent ? parent.depth + (nested ? 1 : 0) : 0)
     update((g) => {
@@ -221,7 +243,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     collapse({ ...fold, [p]: false })
     popup(null)
     side(false)
-    at(r.id, 0)
+    at(identity(p, r.id), 0)
   }
 
   async function append(s: string, p: number, row: Row) {
@@ -251,7 +273,10 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     const a = groups[p],
       t = a[i]
     if (!t) return
-    if (noteClock && ticking({ ...t, p })) setNoteClock(null)
+    if (noteClock && ticking({ ...t, p })) {
+      report('请先停止计时，再移除待办')
+      return false
+    }
     if (t.link) {
       act(async () => {
         await run('lock', { date: sel, id: t.link, min: 0 })
@@ -310,7 +335,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     e.currentTarget.classList.remove('drop')
     const a = drag.current
     drag.current = null
-    if (!a || a.p !== p) return
+    if (!a || a.p !== p || !groups[p][a.i] || identity(p, groups[p][a.i].id) !== a.key) return
     const list = groups[p],
       size = spanOf(list, a.i),
       cur = list[a.i]
@@ -324,7 +349,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
   function change(p: number, i: number, text: string, composing: boolean) {
     const r = groups[p][i]
     const val = composing || r.link ? { text } : parse(text, r.kind)
-    if (val.text !== text) at(r.id, Math.max(0, val.text.length))
+    if (val.text !== text) at(identity(p, r.id), Math.max(0, val.text.length))
     patch(p, i, val, 'type' + r.id)
   }
   function keys(e: React.KeyboardEvent<HTMLTextAreaElement>, p: number, i: number) {
@@ -335,8 +360,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
       from = t.selectionStart,
       to = t.selectionEnd,
       mod = e.ctrlKey || e.metaKey
-    const k = e.key,
-      lines = Array.from(document.querySelectorAll<HTMLTextAreaElement>('.write:not([hidden])'))
+    const k = e.key
     if (mod && ['b', 'i', 'e'].includes(k.toLowerCase())) {
       e.preventDefault()
       const token = { b: '**', i: '*', e: String.fromCharCode(96) }[k.toLowerCase() as 'b' | 'i' | 'e']
@@ -348,7 +372,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
         text: cancel ? b.slice(0, -token.length) + inside + z.slice(token.length) : b + token + inside + token + z,
       })
       const delta = cancel ? -token.length : token.length
-      at(r.id, from + delta, to + delta)
+      at(identity(p, r.id), from + delta, to + delta)
       return
     }
     if (k === 'Tab') {
@@ -384,7 +408,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
         if (split) g[p][i].text = r.text.slice(0, from)
         g[p].splice(i + size, 0, next)
       })
-      at(next.id, 0)
+      at(identity(p, next.id), 0)
       return
     }
     if (k === 'Backspace' && from === 0 && to === 0 && !r.link) {
@@ -399,7 +423,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
       }
       if (!r.text) {
         remove(p, i)
-        if (a[i - 1]) at(a[i - 1].id)
+        if (a[i - 1]) at(identity(p, a[i - 1].id))
         return
       }
       if (a[i - 1] && !a[i - 1].link) {
@@ -408,7 +432,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
           g[p][i - 1].text += r.text
           g[p].splice(i, 1)
         })
-        at(prev.id, prev.text.length)
+        at(identity(p, prev.id), prev.text.length)
       }
     }
     if ((k === 'ArrowUp' || k === 'ArrowDown') && !e.shiftKey) {
@@ -419,7 +443,8 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
         return
       }
       if ((dir < 0 && from === 0) || (dir > 0 && to === r.text.length)) {
-        let line = lines[lines.indexOf(t) + dir]
+        const lines = Array.from(document.querySelectorAll<HTMLTextAreaElement>('.dailyDemo .write:not([hidden])'))
+        const line = lines[lines.indexOf(t) + dir]
         if (line) {
           e.preventDefault()
           at(line.dataset.id!, dir > 0 ? 0 : undefined)
@@ -428,29 +453,20 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     }
   }
   function paste(e: React.ClipboardEvent<HTMLTextAreaElement>, p: number, i: number) {
-    const text = e.clipboardData?.getData('text/plain')?.trimEnd()
+    const text = e.clipboardData?.getData('text/plain')?.replace(/\r\n?/g, '\n')
     if (!text?.includes('\n')) return
     e.preventDefault()
     const a = groups[p],
       r = a[i],
       t = e.currentTarget
-    let lv = r.depth
-    let parts = text
-      .replace(/\r/g, '')
-      .split('\n')
-      .map((s, k) => {
-        let m = s.match(/^\s*/)![0].replace(/\t/g, '  ').length
-        lv = Math.min(lv + (k ? 1 : 0), r.depth + Math.floor(m / 2))
-        const x = parse(s.trimStart())
-        return item(x.text, x.kind, lv, x)
-      })
-    const last = parts[parts.length - 1]
+    const { first, inserted, caret } = pasteRows(r, text, t.selectionStart, t.selectionEnd)
     update((g) => {
-      const keep = r.link || (r.text && t.selectionEnd === t.selectionStart)
-      if (keep) g[p].splice(i + spanOf(a, i), 0, ...parts)
-      else g[p].splice(i, 1, ...parts)
+      const rows = g[p]
+      const at = i + spanOf(rows, i)
+      if (first) rows[i] = first
+      rows.splice(at, 0, ...inserted)
     })
-    at(last.id)
+    at(identity(p, inserted[inserted.length - 1].id), caret)
   }
 
   function ticking(row: Row & { p: number }) {
@@ -465,15 +481,17 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     if (!noteClock) return
     const { date, project, id, start } = noteClock
     const minutes = Math.max(0, Math.round((Date.now() - start) / 60000))
+    const current = await request('outline.get', { date, project })
+    if (current.revision !== agenda.currentRevision()) throw new Error('清单有更新，请再试一次')
+    const rows = (current.groups as Group[])[0]?.rows || []
+    const row = rows.find((r) => r.id === id && !r.task)
+    if (!row || row.kind !== 'todo') {
+      setNoteClock(null)
+      throw new Error('原待办已变更，本次计时 ' + mmss + ' 未写入')
+    }
     if (minutes) {
-      const current = await request('outline.get', { date, project })
-      if (current.revision !== agenda.currentRevision()) throw new Error('清单有更新，请再试一次')
-      const rows = (current.groups as Group[])[0]?.rows || []
-      const row = rows.find((r) => r.id === id && !r.task)
-      if (row) {
-        row.actual = (row.actual || 0) + minutes
-        await run('outline.save', { date, project, rows })
-      }
+      row.actual = (row.actual || 0) + minutes
+      await run('outline.save', { date, project, rows })
     }
     setNoteClock(null)
   }
@@ -494,7 +512,11 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
       setNow(Date.now())
     })
   }
-  function editTime(r: IndexedRow) {
+  function snapshotRow(row: IndexedRow): FormRow {
+    return { ...row, day: sel, projectId: projects[row.p].id }
+  }
+  function editTime(row: IndexedRow) {
+    const r = snapshotRow(row)
     if (r.link) act(() => popup({ type: 'hours', r }))
     else popup({ type: 'time', r })
   }
@@ -505,7 +527,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
       await run('outline.promote', { date: sel, project: projects[p].id, rowId: r.id, target: projects[to].id })
       scope(-1)
       collapse({})
-      reveal(sel, r.id)
+      reveal(sel, { id: r.id, p: to })
       report('已转为「' + projects[to].name + '」的项目任务')
     })
   }
@@ -525,13 +547,14 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     const b = e.currentTarget.getBoundingClientRect()
     popup({
       type: 'row',
-      r,
+      r: snapshotRow(r),
       x: Math.max(10, Math.min(innerWidth - 222, b.right - 190)),
       y: Math.max(10, Math.min(innerHeight - 369, b.bottom + 4)),
     })
   }
   function rowView(r: Row, p: number, i: number, a: Row[]) {
-    const isEdit = r.id === active,
+    const domId = identity(p, r.id),
+      isEdit = domId === active,
       has = a[i + 1]?.depth > r.depth,
       entry = { ...r, p, i }
     const checked = r.kind === 'todo' && r.done,
@@ -541,14 +564,14 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     return (
       <div
         key={r.id}
-        id={'r-' + r.id}
+        id={'r-' + domId}
         className={[
           'row',
           r.kind,
           isEdit ? 'editing' : '',
           r.link ? 'daily-row linked' : 'local',
           checked ? 'checked' : '',
-          marked === r.id ? 'found' : '',
+          marked === domId ? 'found' : '',
         ].join(' ')}
         style={{ '--depth': r.depth } as React.CSSProperties}
         onDragOver={(e) => {
@@ -570,7 +593,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
           aria-label={'行选项 ' + label}
           draggable
           onDragStart={(e) => {
-            drag.current = { p, i }
+            drag.current = { p, i, key: domId }
             e.dataTransfer.setData('text/plain', label)
             e.dataTransfer.effectAllowed = 'move'
           }}
@@ -616,20 +639,25 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
             {r.text.endsWith('\n') ? ' ' : ''}
           </div>
           <textarea
-            id={'input-' + r.id}
+            id={'input-' + domId}
             className="write"
             spellCheck={false}
             value={r.text}
-            data-id={r.id}
+            data-id={domId}
             aria-label={r.link ? '项目任务 ' + label : '大纲行 ' + label}
+            onCompositionStart={() => agenda.composition(true)}
+            onCompositionEnd={() => agenda.composition(false)}
             onChange={(e) => change(p, i, e.target.value, (e.nativeEvent as InputEvent).isComposing)}
             onKeyDown={(e) => keys(e, p, i)}
             onPaste={(e) => paste(e, p, i)}
             onFocus={() => {
-              edit(r.id)
+              edit(domId)
               setMarked('')
             }}
-            onBlur={() => edit((v) => (v === r.id ? null : v))}
+            onBlur={() => {
+              agenda.composition(false)
+              edit((v) => (v === domId ? null : v))
+            }}
           />
         </div>
         {has && r.folded && (
@@ -696,7 +724,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
     let skip = -1
     return (
       <section
-        key={p}
+        key={project.id}
         className={'group ' + (p === notes ? 'jot' : '')}
         style={{ '--accent': project.color, '--tone': project.dark, '--tint': project.bg } as React.CSSProperties}
       >
@@ -790,7 +818,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
           onKeyDown={(e) => {
             if (e.key === 'Enter' && matches.length && !e.nativeEvent.isComposing) {
               scope(-1)
-              reveal(matches[0].s, matches[0].id)
+              reveal(matches[0].s, matches[0])
             }
           }}
         />
@@ -803,7 +831,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                 key={r.s + '-' + r.p + '-' + r.id}
                 onClick={() => {
                   scope(-1)
-                  reveal(r.s, r.id)
+                  reveal(r.s, r)
                 }}
               >
                 <Mark id={projects[r.p].mark} size={23} />
@@ -818,13 +846,40 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
   }
   function modal() {
     if (!pop) return
-    const { type, r, s } = pop,
+    // An external edit may insert a sibling, remove a project, or change the
+    // target while a form has focus. Never apply an old list index to new rows.
+    const saved = pop.r
+    const p = saved ? projects.findIndex((project) => project.id === saved.projectId) : -1
+    const i = saved ? (groups[p]?.findIndex((row) => row.id === saved.id) ?? -1) : -1
+    const current = groups[p]?.[i]
+    const stale =
+      saved &&
+      (!current ||
+        saved.day !== sel ||
+        current.text !== saved.text ||
+        current.link !== saved.link ||
+        current.kind !== saved.kind ||
+        current.min !== saved.min ||
+        current.actual !== saved.actual ||
+        !!current.done !== !!saved.done)
+    const resolved = pop.r ? { ...pop, r: { ...pop.r, p, i } } : pop
+    const { type, r, s } = resolved,
       close = () => popup(null)
 
     const closed = () => {
       close()
       void refresh()
     }
+    const conflict = '这条记录已经修改或移除。请保留你的输入并重新打开。'
+    if (stale && type !== 'time')
+      return (
+        <div className="shade">
+          <section className="dialog" role="dialog">
+            <p role="alert">{conflict}</p>
+            <button onClick={close}>关闭</button>
+          </section>
+        </div>
+      )
     if (type === 'hours')
       return r.entry ? <Hours row={r.entry} date={sel} revision={sheet.revision} close={closed} /> : null
     if (type === 'calendar') return <Calendar date={sel} settings={sheet.settings} close={closed} />
@@ -849,7 +904,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
         }}
       >
         {type === 'row' ? (
-          <div className="popover" role="menu" style={{ top: pop.y, left: pop.x }}>
+          <div className="popover" role="menu" style={{ top: resolved.y, left: resolved.x }}>
             {r.link && (
               <button onClick={() => leave(() => open(r.link!))}>
                 <I n="arrow" />
@@ -922,7 +977,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
             <button
               className="danger"
               onClick={() => {
-                remove(r.p, r.i)
+                if (remove(r.p, r.i) === false) return
                 if (!r.link) report('已从当天移除，可按 Ctrl Z 撤销')
               }}
             >
@@ -1037,8 +1092,9 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                 onSubmit={(e) => {
                   e.preventDefault()
                   const f = new FormData(e.currentTarget)
+                  if (stale) return
                   if (f.get('min') !== '' && Number(f.get('min')) === 0) {
-                    remove(r.p, r.i)
+                    if (remove(r.p, r.i) === false) return
                     report('已从当天清单移除，可用 Ctrl Z 撤销')
                   } else {
                     patch(r.p, r.i, {
@@ -1051,6 +1107,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                 }}
               >
                 <p>{r.text}</p>
+                {stale && <p role="alert">{conflict}</p>}
                 <div className="fields">
                   <label>
                     预计投入（分钟）
@@ -1128,7 +1185,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                     .map((row) => (
                       <div className="eventRow" key={row.p + '-' + row.id}>
                         <Box r={row} on={() => check(s, row)} />
-                        <button onClick={() => reveal(s, row.id)}>{row.text}</button>
+                        <button onClick={() => reveal(s, row)}>{row.text}</button>
                         <small>{short(row.min)}</small>
                       </div>
                     ))}
@@ -1147,19 +1204,24 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                   e.preventDefault()
                   let f = new FormData(e.currentTarget),
                     s = String(f.get('day')),
-                    p = Number(f.get('project')),
+                    p = projects.findIndex((x) => x.id === f.get('project')),
                     str = String(f.get('text')).trim()
                   if (!str) return
+                  if (p < 0) {
+                    report('原项目已移除，请选择其他项目')
+                    return
+                  }
                   const min = f.get('min') === '' ? null : Number(f.get('min'))
 
                   act(async () => {
                     if (p === notes) {
                       const row = item(str, 'todo', 0, { min })
-                      if (s === sel && data.docs[sel])
+                      if (s === sel && data.docs[sel]) {
                         update((g) => {
                           g[p].push(row)
                         })
-                      else await append(s, p, row)
+                        await flush()
+                      } else await append(s, p, row)
                     } else {
                       const task = await run('task.create', {
                         name: str,
@@ -1199,9 +1261,9 @@ export function DailyOutline({ initial, open, home, goProject, startMonth }: Day
                 />
                 <label>
                   所属项目
-                  <select name="project" defaultValue={filter === -1 ? notes : filter}>
+                  <select name="project" defaultValue={projects[filter]?.id ?? ''}>
                     {[notes, ...ids.slice(0, notes)].map((p) => (
-                      <option key={p} value={p}>
+                      <option key={projects[p].id} value={projects[p].id}>
                         {p === notes ? '仅当天 · 随手记录' : projects[p].name}
                       </option>
                     ))}

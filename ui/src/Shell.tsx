@@ -192,6 +192,7 @@ export function Shell(): ReactElement {
   const [mobile, setMobile] = useState(innerWidth <= 900)
   const [panel, setPanel] = useState(false)
   const [personal,setPersonal] = useState(false)
+  const [dayProject,setDayProject]=useState<string>()
   const [monthView,setMonthView]=useState(false)
   const [routeSeq,changeRoute]=useState(0)
   const openingDate = planDay ?? today()
@@ -247,6 +248,7 @@ export function Shell(): ReactElement {
   function chooseProject(id: string) {
     setLayout({})
     setMonthView(false)
+    setDayProject(undefined)
     setPersonal(false)
     setScope(undefined)
     setTarget(undefined)
@@ -278,6 +280,7 @@ export function Shell(): ReactElement {
     const date = typeof target.date === 'string' ? target.date : undefined
     const id = typeof target.id === 'string' ? target.id : ''
     if (target.view === 'day' || target.view === 'month') {
+      setDayProject(typeof target.project==='string'?target.project:undefined)
       setMonthView(target.view==='month')
       changeRoute(n=>n+1)
       setPlanDay(date)
@@ -368,7 +371,7 @@ export function Shell(): ReactElement {
   }
   const shownProjects = new Set(tasks.map(t => t.project))
   if(!home && personal && opening?.sheet)return <Appearance.Provider value={comparison}>
-    <DailyOutline key={routeSeq} initial={opening.sheet} startMonth={monthView} open={inspect} home={openStart}
+    <DailyOutline project={dayProject} key={routeSeq} initial={opening.sheet} startMonth={monthView} open={inspect} home={openStart}
       goProject={id=>enterProject(id||active?.id||'*')}/>
     {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
   </Appearance.Provider>
