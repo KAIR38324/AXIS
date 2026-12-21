@@ -72,6 +72,11 @@ test('daily task properties preserve original dates and local display choices wi
   await expect(meta.locator('[data-field=baseline]')).toHaveCount(0)
   await expect(page.locator('.row.local .taskProperties')).toHaveCount(0)
   expect((await w.call('get',{id})).revision).toEqual(before.revision)
+  await w.call('project.edit',{id:'A',priority:'medium'})
+  await w.call('value.set',{id,field:'priority',inherit:true})
+  await expect(meta).toContainText('优先级 中')
+  await w.call('value.set',{id,field:'priority',value:null})
+  await expect(meta).toContainText('优先级 未指定')
 })
 
 test('daily custom properties can be chosen, changed through details and hidden by project',async({page,w},info)=>{

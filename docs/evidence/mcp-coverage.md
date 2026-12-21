@@ -126,6 +126,8 @@
 
 开启 `agenda` 的 `properties` 后，可把 `field_list` 返回的字段 ID 数组传给 `customFields`。同一任务每天的工时在 `days[].items[]`，共同属性在 `properties[任务ID]`，自定义值在 `properties[任务ID].custom[字段ID].value`。附件只返回是否已添加。修改自定义值使用 `value_set`。
 
+每日大纲显示 `properties[任务ID].priority` 的生效值，包含继承的优先级。若明确清空该字段，结果为 `null`。原有的 `days[].items[].priority` 仍表示条目自身设置。
+
 ### 外部助手示例 · 在每日大纲中记录并转换任务
 
 以下是 `tools/call` 的 `params` 示例。先从 `list_projects` 获取项目 ID。示例假设用户授权了项目 A，读到的版本为 12，且对应日期的项目组为空。实际调用须使用当前版本，为每次新写入生成不同的键。

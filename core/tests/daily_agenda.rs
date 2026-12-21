@@ -53,6 +53,37 @@ fn daily_custom_fields_resolve_labels_and_zero_only_in_the_owning_project() {
 }
 
 #[test]
+fn agenda_priority_follows_project_inheritance_and_explicit_clear() {
+    let mut h = Lab::demo();
+    h.call("project.edit", json!({"id":"A","priority":"high"}));
+    let id = h.call(
+        "task.create",
+        json!({"parent":"A","name":"校对","start":"2026-12-20","end":"2026-12-22"}),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let query = json!({"date":"2026-12-21","properties":true});
+    h.call(
+        "value.set",
+        json!({"id":id,"field":"priority","inherit":true}),
+    );
+    assert_eq!(
+        h.call("agenda", query.clone())["properties"][&id]["priority"],
+        "high"
+    );
+    h.call(
+        "value.set",
+        json!({"id":id,"field":"priority","value":null}),
+    );
+    let result = h.call("agenda", query);
+    assert_eq!(
+        result["properties"][&id].get("priority"),
+        Some(&json!(null))
+    );
+}
+
+#[test]
 fn agenda_fields_include_scoped_original_dates_once_for_the_whole_range() {
     let mut h = Lab::demo();
     let id=h.call("task.create",json!({"parent":"A","name":"校对","owner":"小林","status":"doing","start":"2026-12-20","end":"2026-12-22"}))["id"].clone();

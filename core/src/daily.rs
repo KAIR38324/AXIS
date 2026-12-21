@@ -252,7 +252,9 @@ fn task_properties(s: &Store, rows: &mut [Value], requested: &Value) -> Result<V
         } else {
             (&r["start"], &r["end"])
         };
+        let priority = crate::fields::resolve(s, r, "priority")?;
         result[id] = json!({"start":start,"end":end,"baseline":r["baseline"],"delta":r["delta"],
+            "priority":priority["raw"],
             "status":r["status"],"owner":r["owner"],"progress":r["summary"]["progress"]});
         for (&key, def) in &definitions {
             if !def["project"].is_null() && def["project"] != r["project"] {

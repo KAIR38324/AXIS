@@ -31,7 +31,8 @@ function TaskFields({entry, project, fields, customFields, inspect}:{
   const base=f?.baseline
   const delta=f?.delta
   const status=entry.completed||f?.progress===100?'已完成':f?.status==='doing'?'进行中':f?.status==='paused'?'已暂停':'未开始'
-  const priority=entry.priority==='high'?'高':entry.priority==='medium'?'中':entry.priority==='low'?'低':'未指定'
+  const effective=f?.priority===undefined?entry.priority:f.priority
+  const priority=effective==='high'?'高':effective==='medium'?'中':effective==='low'?'低':'未指定'
   const values:Record<AgendaField,string>={
     project,
     baseline:base?'基线 '+dateSpan(base.start,base.end):'暂无基线',

@@ -12,6 +12,7 @@ export type AgendaField = keyof typeof agendaFields
 export const fieldKeys = Object.keys(agendaFields) as AgendaField[]
 export type CustomProperty = { name:string; type:string; value:unknown }
 type TaskProperties = {
+  priority?: string | null
   custom?: Record<string,CustomProperty>
   start?: string
   end?: string
