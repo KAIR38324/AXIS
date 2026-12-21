@@ -67,3 +67,29 @@ test('dependencies connect visible bars by request only, independent of schedule
   await page.getByText('依赖连线').click()
   await expect(links.locator('path[data-from="ONE"][data-to="E"]')).toHaveCount(1)
 })
+
+test('only a dependency whose successor starts before its predecessor ends turns red',async({page,w})=>{
+  await w.open('gantt')
+  // N starts on the 22nd. E finishes on the 23rd and ONE on the 21st.
+  for(const target of ['E','ONE']){
+    expect((await w.call('dependency.set',{id:'N',target})).code).toBeUndefined()
+  }
+  await page.getByRole('button',{name:'密度'}).click()
+  await page.getByText('依赖连线').click()
+  const line=(from:string)=>page.locator(`path[data-from="${from}"][data-to="N"]`)
+  const normal='rgb(133, 141, 169)'
+  const red='rgb(203, 63, 69)'
+  async function expectEdge(from:string,color:string){
+    const path=line(from)
+    await expect(path).toHaveAttribute('stroke-dasharray','4 4')
+    await expect(path).toHaveCSS('stroke',color)
+    await expect(path.locator('..').locator('path:not([data-from])')).toHaveCSS('stroke',color)
+  }
+  await expectEdge('E',red)
+  await expectEdge('ONE',normal)
+  expect((await w.call('shift',{ids:['E'],days:-1})).code).toBeUndefined()
+  await expectEdge('E',normal) // Same day is allowed.
+  expect((await w.call('shift',{ids:['N'],days:-1})).code).toBeUndefined()
+  await expectEdge('E',red)
+  await expectEdge('ONE',normal)
+})

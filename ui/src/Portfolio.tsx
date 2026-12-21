@@ -202,7 +202,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         if(!end)return null
         const x=grid.left(serial(end)+1), y=center(j)
         const a=grid.left(serial(start)), b=center(i), mid=y+Math.sign(b-y)*(offsets[j+1]-offsets[j])/2
-        return <g key={id+'-'+t.id}>
+        return <g key={id+'-'+t.id} stroke={start<end?'var(--red)':undefined}>
           <path data-from={id} data-to={t.id} strokeDasharray="4 4" d={route(x-2,y,a+2,b,mid)}/>
           <path d={'M'+(a-3)+' '+(b-3)+' l4 3 -4 3'}/>
         </g>
