@@ -235,9 +235,10 @@ fn stage(s: &Store, c: &Context, mut change: Value) -> Result<Value, Fault> {
                 .collect::<Vec<_>>()
         );
     }
-    if let Some(ds) = change["outlineDeltas"].as_array() {
+    let history = change.get("target").is_some();
+    if let Some(ds) = change.get_mut("outlineDeltas").and_then(Value::as_array_mut) {
         for d in ds {
-            crate::outline::stage(s, c, d, change.get("target").is_some())?;
+            crate::outline::stage(s, c, d, history)?;
         }
     }
     crate::timer::stage(s, &change)?;

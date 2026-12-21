@@ -288,3 +288,74 @@ fn compensating_a_clear_cannot_restore_a_deleted_owner() {
         "CONFLICT"
     );
 }
+
+#[test]
+fn editing_after_task_relocation_undoes_to_the_visible_forest() {
+    for moved in [false, true] {
+        for convert in [false, true] {
+            let mut h = Lab::demo();
+            save(&mut h, "A", linked());
+            let action = if moved {
+                let preview = h.call("move.preview", json!({"id":"T2","target":"B-task"}));
+                h.call(
+                    "move.commit",
+                    json!({"id":"T2","target":"B-task","confirm":preview["preview"]}),
+                )
+            } else {
+                h.call("trash", json!({"id":"T2"}))
+            };
+            assert!(action["opId"].is_string(), "{action}");
+            assert_eq!(rows(&mut h, "A"), detached());
+            let edit = if convert {
+                h.call(
+                    "outline.promote",
+                    json!({"date":DAY,"project":"A","rowId":"n","target":"A"}),
+                )
+            } else {
+                save(&mut h, "A", json!([]))
+            };
+            assert!(edit["opId"].is_string(), "{edit}");
+            let edited = rows(&mut h, "A");
+            let undo = h.call("undo", json!({"opId":edit["opId"]}));
+            assert!(
+                undo["opId"].is_string(),
+                "moved={moved}, convert={convert}: {undo}"
+            );
+            assert_eq!(rows(&mut h, "A"), detached());
+            let redo = h.call("redo", json!({"opId":undo["opId"]}));
+            assert!(redo["opId"].is_string(), "{redo}");
+            assert_eq!(rows(&mut h, "A"), edited);
+        }
+    }
+}
+
+#[test]
+fn a_later_deletion_cannot_make_an_old_marker_restorable() {
+    let mut h = Lab::demo();
+    save(&mut h, "A", linked());
+    let clear = save(&mut h, "A", json!([]));
+    h.call("trash", json!({"id":"T2"}));
+    assert_eq!(
+        h.call("undo", json!({"opId":clear["opId"]}))["code"],
+        "CONFLICT"
+    );
+}
+
+#[test]
+fn a_cached_outline_write_still_requires_calendar() {
+    let mut h = Lab::demo();
+    h.context.origin = "mcp".into();
+    let args = json!({"date":DAY,"project":"A","key":"same-client","rows":notes()});
+    let saved = h.call("outline.save", args.clone());
+    let reverse = json!({"opId":saved["opId"],"key":"reverse"});
+    let undo = h.call("undo", reverse.clone());
+    assert!(undo["opId"].is_string(), "{undo}");
+    h.context.scopes = vec!["read".into(), "write".into(), "history".into()];
+    for (op, arg) in [
+        ("outline.save", args),
+        ("undo", reverse),
+        ("redo", json!({"opId":undo["opId"]})),
+    ] {
+        assert_eq!(h.call(op, arg)["code"], "FORBIDDEN", "{op}");
+    }
+}

@@ -284,11 +284,12 @@ fn promote(s: &Store, a: &Value, date: &str, project: &str, old: &[Value]) -> Re
     Ok(change)
 }
 
-pub(crate) fn stage(s: &Store, c: &Context, d: &Value, history: bool) -> Result<(), Fault> {
+pub(crate) fn stage(s: &Store, c: &Context, d: &mut Value, history: bool) -> Result<(), Fault> {
     let date = id(&d["date"])?;
     let project = d["project"].as_str().ok_or_else(Fault::invalid)?;
     let rows = d["after"].as_array().ok_or_else(Fault::invalid)?;
-    if d["before"] != Value::Array(load(s, date, project)?) {
+    let raw = load(s, date, project)?;
+    if d["before"].as_array() != Some(&raw) {
         return Err(Fault::new("CONFLICT", "大纲已发生变化"));
     }
     if !rows.is_empty() {
@@ -300,7 +301,13 @@ pub(crate) fn stage(s: &Store, c: &Context, d: &Value, history: bool) -> Result<
             other => other?,
         }
     }
-    store(s, date, project, rows)
+    store(s, date, project, rows)?;
+    // Check the exact stored snapshot above, but undo a new edit to the
+    // outline the author actually saw. Never revive obsolete task markers.
+    if !history {
+        d["before"] = Value::Array(visible(s, project, raw)?);
+    }
+    Ok(())
 }
 
 fn store(s: &Store, date: &str, project: &str, rows: &[Value]) -> Result<(), Fault> {

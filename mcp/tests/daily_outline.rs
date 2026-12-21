@@ -172,3 +172,38 @@ fn retries_preserve_receipts_and_create_one_task() {
         made["id"]
     );
 }
+
+#[test]
+fn calendar_revocation_blocks_receipts_and_history_writes() {
+    let mut c = Client::demo();
+    c.grant(
+        json!(["*"]),
+        json!(["read", "write", "history", "calendar"]),
+    );
+    let request = save("A", "draft", 1);
+    let saved = c.ask("outline_save", request.clone());
+    let undo = json!({"opId":saved["opId"],"revision":2,"key":"day-undo"});
+    let reversed = c.ask("undo", undo.clone());
+    assert_eq!(reversed["revision"], 3, "{reversed}");
+    let redo = json!({"opId":reversed["opId"],"revision":3,"key":"day-redo"});
+    c.grant(json!(["*"]), json!(["read", "write", "history"]));
+    // A new grant has its own idempotency namespace. It cannot replay the
+    // old token's undo receipt, and a fresh request still needs calendar.
+    assert_eq!(c.ask("undo", undo.clone())["code"], "CONFLICT");
+    let mut fresh = undo;
+    fresh["revision"] = json!(3);
+    for (name, args) in [
+        ("outline_save", request),
+        ("undo", fresh),
+        ("redo", redo.clone()),
+    ] {
+        assert_eq!(c.ask(name, args)["code"], "FORBIDDEN", "{name}");
+    }
+    assert_eq!(c.store.revision().unwrap(), 3);
+    c.grant(
+        json!(["*"]),
+        json!(["read", "write", "history", "calendar"]),
+    );
+    let restored = c.ask("redo", redo);
+    assert_eq!(restored["revision"], 4, "{restored}");
+}
