@@ -138,6 +138,29 @@ fn first_milestone_and_explicit_parent_dates_keep_their_initial_range() {
 }
 
 #[test]
+fn first_scheduled_child_sets_the_original_parent_span_once() {
+    let mut h = Lab::demo();
+    let parent = ok(&mut h, "task.create", json!({"parent":"A","name":"组装"}));
+    let pid = parent["id"].as_str().unwrap();
+    let child = ok(&mut h, "task.create", json!({"parent":pid,"name":"对齐"}));
+    let cid = child["id"].as_str().unwrap();
+    ok(&mut h, "task.create", dated(cid));
+    for id in [pid, cid] {
+        let baseline = ok(&mut h, "compare", json!({"id":id}));
+        assert_eq!(baseline["baseline"]["end"], "2026-12-10");
+        assert_eq!(baseline["delta"], 0);
+    }
+    ok(
+        &mut h,
+        "task.create",
+        json!({"parent":pid,"name":"复测","start":"2026-12-11","end":"2026-12-12"}),
+    );
+    assert_eq!(ok(&mut h, "compare", json!({"id":pid}))["delta"], 2);
+    ok(&mut h, "task.create", dated("P"));
+    assert!(ok(&mut h, "compare", json!({"id":"P"}))["baseline"].is_null());
+}
+
+#[test]
 fn manual_snapshot_still_protects_a_task_and_legacy_edits_do_not_backfill() {
     let mut h = Lab::demo();
     ok(&mut h, "rename", json!({"id":"B-task","name":"旧任务"}));

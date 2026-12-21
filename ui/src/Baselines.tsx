@@ -45,11 +45,13 @@ export function useComparison() {
 export const Appearance = createContext<ReturnType<typeof useComparison> | null>(null)
 export const useAppearance = () => useContext(Appearance)!
 
-export function BaselineStyles() {
+export function BaselineStyles({preview=false}:{preview?:boolean}) {
   const { style, change } = useAppearance()
   return <div className="base-styles" role="group" aria-label="基线样式">
     {(Object.keys(styles) as Style[]).map(key => <button key={key} type="button"
-      aria-pressed={key === style} onClick={() => change(key)}>{styles[key]}</button>)}
+      aria-pressed={key === style} onClick={() => change(key)}>
+      {preview && <span className={'pref-sample '+key} aria-hidden="true"><i/><b/></span>}
+      {styles[key]}</button>)}
   </div>
 }
 
@@ -123,7 +125,8 @@ export function Baselines({ project, groups = [], rows = [], versions = {}, revi
       </select> : snapshot && <input placeholder="快照名称" aria-label="快照名称" autoFocus value={name}
         onChange={e => setName(e.target.value)} required />}
       <p>{supplement ? '只补录所选对象的当前日期，保留旧快照。' :
-        '冻结项目中所有已排期任务及节点的当前日期，保存后不可覆盖。'}</p>
+        snapshot ? '保存已排期任务和节点的当前日期，保留原始基线。' :
+        '将项目当前排期记为原始基线，保存后不可覆盖。'}</p>
       {error && <p role="alert">{error} 请取消后重新核对。</p>}
       <div className="form-actions">
         <button type="button" disabled={busy} onClick={() => { setAction(''); setError('') }}>取消</button>
@@ -132,6 +135,7 @@ export function Baselines({ project, groups = [], rows = [], versions = {}, revi
         </button>
       </div>
     </form> : <>
+      <p>首次排期自动保存为原始基线。</p>
       {original && <button aria-pressed={!hidden && !base} onClick={() => compare(id)}>
         <Icon id="lock" size={15} />原始基线{!hidden && !base && <Icon id="check" />}</button>}
       {options.filter(v => !v.original).map(v =>

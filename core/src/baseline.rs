@@ -1,7 +1,7 @@
 use crate::{Context, Fault, Store};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn text(v: &Value) -> Result<&str, Fault> {
     v.as_str()
@@ -236,6 +236,70 @@ fn dated(node: &Value) -> bool {
     node["end"].is_string() || node["parentRange"][1].is_string()
 }
 
+// A parent without an explicit range acquires its first dates from its
+// children. Reconstruct the preceding rollup only for nested scheduling.
+fn first_parent_plans(
+    s: &Store,
+    project: &str,
+    nodes: &[&Value],
+    before: &BTreeMap<&str, &Value>,
+) -> Result<Vec<Value>, Fault> {
+    let mut ancestors = BTreeSet::new();
+    let mut visited = BTreeSet::new();
+    for node in nodes {
+        let mut next = node["parent"].as_str().map(str::to_owned);
+        while let Some(id) = next {
+            if id == project || !visited.insert(id.clone()) {
+                break;
+            }
+            let parent = s.get(&id)?;
+            if parent["kind"] != "task" || dated(&parent) {
+                break;
+            }
+            ancestors.insert(id);
+            next = parent["parent"].as_str().map(str::to_owned);
+        }
+    }
+    if ancestors.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut tree = crate::tree::nodes(s, project, None)?;
+    let now = crate::rollup::summaries(&tree)?;
+    let mut plans = Vec::new();
+    for row in &tree {
+        let id = text(&row["id"])?;
+        if ancestors.contains(id)
+            && let Some(total) = now.get(id)
+            && total["range"][1].is_string()
+        {
+            plans.push(plan(s, row, total)?);
+        }
+    }
+    if plans.is_empty() {
+        return Ok(plans);
+    }
+    let new_dates: BTreeSet<_> = nodes.iter().filter_map(|r| r["id"].as_str()).collect();
+    tree.retain_mut(|row| {
+        let Some(id) = row["id"].as_str() else {
+            return true;
+        };
+        if let Some(old) = before.get(id) {
+            *row = (*old).clone();
+            true
+        } else {
+            !new_dates.contains(id)
+        }
+    });
+    let old = crate::rollup::summaries(&tree)?;
+    plans.retain(|p| {
+        p["id"]
+            .as_str()
+            .and_then(|id| old.get(id))
+            .is_none_or(|t| t["range"][1].is_null())
+    });
+    Ok(plans)
+}
+
 // Called once per committed change (including batches), after explicit snapshots
 // are staged. Never infer a historical first date from an unrelated edit.
 pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Result<(), Fault> {
@@ -277,12 +341,15 @@ pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Res
                 fresh_id(s)?
             }
         };
+        let mut plans = first_parent_plans(s, project, &nodes, &before)?;
         for node in nodes {
-            let id = text(&node["id"])?;
+            plans.push(plan(s, node, &json!({"range":node["parentRange"]}))?);
+        }
+        for mut item in plans {
+            let id = text(&item["id"])?;
             if exists.query_row(params![base, id], |row| row.get::<_, bool>(0))? {
                 continue;
             }
-            let mut item = plan(s, node, &json!({"range":node["parentRange"]}))?;
             item["automatic"] = json!(true);
             rows.push(item);
         }
