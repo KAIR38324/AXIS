@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { call, type Args, type Data } from './bridge'
+import { Icon } from './Marks'
+import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 
 const rights: Record<string, string> = {
   read: '读取', write: '编辑任务与文档', calendar: '个人日历', structure: '结构与属性',
@@ -62,8 +64,14 @@ export function Access(): ReactElement {
   const renewing = clients.some(c => c.client === name.trim())
   return <section className="pref-group access">
     <div className="pref-row"><strong>本机 MCP</strong>
-      {!editing && !config && <button disabled={busy} onClick={start}>连接助手</button>}</div>
+      {!editing && !config && <button className="primary" disabled={busy} onClick={start}><Icon id="add" size={15}/>连接助手</button>}</div>
     <p>只允许已授权的本机助手连接。退出 AXIS 后停止服务。</p>
+    {!clients.length && !editing && !config && !busy && !error && <div className="access-empty">
+      <div aria-hidden="true"><img src={symbol} width={34} height={34} alt=""/><i/><Icon id="lock" size={18}/><i/><Icon id="people" size={30}/></div>
+      <strong>尚未连接助手</strong>
+      <p>选择允许访问的项目和操作，再将生成的配置粘贴到助手的 MCP 设置中。</p>
+      <small>你可以随时撤销授权。</small>
+    </div>}
     {clients.map(c => <div className="pref-row grant" key={c.client}>
       <div><strong>{c.client}</strong><small>{c.projects.includes('*')?'全部项目':c.projects.length+' 个项目'} · {c.scopes.map(k=>rights[k]).join('、')}</small></div>
       <button aria-label={'撤销 '+c.client} disabled={busy} onClick={()=>void run(async()=>{
@@ -82,12 +90,12 @@ export function Access(): ReactElement {
           onChange={()=>choose(toggle(chosen,p.id))}/>{p.name}</label>)}
       </div>
       <strong>允许操作</strong>
-      <div className="choices">{Object.entries(rights).map(([key,label])=>
+      <div className="choices permissions">{Object.entries(rights).map(([key,label])=>
         <label key={key}><input type="checkbox" disabled={key==='read'} checked={scopes.includes(key)}
           onChange={()=>select(toggle(scopes,key))}/>{label}</label>)}</div>
       {renewing && <p>重新授权会立即停用同名客户端的旧配置。</p>}
       <div className="pref-actions"><button onClick={()=>edit(false)}>取消</button>
-        <button disabled={!chosen.length||!name.trim()} onClick={grant}>{renewing?'替换旧配置':'生成配置'}</button></div>
+        <button className="primary" disabled={!chosen.length||!name.trim()} onClick={grant}>{renewing?'替换旧配置':'生成配置'}</button></div>
     </fieldset>}
     {config && <>
       <p>配置包含私密凭据，仅显示本次。请复制到可信客户端的本地 MCP 设置中。</p>

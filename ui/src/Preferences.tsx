@@ -3,6 +3,8 @@ import { listen } from '@tauri-apps/api/event'
 import { call, type Args, type Data } from './bridge'
 import { BaselineStyles } from './Baselines'
 import { Access } from './Access'
+import { Icon } from './Marks'
+import symbol from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import './preferences.css'
 
 type Settings = { root: string; days: number; login: boolean; loginAvailable: boolean; version: string }
@@ -51,7 +53,14 @@ export function Comparison({ path, preview }: { path: string; preview: Preview }
   </>
 }
 
+const tabs = [
+  {id:'general', label:'常规', icon:'sliders'},
+  {id:'data', label:'数据与备份', icon:'archive'},
+  {id:'assistant', label:'助手连接', icon:'people'},
+] as const
+
 export function Preferences(): ReactElement {
+  const [section, selectSection] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const [settings, setSettings] = useState<Settings>()
@@ -93,6 +102,7 @@ export function Preferences(): ReactElement {
   }
 
   function open() {
+    selectSection(0)
     dialog.current?.showModal()
     void run(load)
   }
@@ -147,17 +157,39 @@ export function Preferences(): ReactElement {
     })
   }
 
+  function switchTab(index: number) {
+    if (busy) return
+    selectSection(index)
+    body.current?.scrollTo(0,0)
+    setNotice('')
+  }
+  function panel(index: number) {
+    const id = tabs[index].id
+    return {id:'prefs-'+id, role:'tabpanel', 'aria-labelledby':'prefs-tab-'+id, hidden:section!==index, className:'pref-panel'}
+  }
   const moving = action && 'to' in action
   return <>
     <button className="axis-settings-open" onClick={open} aria-haspopup="dialog">设置</button>
     <dialog ref={dialog} className="axis-settings" aria-labelledby="settings-title"
       onCancel={e => { e.preventDefault(); cancel() }}>
       <div className="pref-head">
-        <h2 id="settings-title">{moving ? '迁移工作区' : action ? '恢复预览' : '本地设置'}</h2>
+        <h2 id="settings-title"><Icon id={action ? 'history' : 'settings'} size={21}/>{moving ? '迁移工作区' : action ? '恢复预览' : '本地设置'}</h2>
         <button disabled={busy} aria-label={action ? '取消操作' : '关闭设置'} onClick={cancel}>
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 5 10 10 M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+          <Icon id="close" size={18}/>
         </button>
       </div>
+      {!action && <div role="tablist" aria-label="设置分类" className="pref-tabs">
+        {tabs.map(({id,label,icon},i)=><button key={id} id={'prefs-tab-'+id} role="tab"
+          aria-controls={'prefs-'+id} aria-selected={section===i} tabIndex={section===i?0:-1}
+          disabled={busy} onClick={()=>switchTab(i)} onKeyDown={e=>{
+            const next = { ArrowRight:(i+1)%tabs.length, ArrowLeft:(i+tabs.length-1)%tabs.length,
+              Home:0, End:tabs.length-1 }[e.key]
+            if(next==null)return
+            e.preventDefault()
+            switchTab(next)
+            dialog.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus()
+          }}><Icon id={icon} size={16}/>{label}</button>)}
+      </div>}
       <div ref={body} className="pref-body" tabIndex={-1} aria-busy={busy}>
         {action ? ('preview' in action ? <Comparison {...action}/> : <>
           <strong>从当前目录</strong><p>{settings?.root}</p>
@@ -165,12 +197,10 @@ export function Preferences(): ReactElement {
           <p>将复制现用数据、托管附件、备份和保留设置。外链仍指向原文件。</p>
           <p>校验通过后才会切换。原数据和历史目录会留在原位置，继续占用磁盘空间。</p>
         </>) : settings && <fieldset disabled={busy}>
-          <div className="pref-group">
-            <div className="pref-row"><strong>基线样式</strong><BaselineStyles /></div>
-          </div>
+          <section {...panel(1)}>
           <div className="pref-group">
             <div className="pref-row"><strong>数据目录</strong><button onClick={() => choose('move')}>迁移到空目录</button></div>
-            <p>{settings.root}</p>
+            <p className="pref-path" title={settings.root}><Icon id="archive" size={16}/><span>{settings.root}</span></p>
           </div>
           <div className="pref-group">
             <div className="pref-row">
@@ -190,7 +220,7 @@ export function Preferences(): ReactElement {
             </div>
             <p>只清理过期的自动备份。手动备份始终保留，外链仅保存路径。</p>
             <div className="pref-actions">
-              <button className="primary" onClick={() => run(() => backup())}>立即备份</button>
+              <button className="primary" onClick={() => run(() => backup())}><Icon id="download" size={15}/>立即备份</button>
               <button onClick={() => choose('backup')}>备份到其他目录</button>
             </div>
           </div>
@@ -206,9 +236,16 @@ export function Preferences(): ReactElement {
               </div>)}
             </details>}
           </div>
+          </section>
+          <section {...panel(0)}>
+          <div className="pref-group">
+            <strong>基线样式</strong>
+            <p>首次排期自动保存为原始基线。改期后，灰色部分标出原计划。</p>
+            <BaselineStyles preview />
+          </div>
           <div className="pref-group">
             <div className="pref-row">
-          <strong id="login-label">登录 Windows 时启动</strong>
+              <strong id="login-label">登录 Windows 时启动</strong>
               <button className="pref-switch" role="switch" aria-checked={settings.login} aria-labelledby="login-label"
                 disabled={!settings.loginAvailable} onClick={() => run(async () => {
                   const result = await request<{ login: boolean }>('login', { enabled: !settings.login })
@@ -216,15 +253,21 @@ export function Preferences(): ReactElement {
                 })}/>
             </div>
             <p>{settings.loginAvailable ? '启动后在系统托盘运行。' : '临时运行版本不支持登录启动。'}</p>
-            <div className="pref-row version">AXIS {settings.version}
+          </div>
+          <div className="pref-group">
+            <div className="pref-row version"><div className="pref-brand"><img src={symbol} alt="" width={31} height={31}/><strong>AXIS</strong><span>v{settings.version}</span></div>
               <button onClick={() => run(async () => setNotice(String((await request('update.check')).message)))}>检查更新</button>
-            <button onClick={() => run(async () => {
+            </div>
+          </div>
+          <div className="pref-group pref-row">
+            <p>关闭窗口后，AXIS 会留在系统托盘。</p>
+            <button className="pref-exit" onClick={() => run(async () => {
               const response = await request('app.exit')
               if (response.requested !== true) throw new Error('暂时无法退出，请稍后重试。')
             })}>完全退出</button>
-            </div>
           </div>
-        <Access key={settings.root}/>
+          </section>
+          <section {...panel(2)}><Access key={settings.root}/></section>
       </fieldset>}
       </div>
       {(busy || notice || error) && <div className="pref-result">

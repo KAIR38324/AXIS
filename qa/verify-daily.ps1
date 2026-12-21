@@ -58,6 +58,8 @@ try{
  Save-AxisFrame $window.Current.NativeWindowHandle 'month'
  Invoke-AxisButton '每日大纲'
  Invoke-AxisButton '设置'
+ $tab=Get-AxisControl '助手连接' 'TabItem'
+ $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
  Invoke-AxisButton '连接助手'
  Set-DailyTestValue (Get-AxisControl '客户端名称' 'Edit') 'Axis daily isolated test'
  foreach($scope in '全部及今后新建的项目','编辑任务与文档','个人日历','窗口定位'){
