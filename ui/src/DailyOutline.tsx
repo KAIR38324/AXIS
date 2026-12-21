@@ -261,20 +261,19 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
       throw new Error('清单有更新，请再试一次')
     }
     const rows = (result.groups as Group[])[0]?.rows || []
-    await run('outline.save', { date: s, project, rows: [...rows, ...encode([row])] })
+    await run('outline.save', { date: s, project, rows: [...rows, ...encode([row])], revision: result.revision })
   }
   function check(s: string, r: IndexedRow) {
-    if (s === sel) {
-      update((g) => {
-        const row = g[r.p]?.find((a) => a.id === r.id)
-        if (row) row.done = !row.done
-      })
-    } else if (r.link) {
-      act(() => run('daily.check', { date: s, id: r.link, checked: !r.done }))
-    } else {
-      const rows = encode(data.docs[s][r.p].map((a) => (a.id === r.id ? { ...a, done: !a.done } : a)))
-      act(() => run('outline.save', { date: s, project: projects[r.p].id, rows }))
-    }
+    // Month cells and the daily outline share one revision-checked queue.
+    update(
+      (groups) => {
+        const row = groups[r.p]?.find((item) => item.id === r.id)
+        if (!row) return false
+        row.done = !row.done
+      },
+      '',
+      s,
+    )
   }
   function remove(p: number, i: number) {
     const a = groups[p],
@@ -320,7 +319,17 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
           .reverse()
           .find((x) => x.depth === r.depth)
       if (dir > 0 && parent) parent.folded = false
-      for (const x of ar.slice(i, i + size)) x.depth += dir
+      if (dir < 0) {
+        // Promote the selected subtree after the parent's remaining children.
+        // Otherwise an untouched sibling would silently become its child.
+        let after = i + size
+        while (after < ar.length && ar[after].depth >= r.depth) after++
+        const moved = ar.splice(i, size)
+        for (const x of moved) x.depth--
+        ar.splice(after - size, 0, ...moved)
+      } else {
+        for (const x of ar.slice(i, i + size)) x.depth++
+      }
     })
     popup(null)
   }
@@ -503,7 +512,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
     }
     if (minutes) {
       row.actual = (row.actual || 0) + minutes
-      await run('outline.save', { date, project, rows })
+      await run('outline.save', { date, project, rows, revision: current.revision })
     }
     setNoteClock(null)
   }

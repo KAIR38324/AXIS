@@ -273,8 +273,8 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
       if (token === generation.current) setLoading(false)
     }
   }
-  function record(res: Data) {
-    if (typeof res.revision === 'number') version.current = res.revision
+  function record(res: Data, aligned = true) {
+    if (aligned && typeof res.revision === 'number') version.current = res.revision
     if (typeof res.opId === 'string') {
       past.current.push(res.opId)
       if (past.current.length > 64) past.current.shift()
@@ -288,20 +288,25 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
   }
   async function writeOne(edit: Edit) {
     const { slot, op, args, key: nonce } = edit
-    const send = () => call(op, { ...args, revision: version.current, key: nonce })
-    let res = await send()
+    const send = (revision: number) => call(op, { ...args, revision, key: nonce })
+    let res = await send(version.current)
+    let aligned = true
     if (res.code === 'CONFLICT' && op === 'outline.save') {
       // Never overwrite an outline edited by a second client. Only rebase a
       // write when the exact source group is unchanged.
       const latest = await request('outline.get', { date: args.date, project: args.project })
       const group = (latest.groups as Group[])[0]
-      if (queue.current.size > 1 || canonical(group?.rows ?? []) !== edit.base)
+      if (canonical(group?.rows ?? []) !== edit.base)
         throw new Error('这组笔记已被其他客户端修改。请先复制当前输入，再重新读取。')
-      version.current = Number(latest.revision)
-      res = await send()
+      // This read validates only this group. The rest of the visible
+      // document is still based on the earlier revision. Keep its fence
+      // until a complete reread, including for edits queued during retry.
+      aligned = false
+      remote.current = true
+      res = await send(Number(latest.revision))
     }
     if (res.code) throw new Error(String(res.message ?? '保存失败'))
-    record(res)
+    record(res, aligned)
     if (op === 'outline.save') {
       const base = canonical(args.rows as RawRow[])
       visible.current.raw.set(slot, base)
@@ -343,9 +348,12 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
     writing.current = work()
     return writing.current
   }
-  function update(f: (rows: Row[][], data: AgendaData) => boolean | void, batch = '') {
+  function update(
+    f: (rows: Row[][], data: AgendaData) => boolean | void,
+    batch = '',
+    date = route.current.selected,
+  ) {
     const old = visible.current
-    const date = route.current.selected
     if (!old.data.docs[date]) return
     const rows = structuredClone(old.data.docs[date])
     const snapshot = { ...old.data, docs: { ...old.data.docs, [date]: rows } }
@@ -392,7 +400,7 @@ export function useAgenda(initial: Sheet, selected: string, month: string) {
   }
   async function run(op: string, args: Data = {}, direction?: Direction) {
     await flush()
-    const result = await request(op, { ...args, revision: version.current })
+    const result = await request(op, { revision: version.current, ...args })
     if (direction) {
       version.current = Number(result.revision)
       const [from, to] = direction === 'undo' ? [past, future] : [future, past]
