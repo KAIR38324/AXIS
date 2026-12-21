@@ -241,13 +241,13 @@ fn version_scope() {
 }
 
 #[test]
-fn supplemental_member_does_not_hide_legacy_catalog() {
+fn automatic_member_does_not_hide_legacy_catalog() {
     let mut h = Lab::demo();
     h.call(
         "resize",
         json!({"id":"D4","start":"2026-12-09","end":"2026-12-09"}),
     );
-    assert_eq!(h.call("supplement", json!({"id":"D4"}))["added"], true);
+    assert_eq!(h.call("compare", json!({"id":"D4"}))["delta"], 0);
     let result = h.call("view.read", json!({"compare":true,"project":"A"}));
     assert_eq!(
         result["versions"]["A"][0]["base"], "B0",

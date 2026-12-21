@@ -96,7 +96,9 @@ fn project_stage_and_field() {
         json!([ids["D4"]])
     );
     assert!(ok(&mut h, "get", json!({"id":ids["DONE"]}))["actualEnd"].is_null());
-    assert!(ok(&mut h, "compare", json!({"id":ids["T2"]}))["baseline"].is_null());
+    let copy = ok(&mut h, "compare", json!({"id":ids["T2"]}));
+    assert_eq!(copy["baseline"]["end"], "2027-01-03");
+    assert_eq!(copy["delta"], 0);
     ok(&mut h, "undo", json!({"opId":x["opId"]}));
     assert_eq!(h.call("get", json!({"id":ids["P"]}))["code"], "NOT_FOUND");
     ok(&mut h, "redo", json!({"opId":x["opId"]}));

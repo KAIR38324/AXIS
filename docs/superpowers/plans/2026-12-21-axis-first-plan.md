@@ -4,7 +4,7 @@
 
 **Goal**　第一次排期即保存对照日期，后续改期只更新偏差。
 
-**Architecture**　Rust 写入事务检查变更前后的计划。原始版本按项目复用，自动新增项随历史事件回退。UI 和 MCP 共用比较逻辑。
+**Architecture**　Rust 写入事务检查变更前后的计划。原始版本按项目复用，撤销只回退任务状态并保留不可变的首排记录。UI 和 MCP 共用比较逻辑。
 
 **Tech Stack**　Rust、rusqlite、React、TypeScript、Playwright、MCP stdio。
 

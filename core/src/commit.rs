@@ -468,6 +468,8 @@ pub(crate) fn commit(
     };
     if matches!(req["op"].as_str(), Some("undo" | "redo")) {
         crate::history::validate(s, &change)?;
+    } else {
+        baseline::capture_first_dates(s, c, &change)?;
     }
     if purge {
         crate::outline::purge(s, &change["remove"])?;

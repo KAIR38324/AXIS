@@ -181,7 +181,11 @@ fn supplement_only_the_original() {
     assert_eq!(h.call("supplement", q.clone())["code"], "ALREADY_FROZEN");
     let request = json!({"id":id,"base":"B0","key":"late-entry"});
     let added = h.call("supplement", request.clone());
-    assert_eq!(added["added"], true);
+    assert_eq!(added["code"], "ALREADY_FROZEN");
+    assert_eq!(
+        h.call("compare", json!({"id":id}))["baseline"]["automatic"],
+        true
+    );
     h.call("shift", json!({"ids":[id],"days":3}));
     assert_eq!(h.call("supplement", request), added);
     assert_eq!(h.call("compare", json!({"id":id}))["delta"], 3);

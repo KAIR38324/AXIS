@@ -153,8 +153,11 @@ fn atomic_schedule() {
     assert_eq!(h.call("get", q.clone()), old);
     h.call("resize", args.clone());
     let base = json!({"id":id,"base":"B0"});
-    assert!(h.call("compare", base.clone())["baseline"].is_null());
-    assert_eq!(h.call("supplement", base.clone())["added"], true);
+    assert_eq!(
+        h.call("compare", base.clone())["baseline"]["end"],
+        "2026-12-28"
+    );
+    assert_eq!(h.call("supplement", base.clone())["code"], "ALREADY_FROZEN");
     h.call("unschedule", q);
     assert_eq!(
         h.call(

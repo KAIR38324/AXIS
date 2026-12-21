@@ -1,6 +1,7 @@
 use crate::{Context, Fault, Store};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 fn text(v: &Value) -> Result<&str, Fault> {
     v.as_str()
@@ -99,6 +100,10 @@ fn draft(base: &str, rows: Vec<Value>, result: Value) -> Value {
     json!({"before":[],"after":[],"base":base,"snapshots":rows,"result":result})
 }
 
+fn fresh_id(s: &Store) -> Result<String, Fault> {
+    Ok(s.db.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?)
+}
+
 fn freeze(s: &Store, a: &Value, first: bool) -> Result<Value, Fault> {
     let project = text(&a["project"])?;
     let p = s.get(project)?;
@@ -107,9 +112,7 @@ fn freeze(s: &Store, a: &Value, first: bool) -> Result<Value, Fault> {
     }
     let base: String = match a.get("base") {
         Some(v) => text(v)?.into(),
-        None => {
-            s.db.query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))?
-        }
+        None => fresh_id(s)?,
     };
     if owner(s, &base)?.is_some() || (first && original(s, project)?.is_some()) {
         return Err(frozen());
@@ -225,6 +228,68 @@ pub(crate) fn append(db: &Connection, c: &Context, draft: &mut Value) -> Result<
         row["origin"] = json!(c.origin);
         row["now"] = json!(c.now);
         insert.execute(params![base, row["id"].as_str(), row.to_string()])?;
+    }
+    Ok(())
+}
+
+fn dated(node: &Value) -> bool {
+    node["end"].is_string() || node["parentRange"][1].is_string()
+}
+
+// Called once per committed change (including batches), after explicit snapshots
+// are staged. Never infer a historical first date from an unrelated edit.
+pub(crate) fn capture_first_dates(s: &Store, c: &Context, change: &Value) -> Result<(), Fault> {
+    let after = change["after"].as_array().ok_or_else(Fault::storage)?;
+    if !after.iter().any(dated) {
+        return Ok(());
+    }
+    let before: BTreeMap<_, _> = change["before"]
+        .as_array()
+        .ok_or_else(Fault::storage)?
+        .iter()
+        .filter_map(|r| Some((r["id"].as_str()?, r)))
+        .collect();
+    let mut projects = BTreeMap::<&str, Vec<&Value>>::new();
+    for row in after {
+        if !matches!(row["kind"].as_str(), Some("task" | "milestone"))
+            || row["deleted"] == true
+            || !dated(row)
+            || before.get(text(&row["id"])?).is_some_and(|old| dated(old))
+        {
+            continue;
+        }
+        projects
+            .entry(text(&row["project"])?)
+            .or_default()
+            .push(row);
+    }
+    if projects.is_empty() {
+        return Ok(());
+    }
+    let mut exists =
+        s.db.prepare("SELECT EXISTS(SELECT 1 FROM snapshots WHERE baseline=? AND object_id=?)")?;
+    for (project, nodes) in projects {
+        let mut rows = Vec::new();
+        let base = match original(s, project)? {
+            Some(id) => id,
+            None => {
+                rows.push(json!({"id":"","project":project,"original":true,"automatic":true,"name":"原始基线"}));
+                fresh_id(s)?
+            }
+        };
+        for node in nodes {
+            let id = text(&node["id"])?;
+            if exists.query_row(params![base, id], |row| row.get::<_, bool>(0))? {
+                continue;
+            }
+            let mut item = plan(s, node, &json!({"range":node["parentRange"]}))?;
+            item["automatic"] = json!(true);
+            rows.push(item);
+        }
+        if !rows.is_empty() {
+            let mut entry = json!({"base":base,"snapshots":rows});
+            append(&s.db, c, &mut entry)?;
+        }
     }
     Ok(())
 }
