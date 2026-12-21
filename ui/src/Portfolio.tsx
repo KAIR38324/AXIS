@@ -12,6 +12,7 @@ import { Icon, Mark } from './Marks'
 import {ease,reduced} from './Interaction'
 import { Deviation } from './PlanBar'
 import { relationText, route, useDependencies } from './Dependencies'
+import {useTaskColumn} from './TaskColumn'
 import { defaultOpen, delta, progress, visibleRows, type Lane, type Task } from './TaskTree'
 
 export const columns = [
@@ -20,6 +21,7 @@ export const columns = [
 ]
 
 type Sheet = {
+  pending:boolean
   fields:Column[]; projects:Project[]; definitions:Field[]; buckets?:Bucket[]; layout:Layout
   inspect(id:string):void; links:boolean; revealLinks():void
   timeTools: React.RefObject<HTMLDivElement | null>; revision: number
@@ -38,7 +40,7 @@ function preferences(key: string) {
 }
 
 export function Portfolio({ view }: { view: Data }): ReactElement {
-  const { rows, groups, kind, label, preference, filtered, selected, fields, projects, definitions, buckets, layout, select,
+  const { rows, groups, kind, label, preference, filtered, pending, selected, fields, projects, definitions, buckets, layout, select,
     toggleColumns, focusTarget, consumeFocus, density, timeTools, revision } = view as Sheet
   const scroll = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState(() => preferences(preference))
@@ -65,14 +67,14 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const { lanes, offsets } = useMemo(() => {
     const open = new Set<string>()
     for (const row of [...groups, ...rows]) {
-      const compact = kind==='gantt' && groups.length>1 && row.kind==='stage'
+      const compact = !pending && kind==='gantt' && groups.length>1 && row.kind==='stage'
       if (filtered || (choices.get(row.id) ?? (!compact && defaultOpen(row)))) open.add(row.id)
     }
     const lanes = buckets?.length ? groupedRows(buckets,rows,projects,definitions,choices) : visibleRows({ rows, partitions: groups }, open)
     const offsets = [0]
     for (const lane of lanes) offsets.push(offsets.at(-1)! + (isGroup(lane) ? group : line))
     return { lanes, offsets }
-  }, [rows, groups, choices, filtered, line, group,buckets,projects,definitions,kind])
+  }, [rows, groups, choices, filtered, pending, line, group,buckets,projects,definitions,kind])
 
   function remember(next: Map<string, boolean>) {
     setChoices(next)
@@ -163,11 +165,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     })
   },[line,group,offsets,first,last,layout.sort])
 
-  const name = width < 550 ? 136 : width < 790 ? 150 : width < 980 ? 161 : width < 1120 ? 172 : 186
-  const other = fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
+  const gantt = kind === 'gantt'
+  const {name,folded,header}=useTaskColumn(width,gantt,toggleColumns)
+  const other = folded ? 0 : fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
   const all = layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
-  const gantt = kind === 'gantt'
   const start = useMemo(() => {
     const first=rows.reduce<string | undefined>((min, row) => {
       const day = row.start ?? row.end
@@ -270,7 +272,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         <button aria-expanded={row.expanded} onClick={()=>remember(new Map(choices).set(row.id,!row.expanded))}>
           <Icon id={row.expanded?'down':'right'} size={14}/>{row.name}</button><small>{row.count}</small>
       </div></div>
-    const fields = fieldCells(row)
+    const fields = folded ? null : fieldCells(row)
     const title = row?.name || row?.id
     const links = row && relationText(row)
     const structural = row && isGroup(row)
@@ -287,8 +289,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
       <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}>
         <div className="axis-name" role={row ? 'gridcell' : 'columnheader'}
-          style={{ width: name, paddingLeft: row ? (row.count && !filtered ? 5 : 30) + Math.min(4, row.level) * 12 : undefined }}>
-          {row ? <>
+          style={{ width: name, paddingLeft: row && !folded ? (row.count && !filtered ? 5 : 30) + Math.min(4, row.level) * 12 : undefined }}>
+          {!row ? header : folded ? <button className="task-dot" title={title} aria-label={title}
+            onClick={()=> (view as Sheet).inspect(row.id)}>
+            <Icon id={structural?'layers':milestone?'mile':progress(row)===100?'check':'run'} size={14}/>
+          </button> : <>
             {row.count > 0 && !filtered ?
               <button className="axis-fold" data-testid={'fold-' + row.id} aria-expanded={row.expanded}
                 aria-label={(row.expanded ? '折叠 ' : '展开 ') + title}
@@ -314,7 +319,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
             </button>
             {structural && <small>{row.workCount ?? row.count}</small>}
             {gantt && dependency.port(row,'row',grid)}
-          </> : <>任务名称<button aria-label="显示列" aria-haspopup="true" title="显示列" onClick={toggleColumns}><Icon id="columns" size={15} /></button></>}
+          </>}
         </div>
         {all && fields}
       </div>
@@ -350,6 +355,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         }}>{schedule.question.label}</button></div>
     </dialog>}
     <div ref={scroll} className={'axis-sheet ' + kind} data-connecting={!!dependency.draw || undefined} role="grid" aria-label={label}
+    data-folded-tasks={folded||undefined}
     data-schedule-busy={schedule.busy || undefined}
     onScroll={e => {
         updateWindow(e.currentTarget)
@@ -371,6 +377,6 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     <div data-testid="empty-row" className="empty-row" onDoubleClick={()=>create()}>
       <button aria-label="在空行新建" onClick={()=>create()}><Icon id="add" size={14}/>新建任务</button>
     </div>
-    {!lanes.length && <p className="empty">{filtered?'暂无匹配任务':'还没有任务'}</p>}
+      {!lanes.length && <p className="empty">{filtered?'暂无匹配任务':pending?'没有未完成的任务':'还没有任务'}</p>}
   </div></Multi.Provider></Scheduling.Provider>
 }

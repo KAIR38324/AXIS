@@ -20,6 +20,22 @@ export type Lane = Task & {
 export const isWorkItem = (row: Task) => row.kind === 'task' || row.kind === 'milestone'
 
 export const progress = (row: Task) => row.summary?.progress ?? row.progress ?? 0
+
+// Stages organize the matches but should not leave empty groups behind.
+export function unfinishedRows(rows:Task[]) {
+  const work = rows.filter(r=>r.kind==='task' ? !r.completed && progress(r)<100 :
+    r.kind==='milestone' && !r.actualEnd)
+  const byId = new Map(rows.map(r=>[r.id,r]))
+  const keep = new Set<string>()
+  for(const task of work) {
+    let row:Task|undefined=task
+    while(row && !keep.has(row.id)) {
+      keep.add(row.id)
+      row=row.parent?byId.get(row.parent):undefined
+    }
+  }
+  return rows.filter(r=>keep.has(r.id))
+}
 export const delta = (row: Task) => row.delta
 export const defaultOpen = (row: Task) => row.kind !== 'task' || (row.depth ?? 1) < 3
 

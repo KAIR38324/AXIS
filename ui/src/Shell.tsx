@@ -24,7 +24,7 @@ import { ViewMenu } from './ViewMenu'
 import {Find} from './Find'
 import {History} from './History'
 import { QuickCreate, type NewItem } from './Selection'
-import { delta, progress, isWorkItem, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
+import { delta, progress, isWorkItem, unfinishedRows, ProjectPicker, type Task, type Scope, type Project } from './TaskTree'
 
 const views = { gantt: '甘特图', table: '任务表格', milestones: '里程碑' }
 const icons = { gantt: 'chart', table: 'table', milestones: 'mile' } as const
@@ -230,6 +230,9 @@ export function Shell(): ReactElement {
   const [menu, setMenu] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(-1)
+  const [pendingOnly,setPendingOnly] = useState(false)
+  const overview = project==='*' && kind==='gantt'
+  const pending = overview && pendingOnly
   const [selected, select] = useState('')
   const [draft, create] = useState<NewItem>()
   function newItem(seed:NewItem={}) {
@@ -242,7 +245,7 @@ export function Shell(): ReactElement {
   }
   const shown = !focus && (mobile ? panel : !collapsed)
   const search = useRef<HTMLInputElement>(null)
-  const matches = rows.filter(r => !query || r.name?.toLowerCase().includes(query.trim().toLowerCase()))
+  const matches = (pending?unfinishedRows(rows):rows).filter(r => !query || r.name?.toLowerCase().includes(query.trim().toLowerCase()))
   const tasks = matches.filter(r => filters[filter]?.match(r) ?? true)
 
   function chooseProject(id: string) {
@@ -289,6 +292,7 @@ export function Shell(): ReactElement {
       return
     }
     chooseProject(typeof target.project === 'string' ? target.project : project)
+    if(id)setPendingOnly(false)
     setKind(target.view === 'table' || target.view === 'milestones' ? target.view : 'gantt')
     if (id || date) setTarget({id, date})
   }), [project])
@@ -359,6 +363,7 @@ export function Shell(): ReactElement {
   const preference = JSON.stringify(['axis-fold', kind, active?.id ?? '*', scope])
   const filtered = !!query || filter >= 0 || !!layout.group?.length || !!layout.sort?.length || !!layout.range || !!Object.keys(layout.where??{}).length
   function applyView(next:Layout){
+    setPendingOnly(false)
     const view:View=next.kind==='milestones'||next.kind==='table'?next.kind:'gantt'
     const nextScope=next.sets||next.projects?{sets:next.sets??[],projects:next.projects??[]}:undefined
     const key=JSON.stringify(['axis-fold',view,next.project??'*',nextScope])
@@ -482,6 +487,11 @@ export function Shell(): ReactElement {
           aria-expanded={menu === 'projects'} onClick={() => toggle('projects')}>
           <Icon id="filter"/><span>{scope ? '已选 ' + groups.length + ' 个项目' : '选择项目'}</span>
         </button>}
+        {overview && !!projects.length && <button className="pending-toggle" aria-label="仅看未完成"
+          aria-pressed={pending} title={pending?'显示全部任务':'仅看未完成'}
+          onClick={()=>{setPendingOnly(!pending);setMenu('');select('')}}>
+          <Icon id="run" size={16}/><span>仅看未完成</span>
+        </button>}
         {kind === 'gantt' ? <div className="time-tools" ref={timeTools} /> : <b title={period}>{period}</b>}
         {(query || filter >= 0) && <button onClick={() => { setQuery(''); setFilter(-1) }}>清除筛选<Icon id="close" size={13} /></button>}
         {versions && !!(active || groups.length) && <button className="base-toggle" aria-label="对比基线"
@@ -546,7 +556,7 @@ export function Shell(): ReactElement {
           <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
           <button className="demo-import" aria-label="导入示范项目" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'从参考样式开始'}</button></div>
         </section> :
-      <Table key={preference+epoch} view={{ rows: tasks, groups: filtered ? groups.filter(g => shownProjects.has(g.id)) : groups,
+      <Table key={preference+epoch} view={{ rows: tasks, pending, groups: filtered || pending ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
           revealLinks:()=>showLinks(true), consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">
