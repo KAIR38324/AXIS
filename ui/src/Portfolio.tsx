@@ -412,8 +412,9 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
               {links?<><span>{title}</span><span className="dep-summary">{links}</span></>:title}
             </button>
             {structural && <small>{row.workCount ?? row.count}</small>}
-            {gantt && <button className="row-visibility" aria-label="隐藏此条目" title="隐藏此条目 · 右键查看更多"
-              onClick={e=>{e.stopPropagation();hideItem(row.id,false)}}><Icon id="eyeOff" size={14}/></button>}
+            {gantt && <button className="row-visibility" aria-label={row.kind==='stage'?'隐藏阶段和子项':'隐藏此条目'}
+              title={row.kind==='stage'?'隐藏阶段和子项 · 右键查看更多':'隐藏此条目 · 右键查看更多'}
+              onClick={e=>{e.stopPropagation();hideItem(row.id,row.kind==='stage')}}><Icon id="eyeOff" size={14}/></button>}
             {gantt && dependency.port(row,'row',grid)}
           </>}
         </div>

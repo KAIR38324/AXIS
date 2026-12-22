@@ -27,7 +27,8 @@ export function VisibilityControls({value,change,overview,rows}:Props) {
   function toggle(id:string) {
     const next:Visibility={...value,hidden:hidden.filter(h=>h.id!==id),included:included.filter(i=>i!==id)}
     if(showing.has(id)){
-      if(!included.includes(id))next.hidden.push({id,branch:false})
+      const branch=lookup.get(id)?.kind==='stage'
+      if(branch||!included.includes(id))next.hidden.push({id,branch})
     }else if(lookup.has(id)){
       const projected=projectRows(tasks,groups,tasks,groups,next)
       if(![...projected.groups,...projected.tasks].some(r=>r.id===id)){
@@ -72,8 +73,10 @@ export function VisibilityControls({value,change,overview,rows}:Props) {
         const branch=hidden.find(h=>h.id===id)?.branch
         const on=showing.has(id)
         const parent=row && lookup.get(row.parent??row.project)
-        const hint=[row?titles[rowType(row)]:'',parent && parent.id!==id?parent.name:'',branch?'含子项':''].filter(Boolean).join(' · ')
-        return <button type="button" key={id} title={[name,hint].filter(Boolean).join(' · ')}
+        const blocked=!!row && row.kind!=='project' && visible.suppressed?.has(row.parent??row.project)
+        const scope=blocked?'请先显示上级':branch||(on&&row?.kind==='stage')?'含子项':''
+        const hint=[row?titles[rowType(row)]:'',parent && parent.id!==id?parent.name:'',scope].filter(Boolean).join(' · ')
+        return <button type="button" key={id} disabled={blocked} title={[name,hint].filter(Boolean).join(' · ')}
           aria-label={(on?'隐藏 ':'显示 ')+name} onClick={()=>toggle(id)}>
           <div>{name}{hint&&<small>{hint}</small>}</div><Icon id={on?'eye':'eyeOff'} size={16}/>
         </button>

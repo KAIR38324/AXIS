@@ -46,7 +46,7 @@ export function rowType(row:Task):RowType {
 
 // Resolve the presentation hierarchy separately. Edits, moves and links always use real IDs.
 export function projectRows(rows:Task[], groups:Task[], candidates:Task[], partitions:Task[], v:Visibility) {
-  if(!restricted(v))return {tasks:candidates,groups:partitions,parents:undefined}
+  if(!restricted(v))return {tasks:candidates,groups:partitions,parents:undefined,suppressed:undefined}
   const hidden=new Map(v.hidden.map(entry=>[entry.id,entry.branch]))
   const suppressed=new Set<string>()
   const subtree=new Set(v.isolate?[v.isolate]:[])
@@ -66,8 +66,9 @@ export function projectRows(rows:Task[], groups:Task[], candidates:Task[], parti
     }
     if(hidden.get(row.id)||suppressed.has(parent)||suppressed.has(row.project))suppressed.add(row.id)
     parents.set(row.id,visible.has(parent)?parent:parents.get(parent)??row.project)
-    if(allowed.has(row.id)&&!hidden.has(row.id)&&(exceptions.has(row.id)||
-        (!suppressed.has(row.id)&&!v.excluded.includes(rowType(row)))))visible.add(row.id)
+    // Explicit inclusions override type filters, never a hidden ancestor.
+    if(allowed.has(row.id)&&!hidden.has(row.id)&&!suppressed.has(row.id)&&
+        (exceptions.has(row.id)||!v.excluded.includes(rowType(row))))visible.add(row.id)
   }
-  return {tasks:candidates.filter(r=>visible.has(r.id)),groups:shown,parents}
+  return {tasks:candidates.filter(r=>visible.has(r.id)),groups:shown,parents,suppressed}
 }
