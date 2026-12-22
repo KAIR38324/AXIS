@@ -36,6 +36,16 @@ fn fail(e: Fault) -> Value {
 fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
+fn discovery_result(method: &str, auth: &Context) -> Option<Value> {
+    match method {
+        "initialize" => Some(
+            json!({"protocolVersion":"2025-06-18","serverInfo":{"name":"axis","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{}}}),
+        ),
+        "ping" => Some(json!({})),
+        "tools/list" => Some(json!({"tools":catalog::catalog(auth)})),
+        _ => None,
+    }
+}
 impl Service {
     pub fn open(home: &Path) -> Result<Self, Fault> {
         Ok(Self {
@@ -68,13 +78,6 @@ impl Service {
         }
         let p = &msg["params"];
         let result = match msg["method"].as_str().unwrap() {
-            "initialize" => {
-                json!({"protocolVersion":"2025-06-18","serverInfo":{"name":"axis","version":env!("CARGO_PKG_VERSION")},"capabilities":{"tools":{}}})
-            }
-            "ping" => json!({}),
-            "tools/list" => {
-                json!({"tools":catalog::catalog(auth.as_ref().unwrap())})
-            }
             "tools/call" => {
                 if !p["name"].is_string() || p.get("arguments").is_some_and(|v| !v.is_object()) {
                     return rpc_error(id, -32602, "Invalid params");
@@ -91,7 +94,10 @@ impl Service {
                     .unwrap_or_else(fail);
                 json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":data.get("code").is_some()})
             }
-            _ => return rpc_error(id, -32601, "Method not found"),
+            method => match discovery_result(method, auth.as_ref().unwrap()) {
+                Some(result) => result,
+                None => return rpc_error(id, -32601, "Method not found"),
+            },
         };
         json!({"jsonrpc":"2.0","id":id,"result":result})
     }

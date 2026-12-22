@@ -2,7 +2,7 @@
 
 [查看待办](https://github.com/KAIR38324/AXIS/issues) · [已完成的工作](https://github.com/KAIR38324/AXIS/issues?q=is%3Aissue%20is%3Aclosed) · [版本里程碑](https://github.com/KAIR38324/AXIS/milestones) · [下载 v0.1.0 · UI15](https://github.com/KAIR38324/AXIS/releases/tag/v0.1.0)
 
-截至 2026-12-22，Windows 私有体验版已交付。首轮整理共归档 15 项，另有 13 项开放，其中 3 项是候选需求，2 项按决定暂缓。后续版本尚未开工，未设发布日期。实时状态以各 Issue 为准。
+截至 2026-12-22，Windows 私有体验版已交付。首轮整理共归档 15 项，另有 13 项开放，其中 3 项是候选需求，2 项按决定暂缓。v0.1.1 已开始开发，未设发布日期。实时状态以各 Issue 为准。
 
 | 版本 | 目标 | 首次同步的进度 |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | [#16 在 Windows 桌面复验 UI15 的新增交互](https://github.com/KAIR38324/AXIS/issues/16) | 待验证 | 用 WebView2 复验整列拖动、每日阶段和抽屉退出。 |
 | [#17 避免覆盖升级后积累旧程序副本](https://github.com/KAIR38324/AXIS/issues/17) | 维护 | 确认回滚需要与回收时机，避免旧副本持续占用系统盘。 |
-| [#18 核对升级后的 MCP 重连与工具刷新](https://github.com/KAIR38324/AXIS/issues/18) | 待验证 | 比较保留旧连接和重新连接时的工具列表、授权和读写行为。 |
+| [#18 核对升级后的 MCP 重连与工具刷新](https://github.com/KAIR38324/AXIS/issues/18) | 待验证 | [自动重连](docs/evidence/mcp-coverage.md) 已通过隔离桌面测试，仍需验证助手跨版本升级后的工具刷新。 |
 | [#19 整理尚未纳入版本库的验收脚本](https://github.com/KAIR38324/AXIS/issues/19) | 维护 | 逐项核对本地验收示例与六个脚本，区分待保留内容和临时文件。 |
 
 ### v0.2.0 · 个人跨项目排期

@@ -74,6 +74,51 @@ fn local_pipe_roundtrip() {
             }
         });
 }
+#[test]
+fn reconnect_during_startup() {
+    let config = LocalConfig(uuid::Uuid::new_v4());
+    let host = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(90));
+        serve(config, Arc::new(|_, msg| msg)).unwrap()
+    });
+    let msg = json!({"jsonrpc":"2.0","id":1,"method":"tools/call"});
+    let reply = Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(exchange(config, "test", msg.clone()));
+    let _listener = host.join().unwrap();
+    assert_eq!(reply.unwrap(), msg);
+}
+
+#[test]
+fn interrupted_write_is_never_replayed_on_restart() {
+    let config = LocalConfig(uuid::Uuid::new_v4());
+    let rt = Builder::new_current_thread().enable_all().build().unwrap();
+    rt.block_on(async {
+        let mut server = ServerOptions::new()
+            .first_pipe_instance(true)
+            .reject_remote_clients(true)
+            .create(path(config))
+            .unwrap();
+        let request = json!({"id":10,"method":"tools/call"});
+        let first = tokio::spawn(exchange(config, "stub", request));
+        server.connect().await.unwrap();
+        let n = server.read_u32().await.unwrap();
+        let mut body = vec![0; n as usize];
+        server.read_exact(&mut body).await.unwrap();
+        drop(server);
+        assert!(first.await.unwrap().is_err());
+    });
+    let _next = serve(config, Arc::new(|_, msg| msg)).unwrap();
+    let second = json!({"id":11,"method":"tools/call"});
+    assert_eq!(
+        rt.block_on(exchange(config, "stub", second.clone()))
+            .unwrap(),
+        second
+    );
+}
+
 pub fn serve(config: LocalConfig, dispatch: Dispatch) -> Result<Listener, Fault> {
     let rt = Builder::new_current_thread()
         .enable_all()
@@ -148,11 +193,51 @@ fn same_image(pipe: &impl AsRawHandle) -> io::Result<bool> {
     let peer = std::ffi::OsString::from_wide(&buffer[..n as usize]);
     Ok(std::fs::canonicalize(peer)? == std::env::current_exe()?.canonicalize()?)
 }
+fn offline(config: LocalConfig, token: &str, msg: &Value) -> Value {
+    let id = &msg["id"];
+    let Some(method) = msg["method"].as_str() else {
+        return super::rpc_error(id, -32600, "Invalid Request");
+    };
+    if msg["jsonrpc"] != "2.0" || !(id.is_null() || id.is_string() || id.is_number()) {
+        return super::rpc_error(id, -32600, "Invalid Request");
+    }
+    if id.is_null() {
+        return Value::Null;
+    }
+    let unavailable = || super::rpc_error(id, -32000, "AXIS 桌面端未连接，请打开 AXIS 后重试");
+    if !matches!(method, "initialize" | "ping" | "tools/list") {
+        return unavailable();
+    }
+    let Some(base) = std::env::var_os("LOCALAPPDATA") else {
+        return unavailable();
+    };
+    let home = std::path::PathBuf::from(base).join("AXIS").join("control");
+    match super::Grants::discovery(&home, config.0, token) {
+        Ok(ctx) => match super::discovery_result(method, &ctx) {
+            Some(result) => json!({"jsonrpc":"2.0","id":id,"result":result}),
+            None => unavailable(),
+        },
+        Err(e) if e.code == "UNAUTHORIZED" => super::rpc_error(id, -32001, "Unauthorized"),
+        Err(_) => unavailable(),
+    }
+}
+
 pub async fn exchange(config: LocalConfig, token: &str, msg: Value) -> io::Result<Value> {
     let address = path(config);
+    // Retry only before sending bytes. Once dispatch is possible, never replay a write.
+    let mut delays = [40, 80, 160, 320, 640].into_iter();
     let mut pipe = loop {
         match ClientOptions::new().open(&address) {
             Ok(p) => break p,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                if msg["method"] != "tools/call" {
+                    return Ok(offline(config, token, &msg));
+                }
+                let Some(delay) = delays.next() else {
+                    return Ok(offline(config, token, &msg));
+                };
+                sleep(Duration::from_millis(delay)).await;
+            }
             Err(e) if e.raw_os_error() == Some(231) => sleep(Duration::from_millis(10)).await,
             Err(e) => return Err(e),
         }
@@ -172,7 +257,8 @@ pub async fn exchange(config: LocalConfig, token: &str, msg: Value) -> io::Resul
     }
     let mut buf = vec![0; n];
     pipe.read_exact(&mut buf).await?;
-    pipe.write_u8(1).await?;
+    // The full response has arrived even if the host exits before the acknowledgement.
+    let _ = pipe.write_u8(1).await;
     Ok(serde_json::from_slice(&buf)?)
 }
 pub fn stdio() -> io::Result<()> {
@@ -196,9 +282,26 @@ pub fn stdio() -> io::Result<()> {
         }
         let reply = match serde_json::from_slice::<Value>(&line) {
             Err(_) => super::rpc_error(&json!(null), -32700, "Parse error"),
-            Ok(msg) => rt.block_on(async {
-                timeout(Duration::from_secs(90), exchange(config, &token, msg)).await
-            })??,
+            Ok(msg) => {
+                let id = msg["id"].clone();
+                let result = rt.block_on(async {
+                    timeout(Duration::from_secs(90), exchange(config, &token, msg)).await
+                });
+                match result {
+                    Ok(Ok(reply)) => reply,
+                    _ if id.is_null() => Value::Null,
+                    Ok(Err(e)) if e.kind() == io::ErrorKind::PermissionDenied => super::rpc_error(
+                        &id,
+                        -32000,
+                        "AXIS 通道身份校验失败，请确认桌面端与 MCP 使用同一安装路径",
+                    ),
+                    _ => super::rpc_error(
+                        &id,
+                        -32000,
+                        "AXIS 连接中断或超时，操作结果未知，请先核对再重试",
+                    ),
+                }
+            }
         };
         if !reply.is_null() {
             writeln!(out, "{reply}")?;

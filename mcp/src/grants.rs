@@ -112,6 +112,37 @@ impl Grants {
         Ok(json!({"client":name,"token":token,"channel":self.channel.to_string()}))
     }
     pub fn authorize(&self, token: &str, scope: &str, local: &Context) -> Result<Context, Fault> {
+        self.authorize_bound(token, scope, &local.workspace, &local.now)
+    }
+
+    // Only for protocol discovery while the desktop is absent. This context must
+    // never authorize workspace operations. The live host checks its own workspace.
+    #[cfg(windows)]
+    pub(super) fn discovery(home: &Path, channel: Uuid, token: &str) -> Result<Context, Fault> {
+        let db = Connection::open_with_flags(
+            home.join("access.sqlite"),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?;
+        db.busy_timeout(std::time::Duration::from_millis(250))?;
+        let workspace: String = db
+            .query_row(
+                "SELECT workspace FROM grants WHERE hash=? AND EXISTS
+             (SELECT 1 FROM transport WHERE id=1 AND channel=?)",
+                params![fingerprint(token), channel.to_string()],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or_else(denied)?;
+        Self { db, channel }.authorize_bound(token, "read", &workspace, "")
+    }
+
+    fn authorize_bound(
+        &self,
+        token: &str,
+        scope: &str,
+        workspace: &str,
+        now: &str,
+    ) -> Result<Context, Fault> {
         if token.len() != 64 {
             return Err(denied());
         }
@@ -119,7 +150,7 @@ impl Grants {
             .db
             .query_row(
                 "SELECT principal,projects,scopes FROM grants WHERE hash=? AND workspace=?",
-                params![fingerprint(token), local.workspace],
+                params![fingerprint(token), workspace],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()?
@@ -131,13 +162,8 @@ impl Grants {
         Ok(Context {
             actor,
             origin: "mcp".into(),
-            workspace: local
-                .workspace
-                .rsplit('|')
-                .next()
-                .unwrap_or_default()
-                .to_owned(),
-            now: local.now.clone(),
+            workspace: workspace.rsplit('|').next().unwrap_or_default().to_owned(),
+            now: now.to_owned(),
             scopes,
             projects: list(&serde_json::from_str(&projects).map_err(|_| denied())?)?,
         })
