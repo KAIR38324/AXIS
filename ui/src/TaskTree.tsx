@@ -11,7 +11,7 @@ export type Task = Data & {
   dependencies?: string[]
   predecessors?: {id:string;name:string}[]
   successors?: {id:string;name:string}[]
-  summary?: { range?: [string, string]; progress: number | null; hasTaskChildren?: boolean }
+  summary?: { range?: [string, string]; progress: number | null; hasTaskChildren?: boolean; hasChildren?: boolean }
 }
 export type Lane = Task & {
   workCount?: number
@@ -41,10 +41,11 @@ export const defaultOpen = (row: Task) => row.kind !== 'task' || (row.depth ?? 1
 
 // F2 supplies depth-first order. All hidden descendants share their nearest
 // visible ancestor, so a collapsed subtree costs one pass even at great depth.
-export function visibleRows(view: Data, open: Set<string>): Lane[] {
+export function visibleRows(view: Data, open: Set<string>, displayParents?:Map<string,string>, order?:Project[]): Lane[] {
   const rows = view.rows as Task[]
   const groups = view.partitions as Task[] ?? []
   const buckets = new Map<string, Task[]>()
+  if(displayParents)for(const project of order??[])buckets.set(project.id,[])
   for (const group of groups) buckets.set(group.id, [group])
   const flat: Task[] = []
   for (const row of rows) (buckets.get(row.project) ?? flat).push(row)
@@ -54,13 +55,13 @@ export function visibleRows(view: Data, open: Set<string>): Lane[] {
   const totals = new Map<string,number>()
   for (let i=rows.length-1; i>=0; i--) {
     const row=rows[i]
-    const parent=row.parent ?? row.project
+    const parent=displayParents?.get(row.id) ?? row.parent ?? row.project
     totals.set(parent,(totals.get(parent) ?? 0)+(totals.get(row.id) ?? 0)+Number(isWorkItem(row)))
   }
   const owners = new Map<string, Lane>()
   function append(row: Task) {
     // Milestone-only views omit task and stage parents.
-    const parentId = row.parent && owners.has(row.parent) ? row.parent : row.project
+    const parentId = displayParents?.get(row.id) ?? (row.parent && owners.has(row.parent) ? row.parent : row.project)
     const parent = owners.get(parentId)
     if (parent) {
       if (parent.id === parentId) parent.count++

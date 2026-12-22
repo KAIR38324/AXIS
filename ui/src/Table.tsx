@@ -8,6 +8,8 @@ import {Mark} from './Marks'
 export type Column={field:string;name:string;width:number;visible:boolean;type?:string;index?:number}
 export type Bucket={field:string;key:string;ids:string[];groups:Bucket[]}
 export type Layout={
+  visibility?:import('./visibility').Visibility
+  pendingOnly?:boolean
   id?:string;name?:string;kind?:string;project?:string;projects?:string[];sets?:string[]
   columns?:Column[];group?:string[];sort?:{field:string;desc:boolean}[];where?:Data;range?:string
   color?:{field:string;colors?:Record<string,string>};density?:string;scale?:string;collapsed?:string[];expanded?:string[]
@@ -55,7 +57,7 @@ export function cell(row:Task,c:Column,projects:Project[],rows:Task[]){
   const text=label(val?.value??raw)+(c.type==='percent'&&raw!=null?'%':'')
   return <span title={text}>{text}</span>
 }
-export function groupedRows(groups:Bucket[],rows:Task[],projects:Project[],defs:Field[],open:Map<string,boolean>){
+export function groupedRows(groups:Bucket[],rows:Task[],projects:Project[],defs:Field[],open:Map<string,boolean>,source=rows){
   const lanes:Lane[]=[]
   const lookup=new Map(rows.map(r=>[r.id,r]))
   function append(b:Bucket,parent:string,level:number){
@@ -63,7 +65,7 @@ export function groupedRows(groups:Bucket[],rows:Task[],projects:Project[],defs:
     if(!matches.length)return
     const field=defs.find(f=>f.id===b.field)
     const key=JSON.stringify([parent,b.field,b.key])
-    const value=b.field==='project'?projects.find(p=>p.id===b.key)?.name:b.field==='stage'?lookup.get(b.key)?.name:
+    const value=b.field==='project'?projects.find(p=>p.id===b.key)?.name:b.field==='stage'?source.find(r=>r.id===b.key)?.name:
       field?.options?.find(o=>o.id===b.key)?.name??priority[b.key]??status[b.key]
     const name=(field?.name??extra[b.field]??(b.field==='owner'?'负责人':b.field))+' · '+(value??b.key??'未设置')
     const expanded=open.get(key)??true

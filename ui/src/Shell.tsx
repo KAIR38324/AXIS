@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
+import {everything, normalize, projectRows, restricted, useVisibility, type Visibility} from './visibility'
+import {HideMenu, VisibilityControls, type HideTarget} from './VisibilityControls'
 import { call, subscribe, onNavigate, type Args } from './bridge'
 import { Icon, Mark, marks } from './Marks'
 import {menuMotion,notifySaved,useInteraction} from './Interaction'
@@ -235,6 +237,21 @@ export function Shell(): ReactElement {
   const [pendingOnly,setPendingOnly] = useState(false)
   const overview = project==='*' && kind==='gantt'
   const pending = overview && pendingOnly
+  const visibility=useVisibility(project)
+  const visibilityValue=kind==='gantt'?visibility.current:everything
+  const adjusted=restricted(visibilityValue)
+  const [hideTarget,setHideTarget]=useState<HideTarget>()
+  const closeHide=useCallback(()=>setHideTarget(undefined),[])
+  function changeVisibility(next:Visibility){
+    visibility.change(next)
+    select('')
+    closeHide()
+  }
+  function hideItem(id:string,branch:boolean){
+    changeVisibility({...visibilityValue,isolate:id===visibilityValue.isolate?undefined:visibilityValue.isolate,
+      included:visibilityValue.included?.filter(item=>item!==id),
+      hidden:[...visibilityValue.hidden.filter(h=>h.id!==id),{id,branch}]})
+  }
   const [selected, select] = useState('')
   const [draft, create] = useState<NewItem>()
   function newItem(seed:NewItem={}) {
@@ -248,7 +265,11 @@ export function Shell(): ReactElement {
   const shown = !focus && (mobile ? panel : !collapsed)
   const search = useRef<HTMLInputElement>(null)
   const matches = (pending?unfinishedRows(rows):rows).filter(r => !query || r.name?.toLowerCase().includes(query.trim().toLowerCase()))
-  const tasks = matches.filter(r => filters[filter]?.match(r) ?? true)
+  const candidates = matches.filter(r => filters[filter]?.match(r) ?? true)
+  const shownProjects = new Set(candidates.map(t => t.project))
+  const filtered = !!query || filter >= 0 || !!layout.group?.length || !!layout.sort?.length || !!layout.range || !!Object.keys(layout.where??{}).length
+  const {tasks,groups:displayGroups,parents}=projectRows(rows,groups,candidates,filtered || pending ?
+    groups.filter(g=>shownProjects.has(g.id)):groups,visibilityValue)
 
   function chooseProject(id: string) {
     setLayout({})
@@ -363,10 +384,10 @@ export function Shell(): ReactElement {
   const period = dates.length ? [...new Set([month(dates[0]), month(dates.at(-1)!)])].join(' – ') : '全部日期'
 
   const preference = JSON.stringify(['axis-fold', kind, active?.id ?? '*', scope])
-  const filtered = !!query || filter >= 0 || !!layout.group?.length || !!layout.sort?.length || !!layout.range || !!Object.keys(layout.where??{}).length
   function applyView(next:Layout){
-    setPendingOnly(false)
+    setPendingOnly(!!next.pendingOnly)
     const view:View=next.kind==='milestones'||next.kind==='table'?next.kind:'gantt'
+    if(view==='gantt')visibility.change(normalize(next.visibility),next.project??'*')
     const nextScope=next.sets||next.projects?{sets:next.sets??[],projects:next.projects??[]}:undefined
     const key=JSON.stringify(['axis-fold',view,next.project??'*',nextScope])
     try{localStorage.setItem(key,JSON.stringify([...(next.collapsed??[]).map(id=>[id,false]),...(next.expanded??[]).map(id=>[id,true])]))}catch{/* temporary view */}
@@ -376,7 +397,6 @@ export function Shell(): ReactElement {
     setDensity(next.density==='compact'?0:next.density==='large'?2:1)
     configure(false);refreshView(n=>n+1)
   }
-  const shownProjects = new Set(tasks.map(t => t.project))
   if(!home && personal && opening?.sheet)return <Appearance.Provider value={comparison}>
     <DailyOutline project={dayProject} key={routeSeq} initial={opening.sheet} startMonth={monthView} open={inspect} home={openStart}
       goProject={id=>enterProject(id||active?.id||'*')}/>
@@ -500,6 +520,13 @@ export function Shell(): ReactElement {
           title="对比基线" aria-haspopup="true" aria-expanded={menu === 'baseline'} onClick={() => toggle('baseline')}>
           <Icon id="layers" /><span>{comparison.hidden ? '隐藏基线' : baseLabel}</span>
         </button>}
+        {visibilityValue.isolate&&<button className="visibility-exit" aria-label="退出单独显示" title="退出单独显示"
+          onClick={()=>changeVisibility({...visibilityValue,isolate:undefined})}>
+          <span>退出单独显示</span><Icon id="close" size={14}/>
+        </button>}
+        {kind==='gantt' && !!projects.length && <button className="visibility-toggle" onClick={()=>toggle('visibility')}
+          aria-haspopup="true" aria-label="显示内容" aria-expanded={menu==='visibility'} aria-pressed={adjusted}
+          title={adjusted?'显示内容 · 已隐藏部分条目':'显示内容'}><Icon id="eye"/></button>}
         <button onClick={() => toggle('columns')} aria-haspopup="true" aria-label="属性" title="属性" aria-expanded={menu === 'columns'}>
           <Icon id="table" /><span>属性</span>
         </button>
@@ -507,7 +534,9 @@ export function Shell(): ReactElement {
           <Icon id="sliders" />
         </button>
         <button aria-label="视图设置" title={layout.name??'视图设置'} onClick={()=>configure(true)}><Icon id="settings" /></button>
-        {menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
+        {menu==='visibility'? <div className="axis-menu visibility-panel" ref={menuMotion}>
+          <VisibilityControls value={visibilityValue} change={changeVisibility} overview={overview} rows={[...groups,...rows]}/>
+        </div> : menu === 'baseline' ? versions && <Baselines project={active?.id ?? '*'} groups={groups}
           rows={rows} versions={versions} revision={revision} selected={selected} /> : menu === 'projects' ? <ProjectPicker projects={projects} sets={sets} scope={scope}
           apply={next => { chooseProject('*'); setScope(next) }} /> : menu && menu!=='switch' && menu!=='create' && <div className="axis-menu" ref={menuMotion}>
           {menu==='density' && <button aria-pressed={links} onClick={()=>{showLinks(!links);setMenu('')}}>
@@ -538,8 +567,11 @@ export function Shell(): ReactElement {
       {details && <Details id={details} close={()=>inspect('')} projects={projects} bases={comparison.bases}/>}
       {library==='history'?<History close={()=>browse('')}/>:library&&<Find initial={library} projects={projects}
         close={id=>{browse('');if(id&&!personal&&tasks.some(t=>t.id===id)){setTarget({id});select(id)}}}/>}
-      {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected}
+      {hideTarget && <HideMenu target={hideTarget} hide={hideItem} close={closeHide}
+        isolate={()=>changeVisibility({...visibilityValue,isolate:hideTarget.row.id})}/>}
+      {config&&<ViewMenu projects={projects} sets={sets} definitions={definitions} selected={selected} rows={[...groups,...rows]}
         layout={{...layout,kind,columns:fields,project:active?.id,projects:scope?.projects,sets:scope?.sets,query,filter,links,
+          visibility:kind==='gantt'?visibilityValue:undefined,pendingOnly:pending,
           density:['compact','standard','large'][density],bases:comparison.bases}} preference={preference} apply={applyView} close={()=>configure(false)}/>}
       {demoError && <div className="schedule-error" role="alert">{demoError}<button onClick={()=>setDemoError('')}>关闭</button></div>}
       {personal ? (opening?.error?<p role="alert">{opening.error}<button onClick={openStart}>返回开始页</button></p>:<LoadingRows/>) :
@@ -558,13 +590,14 @@ export function Shell(): ReactElement {
           <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
           <button className="demo-import" aria-label="导入示范项目" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'从参考样式开始'}</button></div>
         </section> :
-      <Table key={preference+epoch} view={{ rows: tasks, pending, moveProject, groups: filtered || pending ? groups.filter(g => shownProjects.has(g.id)) : groups,
+      <Table key={preference+epoch} view={{ rows: tasks, pending, moveProject, groups: displayGroups,
+          parents, sourceRows:rows, hideItem, visibility:visibilityValue, openHide:setHideTarget, restore:()=>changeVisibility(everything),
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
           revealLinks:()=>showLinks(true), consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">
-        {revision !== undefined && <span>{tasks.filter(isWorkItem).length} 项任务</span>}
+        {revision !== undefined && <span>{adjusted?tasks.length+displayGroups.length+' 个条目':tasks.filter(isWorkItem).length+' 项任务'}</span>}
         {kind === 'gantt' && <BaselineLegend label={baseLabel} />}
-        <span><i className="diamond" />里程碑</span>
+        {!visibilityValue.excluded.includes('milestone')&&<span><i className="diamond" />里程碑</span>}
         <button disabled={!tasks.length} onClick={locate} title="聚焦"><Icon id="focus" size={15} />聚焦</button>
         <button onClick={() => setFocus(!focus)} title="专注模式 (F)" aria-label="专注模式" aria-pressed={focus}><Icon id="expand" size={15} /></button>
       </footer>}

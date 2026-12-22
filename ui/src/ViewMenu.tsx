@@ -1,19 +1,22 @@
 import {useEffect,useState,type ReactElement} from 'react'
 import {request,SheetDialog} from './Calendar'
 import type {Data} from './bridge'
-import type {Project} from './TaskTree'
+import type {Project,Task} from './TaskTree'
 import {extra,status,priority,type Layout} from './Table'
 import type {Field} from './Properties'
 import {Icon,Mark} from './Marks'
 
+import {VisibilityControls} from './VisibilityControls'
+import {normalize} from './visibility'
 type Template={id:string;name:string;kind:string}
-type Props={layout:Layout;projects:Project[];sets:Project[];definitions:Field[];preference:string;selected:string;close:()=>void;apply:(v:Layout)=>void}
+type Props={layout:Layout;rows:Task[];projects:Project[];sets:Project[];definitions:Field[];preference:string;selected:string;close:()=>void;apply:(v:Layout)=>void}
 const tones:Record<string,string>={high:'#d57142',medium:'#6961df',low:'#159a8d',todo:'#7e8aad',doing:'#5d58e8',paused:'#d28a2f',done:'#0b9b85'}
 export function ViewMenu(props?:Props):ReactElement{
   if(!props)return <span>视图设置</span>
   return <Configure {...props}/>
 }
-function Configure({layout,projects,sets,definitions,preference,apply,close}:Props){
+function Configure({layout,rows,projects,sets,definitions,preference,apply,close}:Props){
+  const [visibility,setVisibility]=useState(()=>normalize(layout.visibility))
   const [name,title]=useState(layout.name??'')
   const [saved,show]=useState<Layout[]>([])
   const [templates,load]=useState<Template[]>([])
@@ -58,6 +61,7 @@ function Configure({layout,projects,sets,definitions,preference,apply,close}:Pro
     try{folds=JSON.parse(localStorage.getItem(preference)??'[]')}catch{/* no stored folds */}
     const scale=document.querySelector('.scale-buttons [aria-pressed=true]')?.textContent??layout.scale
     return {...layout,name:name.trim()||undefined,columns,frozen,scale,
+      visibility:layout.kind==='gantt'?visibility:undefined,
       collapsed:folds.filter(f=>!f[1]).map(f=>f[0]),expanded:folds.filter(f=>f[1]).map(f=>f[0]),
       group:first?[...new Set([first,second].filter(Boolean))]:[],sort:sort?[{field:sort,desc}]:[],
       where:field&&wanted?{[field]:value}:{},range:range||undefined,color:{field:color,colors:palette}}
@@ -81,6 +85,9 @@ function Configure({layout,projects,sets,definitions,preference,apply,close}:Pro
         <button onClick={()=>void run(async()=>{await request('view.delete',{id:v.id});await refresh()})}>删除</button>
       </div>)}
       <label>视图名称<input placeholder="例如 交付节点" value={name} onChange={e=>title(e.target.value)}/></label>
+      {layout.kind==='gantt' && <details><summary>显示内容</summary>
+        <VisibilityControls value={visibility} change={setVisibility} overview={!layout.project} rows={rows}/>
+      </details>}
       <div className="layout-fields">
         <label>第一分组<select value={first} onChange={e=>{group(e.target.value);sub('')}}><option value="">按原层级</option>{available}</select></label>
         <label>第二分组<select disabled={!first} value={second} onChange={e=>sub(e.target.value)}><option value="">无</option>{available}</select></label>

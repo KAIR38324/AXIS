@@ -21,6 +21,10 @@ export const columns = [
 ]
 
 type Sheet = {
+  sourceRows:Task[]; parents?:Map<string,string>; restore():void
+  visibility:import('./visibility').Visibility
+  openHide(target:import('./VisibilityControls').HideTarget):void
+  hideItem(id:string,branch:boolean):void
   moveProject(id:string,target:string,after:boolean):void
   pending:boolean
   fields:Column[]; projects:Project[]; definitions:Field[]; buckets?:Bucket[]; layout:Layout
@@ -42,9 +46,13 @@ function preferences(key: string) {
 
 export function Portfolio({ view }: { view: Data }): ReactElement {
   const { rows, groups, kind, label, preference, filtered, pending, selected, fields, projects, definitions, buckets, layout, select,
-    toggleColumns, focusTarget, consumeFocus, density, timeTools, revision } = view as Sheet
+    toggleColumns, focusTarget, consumeFocus, density, timeTools, revision, parents,sourceRows,hideItem,openHide,restore,visibility } = view as Sheet
+  const isolated=visibility.isolate
+  const expandTypes=!!visibility.excluded.length
   const scroll = useRef<HTMLDivElement>(null)
   const [choices, setChoices] = useState(() => preferences(preference))
+  const [foldedFocus,foldFocus]=useState(false)
+  useLayoutEffect(()=>foldFocus(false),[isolated])
   const [popup, setPopup] = useState('')
   const [target, setTarget] = useState('')
   const requestedDate = useRef<string | undefined>(undefined)
@@ -68,14 +76,14 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   const { lanes, offsets } = useMemo(() => {
     const open = new Set<string>()
     for (const row of [...groups, ...rows]) {
-      const compact = !pending && kind==='gantt' && groups.length>1 && row.kind==='stage'
-      if (filtered || (choices.get(row.id) ?? (!compact && defaultOpen(row)))) open.add(row.id)
+      const compact = !expandTypes && !isolated && !pending && kind==='gantt' && groups.length>1 && row.kind==='stage'
+      if (filtered || (row.id===isolated ? !foldedFocus : choices.get(row.id) ?? (!compact && defaultOpen(row)))) open.add(row.id)
     }
-    const lanes = buckets?.length ? groupedRows(buckets,rows,projects,definitions,choices) : visibleRows({ rows, partitions: groups }, open)
+    const lanes = buckets?.length ? groupedRows(buckets,rows,projects,definitions,choices,sourceRows) : visibleRows({ rows, partitions: groups }, open,parents,projects)
     const offsets = [0]
     for (const lane of lanes) offsets.push(offsets.at(-1)! + (isGroup(lane) ? group : line))
     return { lanes, offsets }
-  }, [rows, groups, choices, filtered, pending, line, group,buckets,projects,definitions,kind])
+  }, [rows, groups, choices, filtered, pending, line, group,buckets,projects,definitions,kind,parents,sourceRows,isolated,foldedFocus,expandTypes])
 
   function remember(next: Map<string, boolean>) {
     setChoices(next)
@@ -87,7 +95,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     if (!current) return
     const next = new Map(choices)
     while (current.kind !== 'project') {
-      const parent: Task | undefined = index.get(current.parent ?? current.project) ?? index.get(current.project)
+      const parent: Task | undefined = index.get(parents?.get(current.id) ?? current.parent ?? current.project) ?? index.get(current.project)
       if (!parent) break
       next.set(parent.id, true)
       current = parent
@@ -231,7 +239,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
         {row.summary?.progress == null ? '—' : <><i><i style={{ width: progress(row) + '%' }} /></i>{progress(row)}%</>}
     </div> : fields.map(c => c.visible &&
       <div key={c.field} role={row ? 'gridcell' : 'columnheader'} style={{ width: c.width }} title={c.name}>
-        {values && row ? c.index==null?cell(row,c,projects,rows):values[c.index] ?? '—' : c.name}</div>)}
+        {values && row ? c.index==null?cell(row,c,projects,sourceRows):values[c.index] ?? '—' : c.name}</div>)}
     </div>
     if (!split) return cells
     return <div className="axis-field-window" style={{ left: name, width: fieldWidth }}
@@ -346,6 +354,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const percent = row?.summary?.progress ?? row?.progress
     return <div role="row" key={row?String(row.groupKey??'')+row.id:'head'} data-task={row?.id} data-phase={row?.phase}
       {...(row && hierarchy.handles(row))}
+      onContextMenu={gantt && row ? e=>{
+        e.preventDefault()
+        openHide({row,x:e.clientX,y:e.clientY})
+      }:undefined}
       data-kind={row?.kind} data-summary={all && gantt && structural || undefined}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       data-link-target={row && dependency.draw?.target===row.id || undefined}
@@ -366,7 +378,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                 onClick={e => {
                   e.stopPropagation()
                   setPopup('')
-                  remember(new Map(choices).set(row.id, !row.expanded))
+                  if(row.id===isolated)foldFocus(row.expanded)
+                  else remember(new Map(choices).set(row.id, !row.expanded))
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
             <button className="row-select" data-testid={'select-'+row.id} aria-label={'选择 '+title}
               aria-pressed={multi.ids.includes(row.id)} onClick={e=>multi.pick(row.id,e)}>
@@ -381,6 +394,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
               {links?<><span>{title}</span><span className="dep-summary">{links}</span></>:title}
             </button>
             {structural && <small>{row.workCount ?? row.count}</small>}
+            {gantt && <button className="row-visibility" aria-label="隐藏此条目" title="隐藏此条目 · 右键查看更多"
+              onClick={e=>{e.stopPropagation();hideItem(row.id,false)}}><Icon id="eyeOff" size={14}/></button>}
             {gantt && dependency.port(row,'row',grid)}
           </>}
         </div>
@@ -440,6 +455,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     <div data-testid="empty-row" className="empty-row" onDoubleClick={()=>create()}>
       <button aria-label="在空行新建" onClick={()=>create()}><Icon id="add" size={14}/>新建任务</button>
     </div>
-      {!lanes.length && <p className="empty">{filtered?'暂无匹配任务':pending?'没有未完成的任务':'还没有任务'}</p>}
+      {!lanes.length && <p className="empty">{parents?<>没有符合显示设置的条目 <button onClick={restore}>恢复全部</button></>:
+        filtered?'暂无匹配任务':pending?'没有未完成的任务':'还没有任务'}</p>}
   </div></Multi.Provider></Scheduling.Provider>
 }

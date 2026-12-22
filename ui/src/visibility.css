@@ -1,0 +1,48 @@
+.axis-tools .visibility-toggle { position:relative; flex:none }
+.axis-tools .visibility-exit { flex:none; color:var(--violetDeep); background:var(--iris) }
+.axis-tools .visibility-toggle[aria-pressed=true] { color:var(--violetDeep); background:var(--iris) }
+.visibility-toggle[aria-pressed=true]::after {
+  content:''; position:absolute; top:4px; right:4px; width:5px; height:5px; background:var(--violet); border-radius:50%
+}
+.axis-tools .visibility-panel { width:min(264px,92vw); max-height:min(62vh,510px); overflow:auto; padding:9px }
+.visibility-heading,.visibility-option { display:flex; align-items:center; justify-content:space-between; gap:5px }
+.visibility-heading { color:var(--text); font-size:13px; padding:1px 1px 5px 9px }
+.visibility-controls .visibility-heading button,.visibility-controls .visibility-option button+button {
+  height:25px; width:auto; font-size:12px; padding:0 8px; color:var(--muted); border-radius:6px
+}
+.visibility-controls .visibility-heading button:not(:disabled),.visibility-controls .visibility-option button+button:hover { color:var(--violetDeep) }
+.visibility-controls .visibility-option button:first-child {
+  display:flex; align-items:center; justify-content:flex-start; flex:1; font-size:13px; gap:10px; padding:0 9px; height:33px
+}
+.visibility-option i {
+  width:15px; height:15px; display:grid; place-items:center; border-radius:5px; border:1.4px solid #adb5cb;
+  transition:background .14s var(--ease),border-color .14s var(--ease)
+}
+.visibility-option [aria-checked=true] i { background:var(--violet); color:white; border-color:var(--violet) }
+.visibility-option button[aria-pressed=true] { background:var(--iris); color:var(--violetDeep) }
+.visibility-hidden { border-top:1px solid var(--border); padding-top:7px; margin-top:6px }
+.visibility-controls .visibility-search {
+  width:100%; height:32px; padding:0 9px; margin:0 0 6px; font:inherit; font-size:13px;
+  border:1px solid var(--border); border-radius:8px; background:var(--soft); color:var(--text)
+}
+.visibility-controls .visibility-search:focus { background:white; outline:2px solid var(--iris); border-color:var(--violet) }
+.visibility-controls .visibility-hidden>button { display:flex; width:100%; height:auto; min-height:34px; padding:6px 9px; justify-content:space-between; gap:8px; font-size:13px }
+.visibility-hidden>button>div,.visibility-hidden small,.visibility-context strong {
+  display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-align:left
+}
+.visibility-hidden small { font-size:11.5px; color:var(--muted); margin-top:2px }
+.visibility-hidden svg { flex:none; color:var(--violetDeep) }
+.view-options .visibility-controls { margin:8px 0; padding:8px; border:1px solid var(--border); border-radius:11px }
+.axis-menu.visibility-context { position:fixed; width:202px; z-index:110; right:auto }
+.visibility-context strong { padding:6px 9px; font-size:12px; color:var(--muted) }
+.axis-menu.visibility-context button { justify-content:flex-start; gap:9px; font-size:13px; padding:0 9px }
+.axis-item .axis-name button.row-visibility {
+  position:absolute; right:27px; top:50%; margin-top:-10px; display:grid; place-items:center;
+  width:20px; height:20px; background:white; border-radius:7px; color:var(--muted);
+  box-shadow:0 1px 4px #20243a18; opacity:0; pointer-events:none; transition:opacity .12s var(--ease)
+}
+.axis-item:hover .axis-name button.row-visibility,.axis-item .axis-name button.row-visibility:focus-visible { opacity:1; pointer-events:auto }
+.axis-item .axis-name button.row-visibility:hover { color:var(--violetDeep); background:var(--iris) }
+@media (prefers-reduced-motion:reduce) {
+  .visibility-option i,.axis-item .axis-name button.row-visibility { transition:none }
+}
