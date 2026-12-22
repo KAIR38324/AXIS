@@ -30,6 +30,12 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
   const [initial] = useState(revision)
   const dirty = name.length > 0
   const dialog = useModal()
+  const backdropPress = useRef(false)
+  function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target !== event.currentTarget) return false
+    const {left,right,top,bottom} = event.currentTarget.getBoundingClientRect()
+    return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
+  }
   const choices = rows.filter(r=>r.project === project && (r.kind === 'stage' || (kind !== 'stage' && r.kind==='task')))
   const container = choices.find(r=>r.id===parent)?.id ?? project
   useEffect(()=>{
@@ -58,6 +64,13 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
     }
   }
   return <dialog ref={dialog} className="project-form item-create" aria-label={'新建'+labels[kind]}
+    onPointerDown={event=>{backdropPress.current = event.button === 0 && onBackdrop(event)}}
+    onPointerCancel={()=>{backdropPress.current = false}}
+    onClick={event=>{
+      const dismiss = backdropPress.current && onBackdrop(event)
+      backdropPress.current = false
+      if (dismiss && !busy) finish()
+    }}
     onCancel={event=>{event.preventDefault();if(!dirty && !busy)finish()}}>
     <form onSubmit={e=>{e.preventDefault();void submit()}}>
       <header>
@@ -85,7 +98,13 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
               {choices.map(r=><option key={r.id} value={r.id}>{'　'.repeat(Math.min(5,r.depth ?? 0))}{r.name || r.id}</option>)}
             </select><Icon id="down" size={14}/></span></label>
         </div>
-        {kind!=='stage' && <div className="create-dates">
+        {kind==='stage' ? <div className="create-dates">
+          <div className="create-schedule"><strong>阶段排期</strong><small>自动汇总</small></div>
+          <div className="create-pair">
+            <div>开始日期<span className="create-field stage-date"><Icon id="calendar" size={16}/>子项最早开始日</span></div>
+            <div>结束日期<span className="create-field stage-date"><Icon id="calendar" size={16}/>子项最晚结束日</span></div>
+          </div>
+        </div> : <div className="create-dates">
           <div className="create-schedule">
             <strong>{kind==='task'?'计划排期':'里程碑日期'}</strong>
             {kind==='task' && <small>{span?span+' 天':!start&&!end?'未排期':''}</small>}

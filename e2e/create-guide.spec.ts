@@ -40,3 +40,37 @@ test('milestone focus guide aligns and clears',async({page,w},info)=>{
   await page.getByTestId('select-MB').click()
   await expect(guide).toHaveCount(0)
 })
+
+test('quick create dismisses only a backdrop click, without saving', async ({page,w})=>{
+  await w.open('gantt')
+  await page.getByRole('button',{name:'新建任务',exact:true}).click()
+  const form=page.getByRole('dialog',{name:'新建任务'})
+  await form.getByLabel('名称',{exact:true}).fill('放弃新建')
+  await form.click({position:{x:8,y:60}})
+  await expect(form).toBeVisible()
+  const box=(await form.boundingBox())!
+  await page.mouse.move(box.x+10,box.y+60)
+  await page.mouse.down()
+  await page.mouse.move(10,10)
+  await page.mouse.up()
+  await expect(form).toBeVisible()
+  await page.mouse.click(10,10)
+  await expect(form).toBeHidden({timeout:1500})
+  const tree=await w.call('tree.list',{projects:['A']})
+  expect(tree.rows).not.toContainEqual(expect.objectContaining({name:'放弃新建'}))
+})
+
+test('stable quick create geometry across types', async ({page,w},info)=>{
+  await w.open('gantt')
+  await page.getByRole('button',{name:'新建任务',exact:true}).click()
+  const form=page.locator('dialog.item-create[open]')
+  await form.getByLabel('名称',{exact:true}).fill('校验')
+  await form.evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished))})
+  const geometry=async()=>[await form.boundingBox(),await form.getByRole('button',{name:'创建',exact:true}).boundingBox()]
+  const initial=await geometry()
+  for(const name of ['阶段','里程碑','任务']){
+    await form.getByRole('button',{name,exact:true}).click()
+    if(name==='阶段') await form.screenshot({path:info.outputPath('stage.png')})
+    expect(await geometry()).toEqual(initial)
+  }
+})
