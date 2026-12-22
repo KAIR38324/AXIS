@@ -125,7 +125,8 @@ pub fn query(s: &mut Store, c: &Context, op: &str, mut args: Value) -> Result<Va
                 if code == "FORBIDDEN" || (!all(c) && code == "NOT_FOUND") {
                     return Err(denied());
                 }
-                return Ok(json!({"code":code}));
+                clean(&mut value, c);
+                return Ok(value);
             }
             if op == "get_project" && value["kind"] != "project" {
                 return Err(denied());

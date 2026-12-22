@@ -179,7 +179,10 @@ pub fn shift(s: &Store, req: &Value) -> Result<Value, Fault> {
             || row["status"] == "done"
         {
             if !moving {
-                return Err(Fault::invalid());
+                return Err(Fault::parameter(
+                    "id",
+                    "里程碑改期请用 node_move，已完成任务改期需先 reopen",
+                ));
             }
             if row["bind"].is_null() {
                 fixed += 1;

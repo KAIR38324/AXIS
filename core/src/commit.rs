@@ -429,8 +429,19 @@ pub(crate) fn commit(
             return Err(Fault::invalid());
         }
         let mut steps = Vec::new();
-        for sub in commands {
-            let mut step = stage(s, c, draft(s, c, &sub)?)?;
+        for (i, sub) in commands.into_iter().enumerate() {
+            let mut step = draft(s, c, &sub)
+                .and_then(|d| stage(s, c, d))
+                .map_err(|mut err| {
+                    if err.code == "INVALID" {
+                        let prefix = format!("ops[{i}]");
+                        err.field = Some(match err.field {
+                            Some(field) => format!("{prefix}.{field}"),
+                            None => prefix,
+                        });
+                    }
+                    err
+                })?;
             step["op"] = sub["op"].clone();
             if let Some(reason) = sub["args"].get("reason") {
                 if reason.as_str().is_none_or(|r| r.trim().is_empty()) {

@@ -1,6 +1,6 @@
 # AXIS 本机 MCP 能力目录
 
-对应产品设计第 09 节。传输使用 stdio，凭据来自本机设置。打开 AXIS 后才可连接。首次配置默认只读，范围限于用户选中的项目。客户端可通过 `tools/list` 查看自己的子集及参数模式。表中问号表示可选。所有调用都重新验证授权。
+对应产品设计第 09 节。传输使用 stdio，凭据来自本机设置。桌面未打开时可发现工具，操作工作区需打开 AXIS。首次配置默认只读，范围限于用户选中的项目。客户端可通过 `tools/list` 查看自己的子集及参数模式。表中问号表示可选。所有调用都重新验证授权。
 
 写入另带唯一的 `key` 和最近回读的 `revision`，可用 `reason` 说明原因。客户端不能提供身份、文件路径或权限。普通变更写入历史，回执用 `opId` 关联，能撤销的变更需另授历史与编辑权限。结构与基线单独授权。批量操作以一次事务校验所有直接和间接对象。界面定位只影响窗口。
 
@@ -15,36 +15,36 @@
 | 项目与组织 | `set_create` | `set.create` | name projects | write | 新建项目集 · 提交并记录历史 |
 | 项目与组织 | `set_edit` | `set.edit` | id ?projects ?name | write | 编辑项目集 · 提交并记录历史 |
 | 项目与组织 | `template_list` | `template.list` | — | read | 列出模板 · 只读 |
-| 项目与组织 | `template_save` | `template.save` | source ?id ?name ?project | structure | 保存模板 · 提交并记录历史 |
-| 项目与组织 | `template_apply` | `template.apply` | id target ?start ?name ?includeAttachments ?includeExternal | structure | 从模板复制 · 提交并记录历史 |
+| 项目与组织 | `template_save` | `template.save` | ?source ?field ?id ?name ?project | structure | 保存模板，source 和 field 二选一 · 提交并记录历史 |
+| 项目与组织 | `template_apply` | `template.apply` | id ?target ?start ?name ?includeAttachments ?includeExternal | structure | 从模板复制。项目模板不传 target，其他模板传目标父级 · 提交并记录历史 |
 | 项目与组织 | `archive` | `archive` | id | write | 归档 · 提交并记录历史 |
 | 项目与组织 | `unarchive` | `unarchive` | id | write | 取消归档 · 提交并记录历史 |
 | 任务与阶段 | `tree_list` | `tree.list` | ?projects ?sets ?offset ?limit | read | 查看任务树 · 只读 |
 | 任务与阶段 | `get` | `get` | id | read | 查看条目 · 只读 |
 | 任务与阶段 | `rollup` | `rollup` | id | read | 汇总子项 · 只读 |
-| 任务与阶段 | `stage_create` | `stage.create` | name project | write | 新建阶段 · 提交并记录历史 |
+| 任务与阶段 | `stage_create` | `stage.create` | name ?project ?parent | write | 在项目 project 或上级阶段 parent 下新建阶段 · 提交并记录历史 |
 | 任务与阶段 | `stage_edit` | `stage.edit` | id name | write | 编辑阶段 · 提交并记录历史 |
-| 任务与阶段 | `task_create` | `task.create` | name parent ?start ?end ?owner ?priority ?status | write | 新建任务 · 提交并记录历史 |
-| 任务与阶段 | `task_edit` | `task.edit` | id ?name ?owner ?priority ?status ?progress | write | 编辑任务 · 提交并记录历史 |
+| 任务与阶段 | `task_create` | `task.create` | name parent ?start ?end ?owner ?priority ?status ?progress ?actualEnd | write | 新建任务 · 提交并记录历史 |
+| 任务与阶段 | `task_edit` | `task.edit` | id ?name ?owner ?priority ?status ?progress ?actualEnd | write | 编辑任务 · 提交并记录历史 |
 | 任务与阶段 | `rename` | `rename` | id name | write | 重命名 · 提交并记录历史 |
-| 任务与阶段 | `tree_move` | `tree.move` | id parent ?before | write | 排序或改父级 · 提交并记录历史 |
-| 任务与阶段 | `move_preview` | `move.preview` | id target | read | 预览跨项目移动 · 只读 |
-| 任务与阶段 | `move_commit` | `move.commit` | id target confirm | write | 按预览移动 · 提交并记录历史 |
+| 任务与阶段 | `tree_move` | `tree.move` | id parent ?before ?after ?index ?beforeId ?afterId | write | 移动阶段、任务（含已完成）或里程碑，保留子树与绑定。before、after、index 三选一，省略则放末尾。按完整同级列表定位 · 提交并记录历史 |
+| 任务与阶段 | `move_preview` | `move.preview` | id target ?before ?after ?index | read | 预览跨项目移动 · 只读 |
+| 任务与阶段 | `move_commit` | `move.commit` | id target confirm ?before ?after ?index | write | 按预览移动 · 提交并记录历史 |
 | 任务与阶段 | `batch` | `batch` | ops | write | 批量编辑和创建。每步按权限检查，整批提交或回滚 |
 | 任务与阶段 | `trash` | `trash` | id | write | 移入回收站 · 提交并记录历史 |
 | 任务与阶段 | `restore` | `restore` | id | write | 从回收站恢复 · 提交并记录历史 |
-| 日期和关系 | `preview` | `preview` | ?id ?ids ?action ?days ?start ?end | read | 预览改期 · 只读 |
+| 日期和关系 | `preview` | `preview` | ?id ?ids ?action ?days ?start ?end ?edge ?date | read | 预览改期 · 只读 |
 | 日期和关系 | `shift` | `shift` | days ?id ?ids ?confirm | write | 整组或单项平移 · 提交并记录历史 |
-| 日期和关系 | `resize` | `resize` | id ?start ?end ?edge ?date | write | 调整任务时段 · 提交并记录历史 |
-| 日期和关系 | `unschedule` | `unschedule` | id | write | 取消排期 · 提交并记录历史 |
+| 日期和关系 | `resize` | `resize` | id ?start ?end ?edge ?date ?confirm | write | 调整任务时段 · 提交并记录历史 |
+| 日期和关系 | `unschedule` | `unschedule` | id ?confirm | write | 取消排期 · 提交并记录历史 |
 | 日期和关系 | `override_parent` | `override.parent` | id ?range ?progress | write | 指定父任务汇总值 · 提交并记录历史 |
 | 日期和关系 | `clear_parent` | `clear.parent` | id field | write | 恢复自动汇总 · 提交并记录历史 |
-| 日期和关系 | `node_list` | `node.list` | ?project ?parent | read | 里程碑列表 · 只读 |
-| 日期和关系 | `node_create` | `node.create` | parent name ?date | write | 新建里程碑 · 提交并记录历史 |
+| 日期和关系 | `node_list` | `node.list` | ?project ?parent | read | 指定 project 或 parent 读取里程碑列表 · 只读 |
+| 日期和关系 | `node_create` | `node.create` | parent name date ?actualEnd | write | 新建里程碑 · 提交并记录历史 |
 | 日期和关系 | `node_bind` | `node.bind` | id target edge | write | 绑定任务边界 · 提交并记录历史 |
 | 日期和关系 | `node_detach` | `node.detach` | id | write | 取消绑定 · 提交并记录历史 |
-| 日期和关系 | `node_move` | `node.move` | id date | write | 移动里程碑 · 提交并记录历史 |
-| 日期和关系 | `node_edit` | `node.edit` | id name | write | 编辑里程碑 · 提交并记录历史 |
+| 日期和关系 | `node_move` | `node.move` | id date ?detach | write | 改变里程碑日期。仅调整行顺序请用 tree_move · 提交并记录历史 |
+| 日期和关系 | `node_edit` | `node.edit` | id ?name ?actualEnd | write | 编辑里程碑 · 提交并记录历史 |
 | 日期和关系 | `dependency_set` | `dependency.set` | id target ?enabled | write | target 是前置，id 是后续，传 enabled=false 解除 |
 | 计划快照 | `compare` | `compare` | id ?base | read | 默认比较首次排期的原始基线 |
 | 计划快照 | `freeze` | `freeze` | project ?base | baseline | 为尚无原始基线的项目手动冻结 |
@@ -52,8 +52,8 @@
 | 计划快照 | `supplement` | `supplement` | id ?base | baseline | 为原始基线补录缺失项 |
 | 个人时间 | `day` | `day` | date ?settings ?count | calendar | 查询工作日 · 只读 |
 | 个人时间 | `duration` | `duration` | end ?start ?kind | calendar | 计算工期 · 只读 |
-| 个人时间 | `daily` | `daily` | date | calendar | 每日清单 · 只读 |
-| 个人时间 | `agenda` | `agenda` | date ?count ?properties ?customFields | calendar | 查询每日清单和工时，可选返回任务属性、原始基线和偏差 |
+| 个人时间 | `daily` | `daily` | date ?project ?details | calendar | 每日清单 · 只读 |
+| 个人时间 | `agenda` | `agenda` | date ?count ?project ?properties ?customFields | calendar | 查询每日清单和工时，可选返回任务属性、原始基线和偏差 |
 | 个人时间 | `outline_get` | `outline.get` | date ?count ?project | calendar | 读取授权范围内的每日大纲 · 只读 |
 | 个人时间 | `outline_save` | `outline.save` | date project rows | write+calendar | 整组替换当日大纲 · 提交并记录历史 |
 | 个人时间 | `outline_promote` | `outline.promote` | date project rowId target | write+calendar | 将手写行转为项目任务并移动子树 · 提交并记录历史 |
@@ -66,8 +66,8 @@
 | 个人时间 | `unlock` | `unlock` | id date | write+calendar | 解除锁定 · 提交并记录历史 |
 | 个人时间 | `block_set` | `block.set` | id date slots | write+calendar | 安排时间段 · 提交并记录历史 |
 | 个人时间 | `block_remove` | `block.remove` | id date | write+calendar | 移除时间段 · 提交并记录历史 |
-| 个人时间 | `daily_check` | `daily.check` | id date | write+calendar | 每日勾选 · 提交并记录历史 |
-| 个人时间 | `complete` | `complete` | id ?date | write | 标记完成 · 提交并记录历史 |
+| 个人时间 | `daily_check` | `daily.check` | id date ?checked | write+calendar | 每日勾选，省略 checked 时切换 · 提交并记录历史 |
+| 个人时间 | `complete` | `complete` | id ?date ?actualEnd | write | 标记完成，date 为实际完成日，也可用 actualEnd，省略默认今天 · 提交并记录历史 |
 | 个人时间 | `reopen` | `reopen` | id | write | 重新开启 · 提交并记录历史 |
 | 个人时间 | `actual_add` | `actual.add` | id date minutes | write+calendar | 记录实际投入 · 提交并记录历史 |
 | 个人时间 | `actual_correct` | `actual.correct` | id entryId minutes | write+calendar | 修正实际工时 · 提交并记录历史 |
@@ -77,13 +77,13 @@
 | 字段和视图 | `value_get` | `value.get` | id field | read | 读取属性 · 只读 |
 | 字段和视图 | `color_resolve` | `color.resolve` | id field ?colors | read | 解析颜色 · 只读 |
 | 字段和视图 | `view_list` | `view.list` | — | read | 已存视图 · 只读 |
-| 字段和视图 | `view_read` | `view.read` | ?id ?project ?projects ?kind ?where ?group ?columns ?date ?compare ?bases ?relations | read | compare 返回日期对比，bases 指定各项目的快照，relations 附带前置和后续任务 |
+| 字段和视图 | `view_read` | `view.read` | ?id ?project ?projects ?kind ?where ?group ?columns ?sort ?sets ?range ?selected ?overrides ?portfolio ?date ?compare ?bases ?relations | read | compare 返回日期对比，bases 指定各项目的快照，relations 附带前置和后续任务 |
 | 字段和视图 | `field_define` | `field.define` | name type inherit ?project ?options | structure | 定义属性 · 提交并记录历史 |
 | 字段和视图 | `field_edit` | `field.edit` | field ?name ?options ?inherit | structure | 编辑字段选项 · 提交并记录历史 |
 | 字段和视图 | `field_archive` | `field.archive` | field | structure | 停用字段 · 提交并记录历史 |
 | 字段和视图 | `field_convert` | `field.convert` | field type ?options | structure | 转换字段类型 · 本机逐次确认，先核对差异和不可撤销部分 |
-| 字段和视图 | `value_set` | `value.set` | id field value | write | 赋予属性 · 提交并记录历史 |
-| 字段和视图 | `view_save` | `view.save` | name ?id ?kind ?project ?projects ?where ?columns ?group | write | 保存筛选和显示列 · 提交并记录历史 |
+| 字段和视图 | `value_set` | `value.set` | id field ?value ?inherit | write | 设置属性值，指定 value 或用 inherit=true 恢复继承 · 提交并记录历史 |
+| 字段和视图 | `view_save` | `view.save` | name ?id ?kind ?project ?projects ?where ?columns ?group ?sort ?sets ?range | write | 保存筛选和显示列 · 提交并记录历史 |
 | 字段和视图 | `view_copy` | `view.copy` | id newId name | write | 复制视图 · 提交并记录历史 |
 | 字段和视图 | `view_delete` | `view.delete` | id | write | 删除视图 · 提交并记录历史 |
 | 内容与资料 | `search` | `search` | ?text ?project ?scope ?browse ?limit ?offset | read | 搜索可见内容 · 只读 |
@@ -91,7 +91,7 @@
 | 内容与资料 | `reference_list` | `reference.list` | id | read | 查询反向引用 · 只读 |
 | 内容与资料 | `attachment_list` | `attachment.list` | id | read | 查看附件元数据 · 只读 |
 | 内容与资料 | `get_attachment` | `get_attachment` | id ?offset ?length | files | 分段读取托管附件_base64 · 只读 |
-| 内容与资料 | `document_save` | `document.save` | id blocks | write | 保存正文 · 提交并记录历史 |
+| 内容与资料 | `document_save` | `document.save` | id blocks ?version | write | 保存正文 · 提交并记录历史 |
 | 内容与资料 | `log_append` | `log.append` | id kind text | write | 追加进展 · 提交并记录历史 |
 | 内容与资料 | `attachment_remove` | `attachment.remove` | id ref | write+files | 移除附件引用 · 提交并记录历史 |
 | 历史与维护 | `history` | `history` | ?offset ?limit | history | 查看操作历史 · 只读 |
@@ -114,7 +114,7 @@
 
 需要本人确认的操作也必须提供操作键与版本。申请返回 CONFIRM_REQUIRED、申请编号和有效期。完成、拒绝或超时后用原键、原版本和原参数重试查询结果。恢复只能从备份清单选择编号，不能指定文件路径。恢复成功后需重新授权。
 
-### 桌面端重连（UI15 之后的开发版）
+### 桌面端重连（UI17）
 
 已有授权的助手可以先启动。桌面端尚未打开时，连接进程只读检查本机授权和通道，支持握手、心跳和获准工具列表。项目数据仍由桌面端按当前工作区授权处理。完全退出 AXIS 后，助手不会自行打开窗口。
 
@@ -123,6 +123,14 @@
 首次换用新版时请在助手端重连一次，以便加载新的 `--mcp` 进程。若助手已禁用 AXIS 连接，需要在助手内重新启用。撤销授权后，自动重连不会恢复旧权限。
 
 2026-12-22 在 Windows 隔离目录用合成授权验证。旧版在桌面未启动时握手退出，系统错误为 2。开发版 Release 使用同一个 stdio 进程先握手并列出工具，再两次启动独立桌面进程并调用 `list_projects`，两次均成功。每次退出桌面后调用均返回 -32000，stdio 进程仍存活。另有 [桌面进程测试](../../desktop/tests/mcp_reconnect.rs) 覆盖撤销和通道身份检查。尚未在小牧的真实升级会话中验证工具刷新。
+
+### UI17 排序、字段和报错
+
+- `tree_move` 对阶段、任务、已完成任务、里程碑使用相同顺序。传目标父级 `parent`。用 `before` 插到另一个同级条目前，用 `after` 插到其后，或传从 0 开始的 `index`。省略定位参数时追加到末尾。索引按移除当前条目后的完整列表计算，包括视图隐藏的条目。兼容桌面名称 `beforeId`、`afterId`。多个定位参数会被拒绝。
+- 例子 `{"name":"tree_move","arguments":{"id":"M","parent":"P","before":"T","key":"move-M-before-T","revision":12}}`。批量内使用点号命令名 `tree.move`。核对顺序请读 `tree_list` 或未指定自定义排序的 `view_read`。改里程碑的日期才使用 `node_move`。跨项目先 `move_preview`，再带同一定位参数和返回的确认值调用 `move_commit`。
+- `task_create` 和 `task_edit` 可传 `status` 为 `todo`、`doing`、`paused`，`priority` 为 `low`、`medium`、`high`，`owner` 为非空文本或 null，`progress` 为 0 到 100 的整数。要完成任务使用 `complete`，可用 `date` 或 `actualEnd` 指定实际完成日。恢复用 `reopen`。需要重复设置每日勾选时显式传布尔值 `checked`。
+- `document_save` 使用完整的 `blocks` 数组，未设固定块数上限。每个顶层块需要 `type`。嵌套块采用相同类型规则。复选框需布尔值 `checked`，引用和附件需 `target`，链接需 `url`。单次传输上限为 16 MiB，包含协议封装。
+- `INVALID` 返回字段路径、期望和说明，例如 `ops[1].progress` 或 `blocks[0].children[0].checked`。无法归因到单个字段时使用 `arguments`。版本过期返回 `CONFLICT` 和 `currentRevision`，重新读取并确认数据再改。权限错误只返回 `FORBIDDEN`，不披露对象详情。
 
 ### 批量编辑任务
 

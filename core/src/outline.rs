@@ -46,11 +46,21 @@ fn validate(s: &Store, c: &Context, project: &str, rows: &[Value]) -> Result<(),
     let mut ids = HashSet::new();
     let mut tasks = HashSet::new();
     let mut max_depth = 0;
-    for row in rows {
+    for (index, row) in rows.iter().enumerate() {
         let d = depth(row)?;
-        if !ids.insert(id(&row["id"])?)
-            || d > max_depth
-            || !row["text"].is_string()
+        if !ids.insert(id(&row["id"])?) {
+            return Err(Fault::parameter(
+                format!("rows[{index}].id"),
+                "行 ID 在分组中必须唯一",
+            ));
+        }
+        if d > max_depth {
+            return Err(Fault::parameter(
+                format!("rows[{index}].depth"),
+                "首行深度为 0，每行最多比上一行深一级",
+            ));
+        }
+        if !row["text"].is_string()
             || !matches!(
                 row["kind"].as_str(),
                 Some("todo" | "note" | "bullet" | "number" | "quote" | "h1" | "h2" | "h3")
@@ -75,7 +85,10 @@ fn validate(s: &Store, c: &Context, project: &str, rows: &[Value]) -> Result<(),
         if let Some(task) = row.get("task") {
             let key = id(task)?;
             if !tasks.insert(key) || d != 0 || row["kind"] != "todo" || row["text"] != "" {
-                return Err(Fault::invalid());
+                return Err(Fault::parameter(
+                    format!("rows[{index}].task"),
+                    "关联任务须唯一，且为顶层 todo、text 为空",
+                ));
             }
         }
     }

@@ -105,31 +105,90 @@ fn mentions(blocks: &Value) -> Result<BTreeSet<String>, Fault> {
     Ok(targets)
 }
 
-fn document(a: &Value) -> Result<Value, Fault> {
-    if a.get("version").is_some_and(|v| v != 1) {
-        return Err(Fault::invalid());
+pub const BLOCK_TYPES: &[&str] = &[
+    "heading",
+    "paragraph",
+    "list",
+    "item",
+    "image",
+    "table",
+    "row",
+    "cell",
+    "quote",
+    "code",
+    "divider",
+    "text",
+    "checkbox",
+    "mention",
+    "attachment",
+    "link",
+];
+
+fn validate_block(b: &Value, path: &str, top: bool) -> Result<(), Fault> {
+    if top || b.get("type").is_some() {
+        let kind = b["type"]
+            .as_str()
+            .filter(|k| BLOCK_TYPES.contains(k))
+            .ok_or_else(|| {
+                Fault::parameter(format!("{path}.type"), "需使用 document_save 声明的块类型")
+            })?;
+        match kind {
+            "checkbox" if !b["checked"].is_boolean() => {
+                return Err(Fault::parameter(
+                    format!("{path}.checked"),
+                    "布尔值 true 或 false",
+                ));
+            }
+            "mention" | "attachment" | "link" => {
+                let key = if kind == "link" { "url" } else { "target" };
+                string(&b[key])
+                    .map_err(|_| Fault::parameter(format!("{path}.{key}"), "非空字符串"))?;
+            }
+            _ => {}
+        }
     }
-    let blocks = a["blocks"].as_array().ok_or_else(Fault::invalid)?;
-    for b in blocks {
-        string(&b["type"])?;
-    }
-    visit(&a["blocks"], &mut |b| {
-        if let Some(kind) = b.get("type") {
-            match string(kind)? {
-                "heading" | "paragraph" | "list" | "item" | "image" | "table" | "row" | "cell"
-                | "quote" | "code" | "divider" | "text" => {}
-                "checkbox" if b["checked"].is_boolean() => {}
-                "mention" | "attachment" => {
-                    string(&b["target"])?;
-                }
-                "link" => {
-                    string(&b["url"])?;
-                }
-                _ => return Err(Fault::invalid()),
+    match b {
+        Value::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                validate_block(item, &format!("{path}[{i}]"), false)?;
             }
         }
-        Ok(())
-    })?;
+        Value::Object(obj) => {
+            for (key, child) in obj {
+                if child.is_object() || child.is_array() {
+                    let key = if matches!(
+                        key.as_str(),
+                        "children"
+                            | "content"
+                            | "items"
+                            | "blocks"
+                            | "rows"
+                            | "cells"
+                            | "marks"
+                            | "data"
+                    ) {
+                        key
+                    } else {
+                        "*"
+                    };
+                    validate_block(child, &format!("{path}.{key}"), false)?;
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+fn document(a: &Value) -> Result<Value, Fault> {
+    if a.get("version").is_some_and(|v| v != 1) {
+        return Err(Fault::parameter("version", "文档版本应为 1"));
+    }
+    let blocks = a["blocks"]
+        .as_array()
+        .ok_or_else(|| Fault::parameter("blocks", "文档块数组"))?;
+    for (i, b) in blocks.iter().enumerate() {
+        validate_block(b, &format!("blocks[{i}]"), true)?;
+    }
     Ok(json!({"version":1,"blocks":blocks}))
 }
 

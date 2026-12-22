@@ -128,13 +128,16 @@ pub(crate) fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault>
     let parent = a.get("parent").unwrap_or(&a["project"]);
     let dest = s.get(string(parent)?)?;
     if dest["deleted"] == true {
-        return Err(Fault::invalid());
+        return Err(Fault::parameter("parent", "未删除的父级条目 ID"));
     }
     ancestors(s, dest.clone(), node["id"].as_str())?;
     if !matches!(dest["kind"].as_str(), Some("stage" | "project"))
         && !(dest["kind"] == "task" && matches!(node["kind"].as_str(), Some("task" | "milestone")))
     {
-        return Err(Fault::invalid());
+        return Err(Fault::parameter(
+            "parent",
+            "上级须为项目或阶段，任务和里程碑也可放到任务下",
+        ));
     }
     let project = if dest["kind"] == "project" {
         parent
@@ -157,7 +160,7 @@ pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fa
     if old["deleted"] == true
         || !matches!(old["kind"].as_str(), Some("stage" | "task" | "milestone"))
     {
-        return Err(Fault::invalid());
+        return Err(Fault::parameter("id", "未删除的阶段、任务或里程碑 ID"));
     }
     let mut node = old.clone();
     if migrate {
@@ -170,20 +173,32 @@ pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fa
     let mut siblings = nodes(s, string(&node["project"])?, Some(string(&node["parent"])?))?;
     siblings.retain(|r| r["deleted"] != true && r["id"] != node["id"]);
     // Resolve the anchor against the full sibling list, including filtered-out rows.
-    let index = match (a.get("index"), a.get("beforeId"), a.get("afterId")) {
-        (None, None, None) => siblings.len(),
-        (None, Some(id), None) | (None, None, Some(id)) => {
+    // MCP uses before/after; the desktop uses beforeId/afterId.
+    let mut positions = ["before", "beforeId", "after", "afterId", "index"]
+        .into_iter()
+        .filter_map(|k| a.get(k).map(|v| (k, v)));
+    let first = positions.next();
+    if let Some((field, _)) = positions.next() {
+        return Err(Fault::parameter(
+            field,
+            "before、after、index 只可指定一个定位参数（包括 beforeId、afterId 别名）",
+        ));
+    }
+    let index = match first {
+        None => siblings.len(),
+        Some(("index", v)) => v
+            .as_u64()
+            .filter(|i| *i <= siblings.len() as u64)
+            .ok_or_else(|| {
+                Fault::parameter("index", "从 0 到移除当前条目后的同级条目数量，含两端")
+            })? as usize,
+        Some((key, id)) => {
             siblings
                 .iter()
                 .position(|r| r["id"] == *id)
-                .ok_or_else(Fault::invalid)?
-                + usize::from(a.get("afterId").is_some())
+                .ok_or_else(|| Fault::parameter(key, "目标父级下另一个未删除的同级条目 ID"))?
+                + usize::from(matches!(key, "after" | "afterId"))
         }
-        (Some(i), None, None) => i
-            .as_u64()
-            .filter(|&i| i <= siblings.len() as u64)
-            .ok_or_else(Fault::invalid)? as usize,
-        _ => return Err(Fault::invalid()),
     };
     node["order"] = json!(index);
     let mut before = vec![old];
@@ -287,6 +302,9 @@ pub fn tree(s: &Store, req: &Value) -> Result<Value, Fault> {
                     && matches!(value.as_str(), Some("todo" | "doing" | "paused")) =>
             {
                 node[field] = value.clone();
+            }
+            "progress" | "status" if kind == "task" && node["completed"] == true => {
+                return Err(Fault::parameter(field, "已完成任务请先用 reopen 重新打开"));
             }
             "owner" if kind == "task" => {
                 if value.is_null() {

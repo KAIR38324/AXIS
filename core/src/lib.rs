@@ -35,10 +35,22 @@ pub struct Context {
 pub struct Fault {
     pub code: &'static str,
     pub message: &'static str,
+    pub field: Option<String>,
 }
 impl Fault {
     pub fn new(code: &'static str, message: &'static str) -> Self {
-        Self { code, message }
+        Self {
+            code,
+            message,
+            field: None,
+        }
+    }
+    pub fn parameter(field: impl Into<String>, expected: &'static str) -> Self {
+        Self {
+            code: "INVALID",
+            message: expected,
+            field: Some(field.into()),
+        }
     }
     fn storage() -> Self {
         Self::new("STORAGE", "无法读写工作区")
@@ -59,7 +71,12 @@ pub fn execute(s: &mut Store, c: &Context, req: Value) -> Value {
         if e.code == "FORBIDDEN" {
             json!({"code":e.code})
         } else {
-            json!({"code":e.code,"message":e.message})
+            let mut result = json!({"code":e.code,"message":e.message});
+            if let Some(field) = e.field {
+                result["field"] = json!(field);
+                result["expected"] = json!(e.message);
+            }
+            result
         }
     })
 }

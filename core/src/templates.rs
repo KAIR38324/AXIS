@@ -37,7 +37,9 @@ pub(crate) fn list(s: &Store, c: &Context) -> Result<Value, Fault> {
         {
             continue;
         }
-        let name = if t["kind"] == "field" {
+        let name = if let Some(label) = t.get("name") {
+            label
+        } else if t["kind"] == "field" {
             &t["defs"][text(&t["source"])?]["name"]
         } else {
             &t["rows"][0]["name"]
@@ -513,7 +515,13 @@ fn save(s: &Store, a: &Value) -> Result<Value, Fault> {
     }
     let result =
         json!({"id":id,"kind":kind,"external":refs.external,"attachments":refs.attachments});
-    let tpl = json!({"id":id,"kind":kind,"source":source,"project":project,"rows":rows,"defs":defs,"projects":linked,"inventory":result});
+    if a.get("project").is_some_and(|p| p != &project) {
+        return Err(Fault::parameter("project", "模板所属项目须与来源一致"));
+    }
+    let mut tpl = json!({"id":id,"kind":kind,"source":source,"project":project,"rows":rows,"defs":defs,"projects":linked,"inventory":result});
+    if let Some(name) = a.get("name") {
+        tpl["name"] = json!(text(name)?);
+    }
     Ok(
         json!({"before":[],"after":[],"affected":[id],"templateDelta":{"before":null,"after":tpl},"linkedProjects":linked,"result":result}),
     )
@@ -614,6 +622,12 @@ fn apply(s: &Store, a: &Value) -> Result<Value, Fault> {
             continue;
         }
         let mut d = original.clone();
+        if field
+            && key == source
+            && let Some(name) = a.get("name")
+        {
+            d["name"] = json!(text(name)?);
+        }
         d["id"] = json!(fresh(s)?);
         d["project"] = project.clone();
         fields[key] = d["id"].clone();
@@ -626,6 +640,11 @@ fn apply(s: &Store, a: &Value) -> Result<Value, Fault> {
     let mut extra = vec![];
     for row in &mut rows {
         let old = text(&row["id"])?.to_owned();
+        if old == source
+            && let Some(name) = a.get("name")
+        {
+            row["name"] = json!(text(name)?);
+        }
         row["id"] = ids[&old].clone();
         if row["kind"] != "project" {
             if old == source {

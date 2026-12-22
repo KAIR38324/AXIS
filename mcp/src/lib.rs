@@ -1,9 +1,11 @@
 mod approval;
 mod catalog;
 mod grants;
+mod inputs;
 #[cfg(windows)]
 mod pipe;
 mod query;
+mod validate;
 mod window;
 mod write;
 use axis_core::{Context, Fault, Store, execute};
@@ -115,21 +117,8 @@ impl Service {
         if !tool.allowed(c) {
             return Err(denied());
         }
-        if args.as_object().unwrap().keys().any(|k| {
-            matches!(
-                k.as_str(),
-                "path"
-                    | "location"
-                    | "actor"
-                    | "scopes"
-                    | "workspace"
-                    | "allowed"
-                    | "origin"
-                    | "session"
-                    | "token"
-            )
-        }) {
-            return Err(invalid());
+        if let Err(problem) = validate::validate(tool, c, &args) {
+            return Ok(problem);
         }
         let mut args = args;
         if (tool.op == "shift"
@@ -141,12 +130,49 @@ impl Service {
             }
             args["ids"] = json!([id]);
         }
-        match tool.kind {
+        let revision = args.get("revision").cloned();
+        let output = match tool.kind {
             catalog::Kind::Read => query::query(s.store(), c, tool.op, args),
             catalog::Kind::Write => write::write(s.store(), c, tool, args),
             catalog::Kind::Approve | catalog::Kind::Backup => self.propose(s, c, tool.op, args),
             catalog::Kind::Window => window::navigate(s, c, args),
+        };
+        let mut result = match output {
+            Ok(v) => v,
+            Err(e) if matches!(e.code, "INVALID" | "CONFLICT" | "KEY_REUSE") => {
+                json!({"code":e.code,"message":e.message})
+            }
+            Err(e) => return Err(e),
+        };
+        match result["code"].as_str() {
+            Some("CONFLICT") if revision.is_some() => {
+                let now = s.store().revision()?;
+                if revision != Some(json!(now)) {
+                    result["field"] = json!("revision");
+                    result["expected"] = json!("重新读取当前版本，核对变更后再提交");
+                    result["currentRevision"] = json!(now);
+                    result["message"] = json!(format!(
+                        "revision 已过期，当前版本 {now}，请重新读取后再提交"
+                    ));
+                }
+            }
+            Some("KEY_REUSE") => {
+                result["field"] = json!("key");
+                result["expected"] = json!("每个新操作使用新 key，仅原请求重试时复用");
+            }
+            Some("INVALID") => {
+                if let Some(path) = result["field"].as_str() {
+                    let expected = result["expected"]
+                        .as_str()
+                        .unwrap_or("检查条目状态和参数组合");
+                    result["message"] = json!(format!("{path}：{expected}"));
+                } else {
+                    return Ok(validate::fallback(tool.op));
+                }
+            }
+            _ => {}
         }
+        Ok(result)
     }
 }
 fn denied() -> Fault {

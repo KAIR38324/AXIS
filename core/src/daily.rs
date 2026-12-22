@@ -349,8 +349,15 @@ pub fn daily(s: &Store, req: &Value) -> Result<Value, Fault> {
                     row["closedOn"] = json!(now.to_string());
                     row["actualEnd"] = json!(now.to_string());
                 }
-                if !a["actualEnd"].is_null() {
-                    row["actualEnd"] = json!(date(&a["actualEnd"])?.to_string())
+                if a.get("actualEnd").is_some() && a.get("date").is_some() {
+                    return Err(Fault::parameter("date", "date 与 actualEnd 只可提供一个"));
+                }
+                if let Some(end) = a
+                    .get("actualEnd")
+                    .or_else(|| a.get("date"))
+                    .filter(|v| !v.is_null())
+                {
+                    row["actualEnd"] = json!(date(end)?.to_string())
                 }
                 row["completed"] = json!(true);
                 row["progress"] = json!(100);

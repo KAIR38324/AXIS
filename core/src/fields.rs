@@ -392,7 +392,10 @@ fn set(s: &Store, row: &Value, k: &str, a: &Value) -> Result<Value, Fault> {
                     _ => valid(&d, v),
                 }
             {
-                return Err(Fault::invalid());
+                return Err(Fault::parameter(
+                    "value",
+                    "须符合该字段的类型与可用选项，请先读取 field_list",
+                ));
             }
             target[k] = v.clone();
         }
