@@ -131,6 +131,8 @@ test('start page offers a blank project or a reference workspace',async({page,w}
   await expect(start.getByRole('button',{name:'样机交付演练'})).toHaveCount(0)
 })
 test('reference start opens the existing demo on the next visit without adding duplicates',async({page,w},info)=>{
+  // Match the isolated Rust host's reference day, even on a later test run.
+  await page.clock.setFixedTime(new Date(2026,11,21,9))
   await page.setViewportSize({width:1120,height:740})
   await w.open('start')
   for(const visit of [1,2]){

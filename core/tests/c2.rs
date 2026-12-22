@@ -1,6 +1,37 @@
 mod support;
 use serde_json::json;
 use support::Lab;
+
+#[test]
+fn reorder_preserves_bound_milestone_and_hidden_siblings() {
+    let mut h = Lab::demo();
+    let original = h.call("get", json!({"id":"MB"}));
+    let args = json!({"id":"MB","parent":"P","afterId":"DONE"});
+    let moved = h.call("tree.move", args);
+    assert_eq!(moved["id"], "MB", "{moved}");
+    h.reopen();
+    let snapshot = h.call("tree.list", json!({"projects":["A"]}));
+    let rows = snapshot["rows"].as_array().unwrap();
+    let pos = |id: &str| rows.iter().position(|r| r["id"] == id).unwrap();
+    assert_eq!(pos("MB"), pos("DONE") + 1);
+    assert!(pos("T2") < pos("DONE"));
+    let node = h.call("get", json!({"id":"MB"}));
+    for key in ["bind", "name", "start", "end", "baseline", "project"] {
+        assert_eq!(node[key], original[key]);
+    }
+    for invalid in [
+        json!({"id":"T2","parent":"P","beforeId":"B-task"}),
+        json!({"id":"T2","parent":"P","afterId":"DONE","index":0}),
+        json!({"id":"T2","parent":"P","afterId":"T2"}),
+    ] {
+        assert_eq!(h.call("tree.move", invalid)["code"], "INVALID");
+    }
+    assert!(h.call("undo", json!({"opId":moved["opId"]}))["code"].is_null());
+    assert_eq!(
+        h.call("get", json!({"id":"MB"}))["parent"],
+        original["parent"]
+    );
+}
 #[test]
 fn quick_create_with_dates_is_one_reversible_edit() {
     let mut h = Lab::demo();

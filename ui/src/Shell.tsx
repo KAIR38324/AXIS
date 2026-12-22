@@ -3,6 +3,7 @@ import { call, subscribe, onNavigate, type Args } from './bridge'
 import { Icon, Mark, marks } from './Marks'
 import {menuMotion,notifySaved,useInteraction} from './Interaction'
 import { colorStages } from './PlanBar'
+import { useProjectOrder } from './ProjectOrder'
 import { Appearance, BaselineLegend, Baselines, useComparison, type Catalog, type Choices } from './Baselines'
 import { Preferences } from './Preferences'
 import { Approval } from './Approval'
@@ -181,8 +182,9 @@ export function Shell(): ReactElement {
   const [config,configure]=useState(false)
   const [library,browse]=useState<''|'active'|'archived'|'history'>('')
   const [epoch,refreshView]=useState(0)
-  const { buckets,versions, projects = [], sets = [], groups = [], rows = [], revision, error } =
+  const { buckets,versions, projects:catalog = [], sets = [], groups:partitions = [], rows = [], revision, error } =
     useWorkspace(project, kind, reload, comparison.bases, layout,scope)
+  const {projects,groups,moveProject}=useProjectOrder(catalog,partitions)
   const active = project === '*' ? undefined : projects.find(p => p.id === project) ?? projects[0]
   const version = active && versions?.[active.id]?.find(v => v.base === comparison.bases[active.id])
   const baseLabel = active ? version?.name ?? '原始基线' :
@@ -556,7 +558,7 @@ export function Shell(): ReactElement {
           <div><button className="primary" onClick={createProject}><Icon id="add"/>新建空白项目</button>
           <button className="demo-import" aria-label="导入示范项目" disabled={demoBusy} onClick={importDemo}>{demoBusy?'正在导入…':'从参考样式开始'}</button></div>
         </section> :
-      <Table key={preference+epoch} view={{ rows: tasks, pending, groups: filtered || pending ? groups.filter(g => shownProjects.has(g.id)) : groups,
+      <Table key={preference+epoch} view={{ rows: tasks, pending, moveProject, groups: filtered || pending ? groups.filter(g => shownProjects.has(g.id)) : groups,
           filtered, preference, kind, timeTools, revision, label: views[kind], fields,definitions,layout,buckets,projects,selected, select, focusTarget, density, newItem, inspect, links,
           revealLinks:()=>showLinks(true), consumeFocus: () => setTarget(undefined), toggleColumns: () => toggle('columns') }} />}
       {!personal && <footer className="axis-footer">

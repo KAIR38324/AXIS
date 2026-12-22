@@ -154,7 +154,9 @@ pub(crate) fn place(s: &Store, node: &mut Value, a: &Value) -> Result<(), Fault>
 
 pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fault> {
     let old = s.get(string(&a["id"])?)?;
-    if old["deleted"] == true || !matches!(old["kind"].as_str(), Some("stage" | "task")) {
+    if old["deleted"] == true
+        || !matches!(old["kind"].as_str(), Some("stage" | "task" | "milestone"))
+    {
         return Err(Fault::invalid());
     }
     let mut node = old.clone();
@@ -167,12 +169,21 @@ pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fa
     }
     let mut siblings = nodes(s, string(&node["project"])?, Some(string(&node["parent"])?))?;
     siblings.retain(|r| r["deleted"] != true && r["id"] != node["id"]);
-    let index = match a.get("index") {
-        None => siblings.len(),
-        Some(i) => i
+    // Resolve the anchor against the full sibling list, including filtered-out rows.
+    let index = match (a.get("index"), a.get("beforeId"), a.get("afterId")) {
+        (None, None, None) => siblings.len(),
+        (None, Some(id), None) | (None, None, Some(id)) => {
+            siblings
+                .iter()
+                .position(|r| r["id"] == *id)
+                .ok_or_else(Fault::invalid)?
+                + usize::from(a.get("afterId").is_some())
+        }
+        (Some(i), None, None) => i
             .as_u64()
             .filter(|&i| i <= siblings.len() as u64)
             .ok_or_else(Fault::invalid)? as usize,
+        _ => return Err(Fault::invalid()),
     };
     node["order"] = json!(index);
     let mut before = vec![old];
@@ -185,7 +196,9 @@ pub(crate) fn move_node(s: &Store, a: &Value, migrate: bool) -> Result<Value, Fa
             after.push(sibling);
         }
     }
-    promote_parent(s, &node, &mut before, &mut after)?;
+    if node["kind"] == "task" && node["parent"] != before[0]["parent"] {
+        promote_parent(s, &node, &mut before, &mut after)?;
+    }
     Ok(draft(before, after, &node))
 }
 

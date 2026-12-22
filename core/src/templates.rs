@@ -130,7 +130,8 @@ pub(crate) fn preview(s: &Store, c: &Context, req: &Value, change: &Value) -> Re
 
 fn subtree(s: &Store, root: Value, copy: bool) -> Result<Vec<Value>, Fault> {
     if root["deleted"] == true
-        || !matches!(root["kind"].as_str(), Some("project" | "stage" | "task"))
+        || !(matches!(root["kind"].as_str(), Some("project" | "stage" | "task"))
+            || (!copy && root["kind"] == "milestone"))
     {
         return Err(Fault::invalid());
     }

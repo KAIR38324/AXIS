@@ -38,12 +38,12 @@ test('overview pending filter keeps project paths and updates on completion', as
   await expect(id(String(stage.id))).toBeVisible()
 })
 
-test('task name divider follows the sidebar across the full scrolling grid', async ({page,w},info)=>{
+test('task pane divider follows the time axis across the full scrolling grid', async ({page,w},info)=>{
   await page.setViewportSize({width:1280,height:700})
   await w.open('gantt')
   const sheet=page.locator('.axis-sheet.gantt')
   const header=page.locator('.axis-head .axis-name')
-  const grip=page.getByRole('separator',{name:'任务名称列宽度'})
+  const grip=page.getByRole('separator',{name:'任务信息区宽度'})
   const sidebar=page.getByRole('separator',{name:'侧栏宽度'})
   const width=async()=>Math.round((await header.boundingBox())!.width)
   const rule=async()=>grip.evaluate(el=>{
@@ -54,8 +54,10 @@ test('task name divider follows the sidebar across the full scrolling grid', asy
   const rect=(await sheet.boundingBox())!
   const height=await sheet.evaluate(el=>el.clientHeight)
   const initial=await width()
-  const x=rect.x+initial
+  const x=(await page.getByTestId('axis').boundingBox())!.x
   const y=rect.y+height-33
+  expect(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.matches('.axis-split'),[x,y])).toBe(true)
+  expect(await page.evaluate(([x,y])=>document.elementFromPoint(x,y)?.matches('.axis-split'),[rect.x+initial,y])).toBe(false)
   await sidebar.hover()
   const color=await sidebar.evaluate(el=>getComputedStyle(el,'::after').backgroundColor)
   await page.mouse.move(x,y)
@@ -90,7 +92,7 @@ test('dragging and collapsing the task pane keeps all time rows aligned', async 
   await page.setViewportSize({width:1440,height:900})
   await w.open('gantt')
   const header=page.locator('.axis-head .axis-name')
-  const handle=page.getByRole('separator',{name:'任务名称列宽度'})
+  const handle=page.getByRole('separator',{name:'任务信息区宽度'})
   const size=async()=>Math.round((await header.boundingBox())!.width)
   const initial=await size()
   const aligned=async()=>{

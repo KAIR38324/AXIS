@@ -25,9 +25,24 @@
 .axis-item .task-name { height:100%; text-align:left; flex:1; min-width:0; white-space:nowrap }
 .axis-item .task-name>span {display:block;overflow:hidden;text-overflow:ellipsis;line-height:16px}
 .axis-item .task-name .dep-summary {font-size:11px;font-weight:400;line-height:14px;color:var(--muted)}
-.axis-item .task-name[data-insert=inside] { background:var(--iris) !important; outline:1px solid var(--violet); outline-offset:-2px }
-.axis-item .task-name[data-insert=before] { box-shadow:inset 0 2px var(--violet) }
-.axis-item .task-name[data-insert=after] { box-shadow:inset 0 -2px var(--violet) }
+.axis-item[data-placement=inside] .axis-fixed { background:var(--iris); outline:1px solid var(--violet); outline-offset:-2px }
+.axis-item[data-placement] { position:relative }
+.axis-item:is([data-placement=before],[data-placement=after])::after {
+  content:""; position:absolute; z-index:3; pointer-events:none; inset-inline:0; height:2px;
+  background:var(--violet); box-shadow:0 0 0 1px white;
+}
+.axis-item[data-placement=before]::after { top:0 }
+.axis-item[data-placement=after]::after { bottom:0 }
+.axis-sheet[data-reordering] { cursor:grabbing; user-select:none }
+.axis-item .axis-values[draggable=true] { cursor:grab }
+.schedule-tip.reorder-tip {
+  inset:0 auto auto 0; display:block; max-width:min(260px,70vw); overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; border-left:3px solid var(--violet);
+  color:var(--body); font-weight:600; will-change:transform;
+}
+.schedule-tip.reorder-tip[data-valid=false] { opacity:.72 }
+.axis-item .axis-fixed[draggable=true] .task-name { cursor:grab }
+.axis-item .axis-fixed[draggable=true] .task-name:active { cursor:grabbing }
 .axis-work { position:relative }
 .batch-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; position:absolute; z-index:46;
   bottom:54px; left:50%; transform:translateX(-50%); background:white; border-radius:14px;

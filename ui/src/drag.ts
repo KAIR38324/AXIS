@@ -86,10 +86,11 @@ export function useSchedule(revision: number, selection: string[] = []) {
   }
   return { question, ask, busy, save, commit, edit, error, fail, revision }
 }
-export const Scheduling = createContext<ReturnType<typeof useSchedule> | null>(null)
+type Schedule = ReturnType<typeof useSchedule> & { reorder?:(row:Lane,event:PointerEvent)=>void }
+export const Scheduling = createContext<Schedule | null>(null)
 
 type Grip = {
-  row: Lane; step: number; span: Segment; model: ReturnType<typeof useSchedule>
+  row: Lane; step: number; span: Segment; model: Schedule
   show(motion?: Motion): void; stopped: { current: number }
 }
 const bindings = new WeakMap<Element,Grip>()
@@ -120,7 +121,16 @@ export function beginDrag(e: PointerEvent, id: string, edge: Edge): void {
   function move(event: PointerEvent) {
     if (event.pointerId !== pointerId) return
     const dx = event.clientX - clientX
-    if (!active && Math.abs(dx) < step * .16) return
+    const dy = event.clientY - e.clientY
+    if (!active && edge==='body' && model.reorder && Math.abs(dy)>=6 && Math.abs(dy)>Math.abs(dx)) {
+      cancel()
+      grip!.stopped.current=performance.now()+250
+      model.reorder(row,event)
+      return
+    }
+    if (bar!.getAttribute('aria-disabled')==='true')return
+    if (!active && (Math.abs(dx) < Math.max(4,step * .16) ||
+      (edge==='body' && Math.abs(dy)>Math.abs(dx)))) return
     active = true
     const n = Math.sign(dx) * Math.round(Math.abs(dx / step))
     const next = shifted(span, edge, n)
@@ -207,7 +217,7 @@ export function useDrag(row: Lane, step: number, start?: string, end?: string) {
     },
     'data-plan':row.id, 'aria-disabled':fixed ? true : undefined,
     onPointerDown: (e: Press<HTMLElement>) => {
-      if (fixed) return
+      if (fixed && !model.reorder) return
       const edge = (e.target as HTMLElement).dataset.edge
       beginDrag(e.nativeEvent,row.id,edge === 'l' ? 'start' : edge === 'r' ? 'end' : 'body')
     },

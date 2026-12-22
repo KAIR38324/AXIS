@@ -95,7 +95,7 @@ export function PlanBar({ item }: { item: Data }): ReactElement {
   const to = join ? Math.max(bar.left, base.left) + (node ? 4 : 0) : 0
   const test = 'bar-' + row.id
   const title = [row.name, start, end !== start && end, !node && percent + '%'].filter(Boolean).join('  ')
-  const hint = !props['aria-disabled'] ? title : title + '\n排期已锁定。' +
+  const hint = !props['aria-disabled'] ? title : title + '\n排期已锁定。仍可上下排序。' +
     (row.completed ? '在任务详情中重新打开后可拖动。' : '在任务详情中调低完成度后可拖动。')
   const empty = <span className="time-none" style={{ left: grid.scroll + 12 }}>待排期</span>
   const feedback = motion && !motion.release && landing && <>

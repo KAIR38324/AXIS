@@ -17,7 +17,7 @@
 
 | 工作 | 状态 | 要核对的结果 |
 | --- | --- | --- |
-| [#16 在 Windows 桌面复验 UI15 的新增交互](https://github.com/KAIR38324/AXIS/issues/16) | 待验证 | 用 WebView2 复验整列拖动、每日阶段和抽屉退出。 |
+| [#16 在 Windows 桌面复验 UI15 的新增交互](https://github.com/KAIR38324/AXIS/issues/16) | 待验证 | [信息区拖宽与上下排序](docs/evidence/ui16-reorder.md) 已通过浏览器测试，仍需用 WebView2 复验拖动、每日阶段和抽屉退出。 |
 | [#17 避免覆盖升级后积累旧程序副本](https://github.com/KAIR38324/AXIS/issues/17) | 维护 | 确认回滚需要与回收时机，避免旧副本持续占用系统盘。 |
 | [#18 核对升级后的 MCP 重连与工具刷新](https://github.com/KAIR38324/AXIS/issues/18) | 待验证 | [自动重连](docs/evidence/mcp-coverage.md) 已通过隔离桌面测试，仍需验证助手跨版本升级后的工具刷新。 |
 | [#19 整理尚未纳入版本库的验收脚本](https://github.com/KAIR38324/AXIS/issues/19) | 维护 | 逐项核对本地验收示例与六个脚本，区分待保留内容和临时文件。 |

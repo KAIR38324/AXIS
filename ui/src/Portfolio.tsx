@@ -21,6 +21,7 @@ export const columns = [
 ]
 
 type Sheet = {
+  moveProject(id:string,target:string,after:boolean):void
   pending:boolean
   fields:Column[]; projects:Project[]; definitions:Field[]; buckets?:Bucket[]; layout:Layout
   inspect(id:string):void; links:boolean; revealLinks():void
@@ -166,9 +167,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   },[line,group,offsets,first,last,layout.sort])
 
   const gantt = kind === 'gantt'
-  const {name,folded,header}=useTaskColumn(width,height,gantt,toggleColumns)
-  const other = folded ? 0 : fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
-  const all = layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
+  const attributes = fields.reduce((sum,c)=>c.visible?sum+c.width:sum,8)
+  const {name,folded,header,divider,pane}=useTaskColumn(width,height,gantt,toggleColumns,attributes)
+  const other = folded ? 0 : attributes
+  const split = gantt && !folded && name + other > pane
+  const all = !split && layout.frozen!==1 && name + other <= Math.max(180, Math.floor(width * .59))
   const fixed = all ? name + other : name
   const start = useMemo(() => {
     const first=rows.reduce<string | undefined>((min, row) => {
@@ -181,8 +184,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   }, [rows,groups.length])
   // If the loose columns would cover the calendar, give them a separate
   // horizontal viewport. One native header scrollbar drives every virtual row.
-  const split = gantt && !all && width - name - other < 96
-  const fieldWidth = split ? Math.max(0, width - name - 96) : other
+  const fieldWidth = split ? pane - name : other
   const fieldScroll = useRef<HTMLDivElement>(null)
   const [fieldOffset, setFieldOffset] = useState(0)
   useLayoutEffect(() => {
@@ -222,7 +224,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       date(row.summary?.range?.[0] ?? row.start), row.summary?.progress == null && row.progress == null ? '—' : progress(row) + '%',
       <Deviation days={row.actualDelta} />]
     const summary = gantt && row && isGroup(row) && all
-    const cells = <div role="presentation" className="axis-values"
+    const cells = <div role="presentation" className="axis-values" draggable={row && hierarchy.draggable}
       style={{ width: other, marginLeft: split && row ? -fieldOffset : 0,
         ...(!all && gantt && !split ? { position: 'relative', left: grid.scroll, zIndex: 1 } : {}) }}>
       {summary ? <div className="phase-progress">
@@ -264,7 +266,69 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     })
   }
   const multi = useSelection(lanes)
-  const hierarchy = useHierarchy([...groups,...rows],revision,filtered,locate)
+  const schedule = useSchedule(revision,multi.ids)
+  const hierarchy = useHierarchy([...groups,...rows],revision,!!(layout.sort?.length||layout.group?.length),
+    locate,(view as Sheet).moveProject,schedule)
+  const stopReorder=useRef<()=>void>(undefined)
+  useLayoutEffect(()=>()=>stopReorder.current?.(),[revision,kind])
+  function reorder(node:Lane,event:PointerEvent) {
+    const sheet=scroll.current
+    if(!sheet)return
+    stopReorder.current?.()
+    const controller=new AbortController()
+    const {signal}=controller
+    const pointer=event.pointerId
+    const rect=sheet.getBoundingClientRect()
+    let x=event.clientX,y=event.clientY, frame=0
+    const label=document.createElement('div')
+    label.className='schedule-tip reorder-tip'
+    label.textContent=node.name || node.id
+    label.ariaHidden='true'
+    function destination(){
+      const offset=y-rect.top-63+sheet!.scrollTop
+      const i=position(offset)
+      if(!lanes[i] || y<rect.top+63 || y>rect.bottom)return
+      return hierarchy.destination(node,lanes[i],(offset-offsets[i])/(offsets[i+1]-offsets[i]),false)
+    }
+    function paint(){
+      cancelAnimationFrame(frame)
+      const dy=y<rect.top+90 ? -10 : y>rect.bottom-28 ? 10 : 0
+      if(dy && y>=rect.top && y<=rect.bottom){
+        const last=sheet!.scrollTop
+        sheet!.scrollTop+=dy
+        if(last!==sheet!.scrollTop)frame=requestAnimationFrame(paint)
+      }
+      const drop=destination()
+      hierarchy.show(drop)
+      label.dataset.valid=String(!!drop)
+      label.style.transform='translate3d('+Math.max(8,Math.min(x+14,innerWidth-label.offsetWidth-8))+'px,'+
+        Math.min(y+14,innerHeight-48)+'px,0)'
+    }
+    function finish(commit:boolean){
+      if(signal.aborted)return
+      stopReorder.current=undefined
+      controller.abort()
+      label.remove()
+      cancelAnimationFrame(frame)
+      if(sheet!.hasPointerCapture(pointer))sheet!.releasePointerCapture(pointer)
+      delete sheet!.dataset.reordering
+      hierarchy.place(node,commit?destination():undefined)
+    }
+    if(event.type==='pointerup'){finish(true);return}
+    sheet.setPointerCapture(pointer)
+    stopReorder.current=()=>finish(false)
+    document.body.appendChild(label)
+    sheet.dataset.reordering=node.id
+    sheet.addEventListener('pointermove',e=>{if(e.pointerId===pointer){x=e.clientX;y=e.clientY;paint()}},{signal})
+    sheet.addEventListener('pointerup',e=>{if(e.pointerId===pointer){y=e.clientY;finish(true)}},{signal})
+    sheet.addEventListener('lostpointercapture',e=>{if(e.target===sheet&&e.pointerId===pointer)finish(false)},{signal})
+    sheet.addEventListener('pointercancel',()=>finish(false),{signal})
+    window.addEventListener('blur',()=>finish(false),{signal})
+    window.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();finish(false)}
+    },{signal,capture:true})
+    paint()
+  }
   const create = (view as Sheet).newItem
   function render(row?: Lane) {
     if(row?.kind==='bucket')return <div key={row.id} role="row" className="axis-item axis-group">
@@ -281,13 +345,15 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     const span = [...new Set(range.filter(Boolean))].join(' – ') || '未排期'
     const percent = row?.summary?.progress ?? row?.progress
     return <div role="row" key={row?String(row.groupKey??'')+row.id:'head'} data-task={row?.id} data-phase={row?.phase}
+      {...(row && hierarchy.handles(row))}
       data-kind={row?.kind} data-summary={all && gantt && structural || undefined}
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       data-link-target={row && dependency.draw?.target===row.id || undefined}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
       onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
-      <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}>
+      <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}
+        draggable={row && hierarchy.draggable}>
         <div className="axis-name" role={row ? 'gridcell' : 'columnheader'}
           style={{ width: name, paddingLeft: row && !folded ? (row.count && !filtered ? 5 : 30) + Math.min(4, row.level) * 12 : undefined }}>
           {!row ? header : folded ? <button className="task-dot" title={title} aria-label={title}
@@ -311,7 +377,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
             <i className="select-check"><Icon id="check" size={12}/></i>
             </button>
             <button className="task-name" aria-label={title} title={links?title+'\n'+relationText(row,true):title}
-              onClick={()=> (view as Sheet).inspect(row.id)} {...hierarchy.handles(row)}>
+              onClick={()=> (view as Sheet).inspect(row.id)}>
               {links?<><span>{title}</span><span className="dep-summary">{links}</span></>:title}
             </button>
             {structural && <small>{row.workCount ?? row.count}</small>}
@@ -319,6 +385,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
           </>}
         </div>
         {all && fields}
+        {!row && divider(width-grid.viewport)}
       </div>
       {!all && fields}
       <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}
@@ -334,9 +401,8 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       </div>
     </div>
   }
-  const schedule = useSchedule(revision,multi.ids)
   const dependency=useDependencies(scroll,lanes,revision,(view as Sheet).revealLinks,schedule.fail)
-  return <Scheduling.Provider value={schedule}><Multi.Provider value={multi}>
+  return <Scheduling.Provider value={{...schedule,reorder:hierarchy.draggable?reorder:undefined}}><Multi.Provider value={multi}>
     {dependency.preview}
     {hierarchy.modal}
     {multi.ids.length>0 && <BatchBar ids={multi.ids}/>}

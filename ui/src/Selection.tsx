@@ -175,7 +175,8 @@ async function describeMigration(args:Data,result:Data,rows:Task[]):Promise<Migr
   ]
   return {args,result,details,from:title(result.sourceProject),to:path.join(' / '),title:title(args.id)}
 }
-export function useHierarchy(rows:Task[], revision:number, filtered:boolean, locate:(id:string)=>void) {
+export function useHierarchy(rows:Task[], revision:number, sorted:boolean, locate:(id:string)=>void,
+  moveProject:(id:string,target:string,after:boolean)=>void, schedule:NonNullable<React.ContextType<typeof Scheduling>>) {
   const [request, ask] = useState<Migration>()
   const [error, fail] = useState('')
   const [pending, setPending] = useState(false)
@@ -189,14 +190,6 @@ export function useHierarchy(rows:Task[], revision:number, filtered:boolean, loc
       setReveal(undefined)
     }
   },[reveal, revision, locate])
-  function where(event:DragEvent, target:Task) {
-    if (target.kind==='project') return 'inside'
-    const rect = event.currentTarget.getBoundingClientRect()
-    const ratio = (event.clientY-rect.top)/rect.height
-    if (ratio<.28) return 'before'
-    if (ratio>.72 || target.kind==='milestone') return 'after'
-    return 'inside'
-  }
   async function run(op:string,args:Data) {
     setPending(true)
     fail('')
@@ -213,36 +206,74 @@ export function useHierarchy(rows:Task[], revision:number, filtered:boolean, loc
       fail(err instanceof Error ? err.message : '移动失败，请重试。')
     } finally {setPending(false)}
   }
-  function drop(event:DragEvent, target:Task) {
-    event.preventDefault()
+  type Placement = 'before'|'after'|'inside'
+  function destination(node:Task, target:Task, ratio:number, nest:boolean) {
+    if (pending || sorted || node.id===target.id) return
+    if (node.kind==='project') {
+      const project=rows.find(r=>r.id===target.project)
+      if(!project || project.id===node.id)return
+      return {target:project,where:rows.findIndex(r=>r.id===node.id)<rows.indexOf(project)?'after' as const:'before' as const}
+    }
+    if(node.kind==='stage'){
+      while(target.kind!=='stage' && target.parent && target.parent!==target.project) {
+        const parent=rows.find(r=>r.id===target.parent)
+        if(!parent)break
+        target=parent
+        nest=false
+      }
+    }
+    if(node.id===target.id)return
+    let where:Placement=ratio<.5?'before':'after'
+    if(!nest && Math.abs(ratio-.5)<.12){
+      where=rows.findIndex(r=>r.id===node.id)<rows.findIndex(r=>r.id===target.id)?'after':'before'
+    }
+    if(target.kind==='project' || (nest && ratio>=.28 && ratio<=.72 && target.kind!=='milestone'
+        && (node.kind!=='stage'||target.kind==='stage')))where='inside'
+    return {target,where}
+  }
+  type Drop = ReturnType<typeof destination>
+  function show(drop:Drop) {
+    mark(drop ? drop.target.id+'|'+drop.where : '')
+  }
+  function place(node:Task, drop:Drop) {
     mark('')
-    const node = source.current
-    if (!node || node.id===target.id || pending) return
-    const whereTo = where(event,target)
+    if(!drop)return
+    const {target,where:whereTo}=drop
+    if(node.kind==='project')return moveProject(node.id,target.id,whereTo==='after')
     const parent = whereTo==='inside' ? target.id : target.parent ?? target.project
-    const siblings = rows.filter(r=>r.id!==node.id && (r.parent ?? r.project)===parent && r.kind!=='project')
-    const index = whereTo==='inside' ? undefined : siblings.findIndex(r=>r.id===target.id)+(whereTo==='after'?1:0)
-    const args = {id:node.id,revision,index}
+    const anchor = whereTo==='inside' ? {} : whereTo==='before'?{beforeId:target.id}:{afterId:target.id}
+    const args = {id:node.id,revision,...anchor}
     if (target.project !== node.project) void run('move.preview',{...args,target:parent})
+    else if(parent===(node.parent??node.project))void schedule.save({op:'tree.move',args:{...args,parent}})
     else void run('tree.move',{...args,parent})
   }
+  function nativeDrop(e:DragEvent, row:Task) {
+    const rect=e.currentTarget.getBoundingClientRect()
+    return source.current ? destination(source.current,row,(e.clientY-rect.top)/rect.height,
+      !!(e.target as Element).closest('.task-name')) : undefined
+  }
+  const draggable=!sorted && !pending
   function handles(row:Task) {
     return {
-      draggable: !filtered && !pending && ['task','stage'].includes(row.kind),
-      'data-insert':over.startsWith(row.id+'|') ? over.split('|')[1] : undefined,
+      'data-placement':over.startsWith(row.id+'|') ? over.slice(row.id.length+1) : undefined,
       onDragStart:(e: DragEvent)=>{
+        if(!draggable || !(e.target as Element).closest('.axis-fixed,.axis-values')){e.preventDefault();return}
         source.current=row
         e.dataTransfer.setData('text/plain',row.name)
         e.dataTransfer.effectAllowed='move'
       },
       onDragOver:(e:DragEvent)=>{
-        if (!source.current || source.current===row) return
+        if (!source.current) return
         e.preventDefault()
-        mark(row.id+'|'+where(e,row))
+        show(nativeDrop(e,row))
       },
       onDragLeave:()=>mark(''),
       onDragEnd:()=>{mark('');source.current=null},
-      onDrop:(e:DragEvent)=>drop(e,row),
+      onDrop:(e:DragEvent)=>{
+        e.preventDefault()
+        if(source.current)place(source.current,nativeDrop(e,row))
+        source.current=null
+      },
     }
   }
   const notice = error && <p role="alert" className="schedule-error">{error}<button onClick={()=>fail('')}>关闭</button></p>
@@ -262,5 +293,5 @@ export function useHierarchy(rows:Task[], revision:number, filtered:boolean, loc
       <button disabled={pending} className="primary" onClick={()=>void run('move.commit',{...request.args,confirm:request.result.preview})}>确认移动</button>
     </div>
   </dialog> : notice
-  return {handles,modal}
+  return {handles,modal,draggable,destination,show,place}
 }
