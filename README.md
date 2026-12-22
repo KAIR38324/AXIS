@@ -1,35 +1,79 @@
-# AXIS
+![AXIS · 多项目甘特图与每日计划](docs/readme/axis.svg)
 
-AXIS 是一款在 Windows 本地运行的多项目排期工具。在甘特图上对齐多个项目的计划，再到「我的一天」查看当天要做的事和预计投入。
+<h3 align="center">用一张甘特图安排多个项目，按天查看待办与工时</h3>
+<p align="center">Windows 桌面应用　 ·　 本地存储　 ·　 可通过 MCP 连接 AI 助手</p>
 
-**[下载最新版本](https://github.com/KAIR38324/AXIS/releases/latest)** · [MCP 工具与示例](docs/evidence/mcp-coverage.md) · [UI15 验收记录](docs/evidence/ui15-interactions.md)
+<p align="center">
+  <strong><a href="https://github.com/KAIR38324/AXIS/releases/latest">下载 Windows x64 版</a></strong>
+ 　·　<a href="#quick-start">快速开始</a>
+ 　·　<a href="#mcp-setup">连接 AI 助手</a>
+ 　·　<a href="ROADMAP.md">开发路线图</a>
+</p>
 
-[开发路线图](ROADMAP.md) · [待办清单](https://github.com/KAIR38324/AXIS/issues) · [版本里程碑](https://github.com/KAIR38324/AXIS/milestones)
+[![AXIS 项目总览。样机交付、工作室改造和作品集上线共享一条时间轴，展开的阶段展示任务进度与依赖。](docs/readme/overview.png)](docs/readme/overview.png)
 
-## 安装与升级
+**12 月 24 日作品集上线，25 日交付样机，26 日验收工位。** 三个项目单独看都排得开，放到一起，才能看出哪几天最忙。展开「空间与照明」，就能看到灯具安装要等照明布局确认。
 
-在 Release 的附件中选择 x64 中文版 `.msi`。运行需要 Microsoft Edge WebView2。首版 v0.1.0 对应 UI15，安装包未做 Windows 代码签名。下载后可在 PowerShell 中计算 SHA-256，与同一版本的 `SHA256SUMS.txt` 核对。
+- **调整排期**　拖动彩色任务条改期。首次排期会留下原始基线，之后仍能看出提前或推迟了几天。
+- **跟踪依赖**　从任务条尾部拖到下一项的头部建立依赖。按住 <kbd>Ctrl</kbd> 再连一次即可解除。
+- **聚焦交付**　打开「仅看未完成」保留项目与阶段层级，或按类型筛选，只看各项目的里程碑。
+
+## 我的一天
+
+**3 个项目，5 项待办，已估时 3 小时 15 分。** 性能测试、确认照明布局和核对项目文案都有预计工时。资料核对和外观复查还没估时，也会出现在清单里。
+
+[![我的一天。按项目分组的每日大纲列出所属阶段、原始基线、偏差和预计工时，左侧月历可以切换日期。](docs/readme/day.png)](docs/readme/day.png)
+
+用「显示属性」挑选想看的字段，在「随手记录」里写 Markdown 大纲。只列待办也可以，需要时再安排到具体时段。
+
+<a name="quick-start"></a>
+
+## 快速开始
+
+1. 在 [Releases](https://github.com/KAIR38324/AXIS/releases/latest) 下载 x64 中文版 `.msi` 并安装。运行需要 Microsoft Edge WebView2。
+2. 打开 AXIS，选择 **从参考样式开始** 体验上图的三个示范项目，或选择 **新建项目** 从空白开始。
+3. 在「总览」中展开一个阶段，给任务排上今天的日期，再打开「我的一天」查看。
+
+> 截图来自 `main` 分支，使用示范数据。已发布的 [v0.1.0（UI15）](https://github.com/KAIR38324/AXIS/releases/tag/v0.1.0) 与截图可能略有差异。安装包包含的功能以对应版本说明为准。
+
+<details>
+<summary><strong>安装包校验与升级</strong></summary>
+
+v0.1.0 安装包未做 Windows 代码签名。下载后，在安装包所在目录打开 PowerShell，计算 SHA-256 并与同一版本的 `SHA256SUMS.txt` 核对。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.1.0_x64_zh-CN.msi
 ```
 
-升级前建议先导出备份，选择「本地设置 → 完全退出」后再运行安装包。单击窗口右上角的关闭按钮会让 AXIS 留在托盘。
+升级前建议先导出备份，再选择「本地设置 → 完全退出」并运行安装包。点击窗口右上角的关闭按钮会让 AXIS 留在托盘。
 
-## 第一次使用
+</details>
 
-1. **打开项目总览。** 从开始页新建项目，或导入示范项目。在总览中切换「仅看未完成」可以保留未完成任务的项目和阶段层级。
-2. **安排任务。** 拖动彩色时间条调整日期。首次排期记录原始基线，后续改期仍保留这组日期。按住 Ctrl 重连已有依赖可以解除关系。
-3. **查看今天。** 每日大纲按项目分组，任务显示所属阶段、基线和偏差。「显示属性」可调整字段。已排期但未估时的任务也会出现在当天清单中。
-4. **处理变更。** 已完成任务的排期会锁定。新增工作可在原项目下另建任务，原任务需要返工时可在详情里重新打开，或把手动设置的完成度调低。
+<details>
+<summary><strong>为什么有些任务条拖不动？</strong></summary>
 
-## 连接本地 AI 助手
+已完成任务的排期会锁定。新增工作可以在原项目下另建任务。原任务需要返工时，在详情里重新打开，或调低手动设置的完成度。
 
-保持 AXIS 运行，在「本地设置 → 助手连接」中选择允许访问的项目和操作。把生成的配置保存在助手的本机设置中。客户端通过 `axis-desktop.exe --mcp` 使用 stdio 通信，连接后可调用 `tools/list` 查看获准使用的工具。
+</details>
 
-仓库保存源代码与开发文档。项目、附件、备份和授权凭据由本机管理。请勿把含令牌的配置提交到 Git。
+<a name="mcp-setup"></a>
 
-## 源码导航
+## 连接 AI 助手
+
+保持 AXIS 运行，在「本地设置 → 助手连接」中选择允许访问的项目和操作，再把生成的配置保存到助手的本机设置中。接下来可以试试这条指令。
+
+> 帮我列出本周三个项目的里程碑，按日期排序。再找出今天还没估时的任务，先不要修改排期。
+
+客户端通过 `axis-desktop.exe --mcp` 使用 stdio 通信。调用 `tools/list` 查看已授权工具，或阅读 [MCP 工具与示例](docs/evidence/mcp-coverage.md)。
+
+项目、附件、备份和授权凭据由本机管理。**请勿将含令牌的配置提交到 Git。**
+
+## 参与开发
+
+[开发路线图](ROADMAP.md)　·　[问题与建议](https://github.com/KAIR38324/AXIS/issues)　·　[版本里程碑](https://github.com/KAIR38324/AXIS/milestones)　·　[UI15 验收记录](docs/evidence/ui15-interactions.md)
+
+<details>
+<summary><strong>源码目录</strong></summary>
 
 | 目录 | 内容 |
 | --- | --- |
@@ -38,3 +82,5 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.1.0_x64_zh-CN.msi
 | [ui](ui) | React 和 TypeScript 界面 |
 | [mcp](mcp) | MCP 工具、权限和本机通信 |
 | [e2e](e2e) | Playwright 交互测试 |
+
+</details>
