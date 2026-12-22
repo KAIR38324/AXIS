@@ -178,6 +178,7 @@ fn relations(op: &str, a: &Value, path: &str) -> Result<(), Value> {
                 }
             }
         }
+        "trash.preview" => exactly_one("id", "ids")?,
         "template.save" => exactly_one("source", "field")?,
         "value.set" => exactly_one("value", "inherit")?,
         "stage.create" if !has("project") && !has("parent") => {

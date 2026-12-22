@@ -326,6 +326,84 @@ fn combine(steps: Vec<Value>) -> Result<Value, Fault> {
     )
 }
 
+// Only emit field names for free text, IDs of related rows, documents and arrays.
+// Receipts are persisted for idempotency, so bound their extra size.
+fn describe_changes(change: &Value, result: &mut Value) {
+    let old: BTreeMap<_, _> = change["before"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|r| Some((r["id"].as_str()?, r)))
+        .collect();
+    let mut changes = Vec::new();
+    let mut add = |v| {
+        if changes.len() < 200 {
+            changes.push(v)
+        } else {
+            result["changesTruncated"] = json!(true)
+        }
+    };
+    for row in change["after"].as_array().into_iter().flatten() {
+        let Some(id) = row["id"].as_str() else {
+            continue;
+        };
+        let Some(prev) = old.get(id) else {
+            add(json!({"id":id,"field":"created"}));
+            continue;
+        };
+        let fields: std::collections::BTreeSet<_> = [*prev, row]
+            .into_iter()
+            .filter_map(Value::as_object)
+            .flat_map(|o| o.keys())
+            .collect();
+        for k in fields {
+            if prev.get(k) == row.get(k) {
+                continue;
+            }
+            let mut entry = json!({"id":id,"field":k});
+            if matches!(
+                k.as_str(),
+                "order"
+                    | "progress"
+                    | "status"
+                    | "completed"
+                    | "start"
+                    | "end"
+                    | "actualEnd"
+                    | "priority"
+                    | "deleted"
+                    | "archived"
+                    | "parent"
+                    | "parentProgress"
+                    | "closedOn"
+            ) {
+                entry["before"] = prev[k].clone();
+                entry["after"] = row[k].clone();
+            }
+            add(entry);
+        }
+    }
+    for (key, label) in [
+        ("calendar", "calendar"),
+        ("fieldDelta", "field"),
+        ("fieldDeltas", "fields"),
+        ("viewDelta", "view"),
+        ("templateDelta", "template"),
+        ("outlineDeltas", "outline"),
+        ("timer", "timer"),
+        ("snapshots", "baseline"),
+        ("remove", "removed"),
+    ] {
+        if change
+            .get(key)
+            .is_some_and(|v| !v.is_null() && v.as_array().is_none_or(|a| !a.is_empty()))
+        {
+            add(json!({"field":label}));
+        }
+    }
+    result["changes"] = json!(changes);
+}
+
 fn replay(
     s: &Store,
     c: &Context,
@@ -497,6 +575,7 @@ pub(crate) fn commit(
     result["revision"] = json!(revision);
     if c.origin == "mcp" {
         result["affected"] = change["affected"].clone();
+        describe_changes(&change, &mut result);
     }
     let event = json!({"actor":c.actor,"workspace":c.workspace,"now":c.now,"origin":c.origin,"key":key,"op":req["op"],"reason":reason,"draft":change});
     tx.execute("UPDATE workspace SET revision=?", [revision])?;

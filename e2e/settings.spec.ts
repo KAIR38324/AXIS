@@ -1,5 +1,29 @@
 import { test, expect } from './fixtures'
 
+test('task detail counts workdays without changing the plan',async({page,w})=>{
+  await w.open('gantt')
+  await page.getByTestId('row-T2').locator('.task-name').click()
+  await expect(page.getByText('3 自然日 · 1 工作日')).toBeVisible()
+})
+
+test('diagnostics show sanitized results and copy without arguments',async({page,w})=>{
+  await w.open('gantt')
+  const {token}=await w.call('access.grant',{client:'诊断测试',projects:['A'],scopes:['read']})
+  await w.call('driver.mcp',{token,name:'get',input:{id:'T2'}})
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'])
+  await page.getByRole('button',{name:'设置',exact:true}).click()
+  const dialog=page.getByRole('dialog',{name:'本地设置'})
+  await dialog.getByRole('tab',{name:'助手连接'}).click()
+  await dialog.getByText('连接诊断',{exact:true}).click()
+  await expect(dialog.getByText('OK',{exact:true})).toBeVisible()
+  await dialog.getByRole('button',{name:'复制记录'}).click()
+  await expect(dialog.getByText('已复制诊断记录')).toBeVisible()
+  const copy=await page.evaluate(()=>navigator.clipboard.readText())
+  expect(JSON.parse(copy)[0].method).toBe('get')
+  expect(copy).not.toContain('T2')
+  expect(copy).not.toContain(String(token))
+})
+
 test('settings group appearance, backup and assistant controls without losing changes', async ({page, w},info) => {
   await w.open('gantt')
   await page.getByRole('button',{name:'设置',exact:true}).click()
@@ -16,6 +40,10 @@ test('settings group appearance, backup and assistant controls without losing ch
   await shot('data')
   await dialog.getByRole('spinbutton').fill('21')
   await tab('助手连接').click()
+  await dialog.getByText('连接诊断',{exact:true}).click()
+  await expect(dialog.getByText('本次启动后暂无请求')).toBeVisible()
+  await dialog.getByRole('button',{name:'刷新诊断'}).click()
+  await dialog.getByText('连接诊断',{exact:true}).click()
   await dialog.getByRole('button',{name:'连接助手'}).click()
   await dialog.getByLabel('客户端名称').fill('本地测试')
   await shot('assistant')
@@ -44,7 +72,7 @@ test('settings stay within narrow windows and allow cancelling restore', async (
   }
   await dialog.getByRole('button',{name:'立即备份'}).click()
   await expect(dialog.getByRole('status')).toContainText('备份已核验')
-  await dialog.locator('summary').click()
+  await dialog.locator('summary').filter({hasText:'本地备份'}).click()
   await dialog.getByRole('button',{name:'预览'}).first().click()
   await expect(page.getByRole('dialog',{name:'恢复预览'})).toBeVisible()
   await page.getByRole('button',{name:'取消',exact:true}).click()

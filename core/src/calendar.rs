@@ -109,9 +109,12 @@ impl Calendar {
         Ok(())
     }
 
-    pub fn day(&self, d: Date) -> Day {
+    fn pattern_day(&self, d: Date) -> Day {
         let n = ((d - self.anchor).whole_days() + self.offset).rem_euclid(14) as usize;
-        let mut day = self.weeks[n / 7][n % 7];
+        self.weeks[n / 7][n % 7]
+    }
+    pub fn day(&self, d: Date) -> Day {
+        let mut day = self.pattern_day(d);
         if let Some(patch) = self.overrides.get(&d) {
             if let Some(work) = patch["work"].as_bool() {
                 day.work = work;
@@ -124,7 +127,7 @@ impl Calendar {
     }
 }
 
-fn duration(a: &Value) -> Result<Value, Fault> {
+fn duration(s: &Store, a: &Value) -> Result<Value, Fault> {
     let end = date(&a["end"])?;
     let milestone = match a.get("kind").map(Value::as_str) {
         None | Some(Some("task")) => false,
@@ -139,7 +142,34 @@ fn duration(a: &Value) -> Result<Value, Fault> {
     if end < start || (milestone && start != end) {
         return Err(Fault::invalid());
     }
-    Ok(json!({"days":if milestone{0}else{(end-start).whole_days()+1}}))
+    let natural = if milestone {
+        0
+    } else {
+        (end - start).whole_days() + 1
+    };
+    match a.get("mode").and_then(Value::as_str).unwrap_or("calendar") {
+        "calendar" => Ok(json!({"days":natural})),
+        "work" => {
+            let cal = Calendar::load(s)?;
+            // Count whole two-week cycles once, then adjust only explicit exceptions.
+            let cycle = cal.weeks.iter().flatten().filter(|d| d.work).count() as i64;
+            let mut count = natural / 14 * cycle;
+            let tail = natural % 14;
+            for i in 0..tail {
+                count += i64::from(cal.day(start + time::Duration::days(i)).work);
+            }
+            if natural >= 14 {
+                let first = start + time::Duration::days(tail);
+                for (&day, patch) in cal.overrides.range(first..=end) {
+                    if let Some(work) = patch["work"].as_bool() {
+                        count += i64::from(work) - i64::from(cal.pattern_day(day).work);
+                    }
+                }
+            }
+            Ok(json!({"days":count,"calendarDays":natural,"mode":"work"}))
+        }
+        _ => Err(Fault::parameter("mode", "calendar 或 work")),
+    }
 }
 
 fn current(s: &Store, slot: &str) -> Result<Value, Fault> {
@@ -154,7 +184,7 @@ fn current(s: &Store, slot: &str) -> Result<Value, Fault> {
 pub fn calendar(s: &Store, req: &Value) -> Result<Value, Fault> {
     let a = &req["args"];
     if req["op"] == "duration" {
-        return duration(a);
+        return duration(s, a);
     }
     let mut cal = Calendar::load(s)?;
     let (slot, before, after, result) = match req["op"].as_str() {

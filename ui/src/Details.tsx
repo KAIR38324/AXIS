@@ -49,6 +49,17 @@ function Plan({row,roll,comparison,save}:{row:Row;roll:Roll;comparison:Task;save
   const node=row.kind==='milestone',task=row.kind==='task',parent=task&&roll.hasChildren
   const dates=roll.range ?? [row.start,row.end]
   const [a,b]=dates
+  const [duration,setDuration]=useState('')
+  useEffect(()=>{
+    let current=true
+    setDuration('')
+    if(!node&&a&&b){
+      void request('duration',{start:a,end:b,mode:'work'}).then(d=>{
+        if(current)setDuration(d.calendarDays+' 自然日 · '+d.days+' 工作日')
+      }).catch(()=>{if(current)setDuration('暂时无法计算')})
+    }
+    return ()=>{current=false}
+  },[node,a,b])
   return <>
     {task && <>
       <dt>状态</dt><dd><select aria-label="状态" value={row.completed?'done':row.status ?? 'todo'}
@@ -78,6 +89,7 @@ function Plan({row,roll,comparison,save}:{row:Row;roll:Roll;comparison:Task;save
     </form>:node&&!row.bind?<input type="date" aria-label="节点日期" defaultValue={b??''} key={b}
       onBlur={e=>{if(e.target.value&&e.target.value!==b)void save('node.move',{date:e.target.value})}}/>:span(dates)}</dd>
     {(task||node)&&<>
+      {task&&a&&b&&<><dt>计划工期</dt><dd title="含首尾日，按大小周和调休计算">{duration||"—"}</dd></>}
       <dt>实际完成</dt><dd><input type="date" aria-label="实际完成日期" defaultValue={row.actualEnd??''} key={row.actualEnd}
         onBlur={e=>{const v=e.target.value;if(v!==(row.actualEnd??''))void save(node?'node.edit':'task.edit',{actualEnd:v||null})}}/></dd>
       <dt>对比基线</dt><dd>{span([comparison.baseline?.start,comparison.baseline?.end])}</dd>

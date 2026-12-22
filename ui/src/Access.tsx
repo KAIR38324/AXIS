@@ -102,6 +102,56 @@ export function Access(): ReactElement {
       <textarea rows={7} readOnly aria-label="MCP 配置" onFocus={e=>e.target.select()} value={config}/>
       <button onClick={()=>show('')}>已保存，隐藏配置</button>
     </>}
+    <Diagnostics/>
     {error && <p role="alert">{error}</p>}
   </section>
+}
+
+type Trace = {time:string; method:string; code:string; ms:number}
+
+function Diagnostics() {
+  const [entries,setEntries]=useState<Trace[]>()
+  const [notice,setNotice]=useState('')
+  const [fallback,manual]=useState('')
+  async function refresh(){
+    setNotice('')
+    manual('')
+    try {
+      const result=await request('access.diagnostics')
+      setEntries(result.entries as Trace[])
+    } catch {
+      setEntries(undefined)
+      setNotice('无法读取本机服务状态，请检查 AXIS 是否已启动 MCP。')
+    }
+  }
+  async function copy(){
+    const text=JSON.stringify(entries,null,2)
+    try {
+      await navigator.clipboard.writeText(text)
+      setNotice('已复制诊断记录')
+    } catch {
+      manual(text)
+      setNotice('请选中下方内容手动复制')
+    }
+  }
+  return <details className="mcp-trace" onToggle={e=>{if(e.currentTarget.open)void refresh()}}>
+    <summary>连接诊断</summary>
+    <div className="pref-row">
+      <strong>{entries?'桌面服务可响应':'本机 MCP'}</strong>
+      <button onClick={refresh}>刷新诊断</button>
+      <button disabled={!entries?.length} onClick={copy}>复制记录</button>
+    </div>
+    <small>仅保留本次启动后到达桌面端的最近 100 条请求。离线握手和未送达的请求不会显示。</small>
+    {entries?.length===0 && <p>本次启动后暂无请求</p>}
+    {!!entries?.length && <div className="trace-list" tabIndex={0}>
+      {entries.map((item,i)=><div key={i}>
+        <time title={item.time}>{item.time.slice(11,19)}</time>
+        <span>{item.method}</span>
+        <span className={item.code==='OK'?'success':''}>{item.code}</span>
+        <time>{item.ms} ms</time>
+      </div>)}
+    </div>}
+    {notice && <p role="status">{notice}</p>}
+    {fallback && <textarea aria-label="诊断记录" readOnly value={fallback} onFocus={e=>e.target.select()}/>}
+  </details>
 }

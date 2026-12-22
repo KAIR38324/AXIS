@@ -18,6 +18,7 @@ use std::path::Path;
 #[derive(Clone, Copy)]
 pub struct LocalConfig(pub uuid::Uuid);
 pub struct Service {
+    diagnostics: std::cell::RefCell<std::collections::VecDeque<Value>>,
     grants: Grants,
     pending: std::cell::RefCell<Vec<approval::Ticket>>,
 }
@@ -51,6 +52,7 @@ fn discovery_result(method: &str, auth: &Context) -> Option<Value> {
 impl Service {
     pub fn open(home: &Path) -> Result<Self, Fault> {
         Ok(Self {
+            diagnostics: Default::default(),
             grants: Grants::open(home)?,
             pending: Default::default(),
         })
@@ -59,11 +61,43 @@ impl Service {
         LocalConfig(self.grants.channel)
     }
     pub fn local(&self, op: &str, args: Value, ctx: &Context) -> Value {
+        if op == "diagnostics" {
+            return json!({"entries":*self.diagnostics.borrow()});
+        }
         self.grants
             .local(op, &args, ctx)
             .unwrap_or_else(|e| json!({"code":e.code,"message":e.message}))
     }
     pub fn rpc(&self, token: &str, msg: Value, ctx: &Context, store: &mut dyn Runtime) -> Value {
+        let start = std::time::Instant::now();
+        let result = self.dispatch(token, &msg, ctx, store);
+        // Never retain caller-provided text, arguments, payloads or credentials.
+        let method = match msg["method"].as_str() {
+            Some("tools/call") => catalog::TOOLS
+                .iter()
+                .find(|t| t.name == msg["params"]["name"])
+                .map_or("unknown", |t| t.name),
+            Some(m @ ("initialize" | "ping" | "tools/list")) => m,
+            _ => "unknown",
+        };
+        let code = if let Some(n) = result["error"]["code"].as_i64() {
+            n.to_string()
+        } else {
+            result["result"]["structuredContent"]["code"]
+                .as_str()
+                .unwrap_or("OK")
+                .to_owned()
+        };
+        let mut entries = self.diagnostics.borrow_mut();
+        if entries.len() >= 100 {
+            entries.pop_back();
+        }
+        entries.push_front(
+            json!({"time":ctx.now,"method":method,"code":code,"ms":start.elapsed().as_millis()}),
+        );
+        result
+    }
+    fn dispatch(&self, token: &str, msg: &Value, ctx: &Context, store: &mut dyn Runtime) -> Value {
         let id = &msg["id"];
         if msg["jsonrpc"] != "2.0"
             || !msg["method"].is_string()

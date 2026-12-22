@@ -170,7 +170,7 @@ fn finish(s: &Store, c: &Context, op: &str, mut data: Value) -> Result<Value, Fa
     }
     // A later revision would let a stale group replacement pass the write check.
     // These commands already captured the revision inside their read transaction.
-    if !matches!(op, "agenda" | "outline.get") {
+    if !matches!(op, "agenda" | "outline.get" | "trash.preview") {
         data["revision"] = json!(s.revision()?);
     }
     Ok(data)

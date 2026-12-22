@@ -31,6 +31,7 @@
 | 任务与阶段 | `move_preview` | `move.preview` | id target ?before ?after ?index | read | 预览跨项目移动 · 只读 |
 | 任务与阶段 | `move_commit` | `move.commit` | id target confirm ?before ?after ?index | write | 按预览移动 · 提交并记录历史 |
 | 任务与阶段 | `batch` | `batch` | ops | write | 批量编辑和创建。每步按权限检查，整批提交或回滚 |
+| 任务与阶段 | `trash_preview` | `trash.preview` | ?id ?ids | read | 预览移入回收站的条目与可见关联 · 只读 |
 | 任务与阶段 | `trash` | `trash` | id | write | 移入回收站 · 提交并记录历史 |
 | 任务与阶段 | `restore` | `restore` | id | write | 从回收站恢复 · 提交并记录历史 |
 | 日期和关系 | `preview` | `preview` | ?id ?ids ?action ?days ?start ?end ?edge ?date | read | 预览改期 · 只读 |
@@ -51,7 +52,7 @@
 | 计划快照 | `snapshot` | `snapshot` | project ?base name | baseline | 独立命名快照，保留原始基线 |
 | 计划快照 | `supplement` | `supplement` | id ?base | baseline | 为原始基线补录缺失项 |
 | 个人时间 | `day` | `day` | date ?settings ?count | calendar | 查询工作日 · 只读 |
-| 个人时间 | `duration` | `duration` | end ?start ?kind | calendar | 计算工期 · 只读 |
+| 个人时间 | `duration` | `duration` | end ?start ?kind ?mode | calendar | 含首尾日，calendar 自然日（默认），work 按大小周及调休，里程碑为零 · 只读 |
 | 个人时间 | `daily` | `daily` | date ?project ?details | calendar | 每日清单 · 只读 |
 | 个人时间 | `agenda` | `agenda` | date ?count ?project ?properties ?customFields | calendar | 查询每日清单和工时，可选返回任务属性、原始基线和偏差 |
 | 个人时间 | `outline_get` | `outline.get` | date ?count ?project | calendar | 读取授权范围内的每日大纲 · 只读 |
@@ -104,7 +105,7 @@
 | 历史与维护 | `history_clear` | `history.clear` | — | maintenance | 申请清空历史 · 本机逐次确认，先核对差异和不可撤销部分 |
 | 界面控制 | `navigate` | `navigate` | ?project ?id ?view ?date | window | 打开主窗口并定位 · 立即定位，不写历史 |
 
-目录共 9 个领域、95 个工具名。M3 验证普通写入和连带授权，M4 验证本机审批，M5 验证显式导航和客户端往返。每个工具按权限筛选，授权决定客户端可见数量。详见[通用客户端实测](lifeos.md)。测试覆盖关键路径，未逐一实测所有参数组合。
+目录共 9 个领域、96 个工具名。M3 验证普通写入和连带授权，M4 验证本机审批，M5 验证显式导航和客户端往返。每个工具按权限筛选，授权决定客户端可见数量。详见[通用客户端实测](lifeos.md)。测试覆盖关键路径，未逐一实测所有参数组合。
 
 ## 客户端使用
 
@@ -123,6 +124,13 @@
 首次换用新版时请在助手端重连一次，以便加载新的 `--mcp` 进程。若助手已禁用 AXIS 连接，需要在助手内重新启用。撤销授权后，自动重连不会恢复旧权限。
 
 2026-12-22 在 Windows 隔离目录用合成授权验证。旧版在桌面未启动时握手退出，系统错误为 2。开发版 Release 使用同一个 stdio 进程先握手并列出工具，再两次启动独立桌面进程并调用 `list_projects`，两次均成功。每次退出桌面后调用均返回 -32000，stdio 进程仍存活。另有 [桌面进程测试](../../desktop/tests/mcp_reconnect.rs) 覆盖撤销和通道身份检查。尚未在小牧的真实升级会话中验证工具刷新。
+
+### 轻量 MCP 专项
+
+- 成功提交的工作区写入在 `changes` 中报告变动。普通条目返回 ID 和字段名，排序、进度、日期等提供 `before` 与 `after`。正文、附件等不复制内容，新增对象用 `created` 标识。批量比较初始和最终状态，单次最多列 200 项，超出时 `changesTruncated` 为 true，按 `affected` 回读。日历、视图等单独存储的内容按类别标记。旧回执重放仍使用原格式。
+- 删除前调用 `trash_preview`，传 `id` 或 `ids`。返回去重后的 `rows`、`affected` 和授权内跨越选择范围的依赖及里程碑绑定 `related`。关联项不会跟随删除。预览不锁定内容，请使用返回的 `revision` 提交 `trash` 或批量操作。批量时只提交顶层条目，勿重复提交其子项。
+- `duration` 的 `mode` 默认为 `calendar`，`work` 返回工作日数 `days` 及自然日数 `calendarDays`。首尾日期均计入，里程碑均为零。按个人大小周和手动调休计算，节假日需自行设置，不改变排期。
+- 本地设置中的助手连接可刷新和复制最近 100 条桌面请求的时间、方法、结果及耗时。记录仅保存在服务内存，不含令牌和请求参数。未抵达桌面的请求不在其中。
 
 ### UI17 排序、字段和报错
 

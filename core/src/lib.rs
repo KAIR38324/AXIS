@@ -94,6 +94,7 @@ fn dispatch(s: &mut Store, c: &Context, req: &Value) -> Result<Value, Fault> {
             tx.commit()?;
             Ok(result)
         }
+        Some("trash.preview") => trash::preview(s, c, req),
         Some("move.preview") => {
             let tx = s.db.unchecked_transaction()?;
             commit::authorize(s, c, req, "read")?;

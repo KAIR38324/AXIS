@@ -127,3 +127,13 @@
   .pref-panel:not([hidden]) { animation:none }
   .pref-switch::before, .pref-sample i { transition:none }
 }
+
+.mcp-trace { margin-top:14px; border-top:1px solid var(--line); padding-top:10px }
+.mcp-trace summary { cursor:pointer; color:var(--muted); padding:5px 0; font-weight:600 }
+.mcp-trace summary:hover,.mcp-trace[open] summary { color:var(--violet) }
+.trace-list { max-height:190px; overflow:auto; margin-top:8px; font-size:12px; font-variant-numeric:tabular-nums }
+.trace-list>div { display:grid; grid-template-columns:64px 1fr 1fr 60px; gap:5px; align-items:center; padding:7px 3px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.trace-list time { color:var(--muted) }
+.trace-list time:last-child { text-align:right }
+.trace-list span:nth-child(3) { color:#b64617 }
+.trace-list span.success { color:#098271 }

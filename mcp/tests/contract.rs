@@ -328,7 +328,7 @@ fn declared_input_sets_match_the_guide() {
     let result = c.wire(json!({"id":1,"jsonrpc":"2.0","method":"tools/list"}));
     let guide = include_str!("../../docs/evidence/mcp-coverage.md");
     let tools = result["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 95);
+    assert_eq!(tools.len(), 96);
     for tool in tools {
         let name = tool["name"].as_str().unwrap();
         let row = guide

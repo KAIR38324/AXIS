@@ -204,7 +204,7 @@ impl Host {
                 if result.get("token").is_some() {
                     result["command"] = json!(std::env::current_exe().map_err(|_| storage())?);
                 }
-                if op != "access.clients" {
+                if !matches!(op,"access.clients"|"access.diagnostics") {
                     self.approvals_changed()
                 }
                 Ok(result)

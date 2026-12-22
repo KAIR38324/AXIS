@@ -54,6 +54,9 @@ pub fn field(op: &str, k: &str) -> Value {
         "type" => {
             json!({"type":"string","enum":["text","number","percent","date","checkbox","link","member","attachment","single","multi"]})
         }
+        "mode" if op == "duration" => {
+            json!({"type":"string","enum":["calendar","work"],"default":"calendar"})
+        }
         "kind" if op == "duration" => json!({"type":"string","enum":["task","milestone"]}),
         "kind" if op == "log.append" => json!({"type":"string","enum":["work","note","progress"]}),
         "kind" => json!({"type":"string","enum":["gantt","table","day","milestones","history"]}),
@@ -138,7 +141,7 @@ pub fn constraints(op: &str, input: &mut Value) {
         "complete" => &["date", "actualEnd"],
         "value.set" => &["value", "inherit"],
         "template.save" => &["source", "field"],
-        "shift" => &["id", "ids"],
+        "shift" | "trash.preview" => &["id", "ids"],
         _ => &[],
     };
     if !choice.is_empty() {

@@ -21,6 +21,68 @@ fn subtree(s: &Store, id: &str) -> Result<Vec<Value>, Fault> {
         .collect()
 }
 
+// Reuse the actual containment plan, but never stage it. Read all roots and
+// relation endpoints under the same revision, including overlapping selections.
+pub fn preview(s: &Store, c: &Context, req: &Value) -> Result<Value, Fault> {
+    let tx = s.db.unchecked_transaction()?;
+    commit::authorize(s, c, req, "read")?;
+    let args = &req["args"];
+    let ids = match (args.get("id"), args.get("ids")) {
+        (Some(id), None) => std::slice::from_ref(id),
+        (None, Some(ids)) => ids
+            .as_array()
+            .filter(|v| !v.is_empty())
+            .ok_or_else(Fault::invalid)?
+            .as_slice(),
+        _ => return Err(Fault::invalid()),
+    };
+    let mut affected = std::collections::BTreeSet::new();
+    let mut rows = vec![];
+    for id in ids {
+        let sub = json!({"op":"trash","args":{"id":id}});
+        commit::authorize(s, c, &sub, "read")?;
+        let change = trash(s, &sub)?;
+        commit::check_impact(c, &change)?;
+        for row in change["before"].as_array().ok_or_else(Fault::invalid)? {
+            if affected.insert(row["id"].as_str().ok_or_else(Fault::invalid)?.to_owned()) {
+                rows.push(json!({"id":row["id"],"kind":row["kind"],"name":row["name"]}));
+            }
+        }
+    }
+    let mut related = vec![];
+    {
+        let mut q=tx.prepare("WITH selected(id) AS (SELECT value FROM json_each(?1)),
+ edges(src,dst,kind) AS (
+ SELECT o.id,d.value,'dependency' FROM objects o JOIN json_each(o.data,'$.dependencies') d
+ UNION ALL SELECT id,data->>'bind','binding' FROM objects WHERE data->>'kind'='milestone' AND data->>'bind' IS NOT NULL)
+ SELECT a.data,b.data,e.kind FROM edges e JOIN objects a ON a.id=e.src JOIN objects b ON b.id=e.dst
+ WHERE (e.src IN selected) != (e.dst IN selected)
+ AND a.data->>'deleted' IS NOT 1 AND b.data->>'deleted' IS NOT 1")?;
+        let mut edges = q.query([json!(affected).to_string()])?;
+        while let Some(edge) = edges.next()? {
+            let read = |i: usize| -> Result<Value, Fault> {
+                serde_json::from_str(&edge.get::<_, String>(i)?).map_err(|_| Fault::storage())
+            };
+            let a = read(0)?;
+            let b = read(1)?;
+            let (outside, inside) =
+                if affected.contains(a["id"].as_str().ok_or_else(Fault::invalid)?) {
+                    (&b, &a)
+                } else {
+                    (&a, &b)
+                };
+            if commit::check_object(c, outside).is_ok() {
+                related.push(json!({"id":outside["id"],"name":outside["name"],"kind":outside["kind"],"affectedId":inside["id"],"relation":edge.get::<_,String>(2)?,"source":a["id"],"target":b["id"]}));
+            }
+        }
+    }
+    let revision = s.revision()?;
+    tx.commit()?;
+    Ok(
+        json!({"revision":revision,"count":rows.len(),"affected":affected,"rows":rows,"related":related}),
+    )
+}
+
 pub fn trash(s: &Store, req: &Value) -> Result<Value, Fault> {
     let a = &req["args"];
     let id = a["id"].as_str().ok_or_else(Fault::invalid)?;
