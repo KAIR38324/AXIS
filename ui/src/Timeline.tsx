@@ -41,9 +41,9 @@ export function useTimeline({ sheet, tools, revision, width, height, fixed, loos
     const ratio=lastStep.current/step
     lastStep.current=step
     if(ratio===1 || reduced() || !sheet.current)return
-    const nodes=sheet.current.querySelectorAll<HTMLElement>('.tick,.today,[data-plan],.plan-label,.plan-base,.plan-join,.plan-old-node,.axis-marker')
+    const nodes=sheet.current.querySelectorAll<HTMLElement>('.tick,.today,.mile-guide,[data-plan],.plan-label,.plan-base,.plan-join,.plan-old-node,.axis-marker')
     nodes.forEach(el=>{
-      const headerItem=el.matches('.tick,.today')
+      const headerItem=el.matches('.tick,.today,.mile-guide')
       const x=parseFloat(el.style.left)-(headerItem?0:scroll)
       const width=parseFloat(el.style.width)||0
       if(!Number.isFinite(x) || x+width<0 || x>viewport)return
@@ -225,7 +225,7 @@ function Controls({ grid }: { grid: Grid }) {
   </>
 }
 
-function Header({ grid }: { grid: Grid }) {
+function Header({ grid, guide }: { grid: Grid; guide?:string }) {
   const { step, first, last, detailed, calendar, now, left, viewport, scroll, height } = grid
   const ticks: ReactElement[] = []
   const groups: ReactElement[] = []
@@ -270,6 +270,7 @@ function Header({ grid }: { grid: Grid }) {
     </span>)
   }
   const x = left(serial(now) + .5)
+  const mark = guide ? left(serial(guide)+.5) : -1
   return <div ref={grid.header} className="time-head" data-testid="axis" tabIndex={0}
     aria-label="时间轴" data-day-width={step} data-anchor={grid.anchor}
     style={{ left: scroll, width: viewport, clipPath: 'inset(0 0 -' + height + 'px)' }} onKeyDown={e => {
@@ -280,6 +281,8 @@ function Header({ grid }: { grid: Grid }) {
     }}>
     {grid.tools.current && createPortal(<Controls grid={grid} />, grid.tools.current)}
     {groups}{ticks}
+    {mark>=0 && mark<viewport && <i key={guide} className="mile-guide" aria-hidden="true"
+      data-testid="milestone-guide" style={{left:mark,height:height-63}}/>}
     {x >= 0 && x < viewport && <div className="today" style={{ left: x }} title={now}>
       {Number(now.slice(-2))}<i data-testid="today-line" style={{ height: height - 63 }} />
     </div>}
@@ -287,7 +290,7 @@ function Header({ grid }: { grid: Grid }) {
 }
 
 export function Timeline({ view }: { view: Data }): ReactElement {
-  const { grid, row, markers } = view as { grid: Grid; row?: Lane; markers?: ReactElement[] }
-  if (!row) return <Header grid={grid} />
+  const { grid, row, markers, guide } = view as { grid: Grid; guide?:string; row?: Lane; markers?: ReactElement[] }
+  if (!row) return <Header grid={grid} guide={guide} />
   return <><PlanBar item={{ grid, row }} />{markers}</>
 }

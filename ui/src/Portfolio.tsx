@@ -200,6 +200,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
   }, [split, fieldWidth, other])
   const grid = useTimeline({ sheet: scroll, tools: timeTools, revision, width, height,scale:layout.scale,
     fixed: split ? name + fieldWidth : fixed, loose: all || split ? 0 : other, start })
+  const guide=useMemo(()=>{
+    const node=lanes.find(item=>item.id===selected&&item.kind==='milestone')
+    return node?.end ?? node?.start
+  },[lanes,selected])
   function connections() {
     const index=new Map(lanes.map((t,i)=>[t.id,i]))
     const origin=offsets[first]
@@ -338,6 +342,16 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     paint()
   }
   const create = (view as Sheet).newItem
+  function focusRow(item: Lane) {
+    setPopup('')
+    select(item.id)
+    const date = item.end ?? item.start
+    if (gantt && item.kind === 'milestone' && date) {
+      const x = grid.left(serial(date) + .5)
+      if (x < 0 || x >= grid.viewport) grid.jump(date)
+    }
+  }
+
   function render(row?: Lane) {
     if(row?.kind==='bucket')return <div key={row.id} role="row" className="axis-item axis-group">
       <div className="bucket-title" style={{paddingLeft:14+row.level*18}}>
@@ -362,7 +376,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       data-link-target={row && dependency.draw?.target===row.id || undefined}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
-      onClick={row ? () => { setPopup(''); select(row.id) } : undefined}
+      onClick={row ? () => focusRow(row) : undefined}
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
       <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}
         draggable={row && hierarchy.draggable}>
@@ -382,7 +396,11 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                   else remember(new Map(choices).set(row.id, !row.expanded))
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
             <button className="row-select" data-testid={'select-'+row.id} aria-label={'选择 '+title}
-              aria-pressed={multi.ids.includes(row.id)} onClick={e=>multi.pick(row.id,e)}>
+              aria-pressed={multi.ids.includes(row.id)} onClick={e=>{
+                const picked = multi.pick(row.id,e)
+                if (milestone && picked) focusRow(row)
+                else if (guide) select('')
+              }}>
             {row.kind === 'stage' ? <StageFolder /> : structural ? <Mark id={String(row.icon??'folder')} size={19} /> :
               milestone ? <i data-testid={'node-' + row.id} className="diamond" /> :
               progress(row) === 100 ? <i className="done"><Icon id="check" size={12} /></i> :
@@ -406,7 +424,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       <div className="axis-range" role={row ? 'gridcell' : 'columnheader'}
         onPointerDown={gantt && row ? e=>emptyLane(e,grid,row,create) : undefined}>
           {gantt && row && dependency.port(row,'tail',grid)}
-        {gantt ? <Timeline view={{ grid, row, markers: row && markers(row) }} /> : row ? <>
+        {gantt ? <Timeline view={{ grid, row, guide:row ? undefined : guide, markers: row && markers(row) }} /> : row ? <>
           {span}
           {(structural || row.count > 0 && !row.expanded) && <span className="axis-total">
             {percent == null ? '—' : <><meter value={percent} max={100} />{percent}%</>}

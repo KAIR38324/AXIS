@@ -5,7 +5,55 @@
 .quick-actions > button + button:before { content:''; position:absolute; left:0; top:9px; height:16px; border-left:1px solid #ffffff66 }
 .quick-actions .axis-menu { top:40px; right:0; width:172px }
 .axis-top .quick-actions .axis-menu button { width:100%; justify-content:flex-start; padding-left:12px }
-.item-create { width:min(432px,95vw) }
+/* Quick creation */
+.project-form.item-create { width:min(476px,calc(100vw - 24px)); padding:22px 24px 18px; max-height:calc(100dvh - 24px); overflow:auto; box-shadow:0 16px 56px #1b225426,0 3px 8px #151b3920 }
+.item-create header,.create-schedule { display:flex; align-items:center }
+.item-create header { justify-content:space-between; margin-bottom:18px }
+.item-create h2 { gap:10px; font-size:17px }
+.item-create h2 span,.item-create header button { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; color:var(--muted) }
+.item-create h2 span { background:var(--iris); color:var(--violet) }
+.item-create header button:hover { background:var(--surface); color:var(--text) }
+.item-create fieldset { padding:0; margin:0; min-width:0; border:0 }
+.create-type { display:grid; grid-template-columns:repeat(3,1fr); background:#f2f3f9; padding:4px; border-radius:11px }
+.create-type button { height:32px; font-size:13px; color:var(--muted) }
+.create-type button[aria-pressed=true] { background:white; color:var(--violetDeep); font-weight:600; box-shadow:0 1px 4px #26356b20 }
+.create-type button:last-child svg { color:#e78a37 }
+.item-create input.create-name { margin:18px 0; height:46px; font-size:16px; font-weight:600; border-radius:10px; padding-inline:13px }
+.item-create input::placeholder { color:#9096ab; font-weight:400 }
+.create-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.create-pair label { font-size:12px; color:var(--muted); min-width:0 }
+.create-pair label:only-child { grid-column:1/-1 }
+.create-field { display:flex; align-items:center; position:relative; margin-top:6px; color:var(--muted) }
+.create-field svg { position:absolute; pointer-events:none; left:11px; z-index:1 }
+.create-field svg:last-child { left:auto; right:10px }
+.item-create .create-field input,.create-field select { width:100%; min-width:0; height:39px; margin:0; border:1px solid var(--border); border-radius:9px; padding:0 30px 0 34px; font:inherit; font-size:13px; color:var(--body); background:white; appearance:none; text-overflow:ellipsis; cursor:pointer }
+.item-create .create-field input { padding-right:7px }
+.create-field input::-webkit-calendar-picker-indicator { position:absolute; left:0; width:30px; height:100%; margin:0; padding:0; opacity:0; cursor:pointer }
+.item-create :is(input,select) { transition:border-color .15s,box-shadow .15s }
+.item-create :is(input,select):hover { border-color:#bdc3dc }
+.item-create :is(input,select):focus { outline:0; border-color:var(--violet); box-shadow:0 0 0 3px var(--iris) }
+.create-dates { border-top:1px solid var(--rule); margin-top:20px; padding-top:14px }
+.create-schedule { gap:5px; margin-bottom:9px; font-size:13px }
+.create-schedule small { padding:2px 7px; background:var(--iris); color:var(--violetDeep); border-radius:6px; margin-left:3px }
+.create-schedule small:empty { display:none }
+.create-schedule button { color:var(--muted); font-size:12px; padding:4px 7px }
+.create-schedule button:first-of-type { margin-left:auto; color:var(--violetDeep) }
+.create-schedule button:hover { background:var(--iris); color:var(--violetDeep) }
+.item-create .form-actions { gap:8px; margin-top:22px }
+.item-create .form-actions button { border-radius:9px; height:36px; padding-inline:17px }
+.item-create .form-actions button.primary { margin:0 }
+.item-create [role=alert] { color:var(--red); margin-top:12px; font-size:12px }
+@media(max-width:420px){
+  .project-form.item-create { padding:16px }
+  .create-pair { grid-template-columns:1fr }
+}
+.mile-guide { position:absolute; pointer-events:none; top:63px; width:0; z-index:1; border-left:1px dashed #e88732; filter:drop-shadow(0 0 2px #ef964847) }
+.mile-guide:before { content:""; position:absolute; top:-4px; left:-4px; width:7px; height:7px; background:#ee9648; border-radius:2px; transform:rotate(45deg) }
+.axis-item[aria-selected=true] .plan-node i { box-shadow:0 0 0 2px white,0 0 0 4px #ef96484d }
+@media(prefers-reduced-motion:no-preference){
+  .mile-guide { animation:guide-in .18s var(--ease) }
+  @keyframes guide-in { from { opacity:0 } }
+}
 .move-impact { max-height: min(42vh, 360px); overflow:auto; font-size:13px; color:var(--muted) }
 .move-impact section { padding:9px 12px; line-height:1.8; border-top:1px solid var(--rule); overflow-wrap:anywhere }
 .move-impact b { color:var(--body) }

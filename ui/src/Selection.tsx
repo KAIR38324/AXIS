@@ -4,6 +4,7 @@ import { Scheduling } from './drag'
 import {useModal} from './Interaction'
 import type { Project, Task } from './TaskTree'
 import { Icon } from './Marks'
+import { today, serial } from './axis'
 
 type Kind = 'task' | 'stage' | 'milestone'
 export type NewItem = { kind?: Kind; project?: string; parent?: string; start?: string; end?: string }
@@ -16,8 +17,14 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
   const [project, setProject] = useState(seed.project ?? (projects.length === 1 ? projects[0].id : ''))
   const [parent, setParent] = useState(seed.parent || project)
   const [name, setName] = useState('')
-  const [start, from] = useState(seed.start ?? '')
-  const [end, to] = useState(seed.end ?? '')
+  const [start, from] = useState(()=>seed.start ?? today())
+  const [end, to] = useState(seed.end ?? start)
+  const span=start && end && start<=end ? serial(end)-serial(start)+1 : 0
+  function setRange(day:string) {
+    from(day)
+    to(day)
+    setError('')
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [initial] = useState(revision)
@@ -53,29 +60,57 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
   return <dialog ref={dialog} className="project-form item-create" aria-label={'新建'+labels[kind]}
     onCancel={event=>{event.preventDefault();if(!dirty && !busy)finish()}}>
     <form onSubmit={e=>{e.preventDefault();void submit()}}>
-      <h2><Icon id={kind==='milestone'?'mile':'add'}/>新建{labels[kind]}</h2>
-      <input aria-label="名称" data-axis-draft="" placeholder={'输入'+labels[kind]+'名称'} value={name}
-        onChange={e=>setName(e.target.value)} required disabled={busy}/>
-      <div className="item-fields">
-        <label>类型<select aria-label="类型" value={kind} onChange={e=>type(e.target.value as Kind)}>
-          {Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        </select></label>
-        <label>所属项目<select aria-label="所属项目" value={project} required onChange={e=>{setProject(e.target.value);setParent(e.target.value)}}>
-          <option value="" disabled>选择项目</option>
-          {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
-        </select></label>
-        <label className="item-full">上级<select aria-label="上级" value={container} onChange={e=>setParent(e.target.value)}>
-          <option value={project}>项目根目录</option>
-          {choices.map(r=><option key={r.id} value={r.id}>{'　'.repeat(Math.min(5,r.depth ?? 0))}{r.name || r.id}</option>)}
-        </select></label>
-        {kind !== 'stage' && <label>{kind==='task'?'开始日期':'日期'}
-          <input type="date" value={start} onChange={e=>from(e.target.value)}/></label>}
-        {kind === 'task' && <label>结束日期<input type="date" value={end} onChange={e=>to(e.target.value)}/></label>}
-      </div>
+      <header>
+        <h2><span><Icon id={kind==='milestone'?'mile':kind==='stage'?'layers':'run'} size={19}/></span>新建{labels[kind]}</h2>
+        <button type="button" aria-label="关闭" disabled={busy} onClick={()=>finish()}><Icon id="close"/></button>
+      </header>
+      <fieldset disabled={busy}>
+        <div className="create-type" role="group" aria-label="类型">
+          {(Object.keys(labels) as Kind[]).map(k=><button type="button" key={k} aria-pressed={kind===k}
+            onClick={()=>{type(k);setError('');if(k==='milestone'&&!start)setRange(today())}}>
+            <Icon id={k==='task'?'run':k==='stage'?'layers':'mile'} size={16}/>{labels[k]}
+          </button>)}
+        </div>
+        <input className="create-name" aria-label="名称" data-axis-draft="" data-initial-focus=""
+          placeholder={'输入'+labels[kind]+'名称'} value={name} onChange={e=>setName(e.target.value)} required/>
+        <div className="create-pair">
+          <label>所属项目<span className="create-field"><Icon id="layers" size={16}/>
+            <select aria-label="所属项目" value={project} required onChange={e=>{setProject(e.target.value);setParent(e.target.value)}}>
+              <option value="" disabled>选择项目</option>
+              {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+            </select><Icon id="down" size={14}/></span></label>
+          <label>上级<span className="create-field"><Icon id="child" size={16}/>
+            <select aria-label="上级" value={container} onChange={e=>setParent(e.target.value)}>
+              <option value={project}>项目根目录</option>
+              {choices.map(r=><option key={r.id} value={r.id}>{'　'.repeat(Math.min(5,r.depth ?? 0))}{r.name || r.id}</option>)}
+            </select><Icon id="down" size={14}/></span></label>
+        </div>
+        {kind!=='stage' && <div className="create-dates">
+          <div className="create-schedule">
+            <strong>{kind==='task'?'计划排期':'里程碑日期'}</strong>
+            {kind==='task' && <small>{span?span+' 天':!start&&!end?'未排期':''}</small>}
+            <button type="button" onClick={()=>setRange(today())}>今天</button>
+            {kind==='task' && <button type="button" onClick={()=>setRange('')}>暂不排期</button>}
+          </div>
+          <div className="create-pair">
+            <label>{kind==='task'?'开始日期':'日期'}
+              <span className="create-field"><Icon id="calendar" size={16}/>
+                <input type="date" required={kind==='milestone'} value={start} onChange={e=>{
+                  const day=e.target.value
+                  if(day&&(!end||end<day||end===start))to(day)
+                  from(day);setError('')
+                }}/></span></label>
+            {kind==='task' && <label>结束日期<span className="create-field"><Icon id="calendar" size={16}/>
+              <input type="date" value={end} onChange={e=>{
+                to(e.target.value);if(!start)from(e.target.value);setError('')
+              }}/></span></label>}
+          </div>
+        </div>}
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" disabled={busy} onClick={()=>finish()}>取消</button>
-        <button className="primary" disabled={busy || !name.trim() || !project}>{busy?'创建中…':'创建'}</button>
+        <button className="primary" disabled={busy || !name.trim() || !project}><Icon id="add" size={15}/>{busy?'创建中…':'创建'}</button>
       </div>
     </form>
   </dialog>
@@ -97,9 +132,12 @@ export function useSelection(rows: Task[]) {
     const start = rows.findIndex(row=>row.id===anchor.current)
     if (e.shiftKey && start>=0) {
       set(rows.slice(Math.min(start,end),Math.max(start,end)+1).map(row=>row.id))
+      return true
     } else {
       anchor.current=id
-      set(selection(selected,id,e.ctrlKey||e.metaKey?'toggle':selected.length===1 && selected[0]===id?'clear':'replace'))
+      const next=selection(selected,id,e.ctrlKey||e.metaKey?'toggle':selected.length===1 && selected[0]===id?'clear':'replace')
+      set(next)
+      return next.includes(id)
     }
   }
   const clear = () => {set([]);anchor.current=''}
