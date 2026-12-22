@@ -4,6 +4,8 @@ AXIS 是一款在 Windows 本地运行的多项目排期工具。在甘特图上
 
 **[下载最新版本](https://github.com/KAIR38324/AXIS/releases/latest)** · [MCP 工具与示例](docs/evidence/mcp-coverage.md) · [UI15 验收记录](docs/evidence/ui15-interactions.md)
 
+[开发路线图](ROADMAP.md) · [待办清单](https://github.com/KAIR38324/AXIS/issues) · [版本里程碑](https://github.com/KAIR38324/AXIS/milestones)
+
 ## 安装与升级
 
 在 Release 的附件中选择 x64 中文版 `.msi`。运行需要 Microsoft Edge WebView2。首版 v0.1.0 对应 UI15，安装包未做 Windows 代码签名。下载后可在 PowerShell 中计算 SHA-256，与同一版本的 `SHA256SUMS.txt` 核对。
