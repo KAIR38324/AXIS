@@ -1,0 +1,29 @@
+.quick-date { min-width:0 }
+.quick-date .create-field { isolation:isolate }
+.item-create .quick-date input { padding-right:26px; cursor:pointer; font-variant-numeric:tabular-nums }
+.quick-date .create-field svg { color:var(--violetDeep) }
+.quick-date .create-field svg:last-child { color:var(--muted) }
+.date-display { position:absolute; inset:3px 24px 3px 31px; background:white; pointer-events:none; display:flex; align-items:center; gap:7px; padding-left:3px; color:var(--text); font-size:13px; white-space:nowrap }
+.date-display small { font-size:11px; color:var(--muted) }
+.quick-date input:focus:not([aria-expanded=true]) + .date-display { display:none }
+.quick-date input::selection { background:#e2e1ff; color:var(--violetDeep) }
+.quick-date input[aria-expanded=true] { caret-color:transparent }
+.quick-date input[aria-expanded=true]::selection { background:transparent }
+.quick-calendar { position:fixed; inset:auto; margin:0; width:min(302px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overflow:auto; background:white; color:var(--text); border:1px solid var(--border); border-radius:16px; padding:14px; box-shadow:0 12px 40px #24275022,0 2px 7px #2427500c; font:inherit }
+.month-nav { display:flex; align-items:center; gap:4px; margin:0 2px 10px 6px; font-size:14px }
+.quick-calendar button { display:grid; place-items:center; padding:0; border:0; border-radius:8px; font-size:13px; color:inherit; background:transparent; transition:background .12s,color .12s }
+.month-nav button { width:28px; height:28px; color:var(--muted) }
+.month-nav button:first-of-type { margin-left:auto; width:44px; color:var(--violetDeep); font-size:12px; background:var(--iris) }
+.month-days { display:grid; grid-template-columns:repeat(7,1fr); row-gap:3px; text-align:center; font-variant-numeric:tabular-nums }
+.month-days span { font-size:12px; color:var(--muted); line-height:26px }
+.month-days button { position:relative; height:32px }
+.month-days button[data-other] { color:#9da4ba }
+.month-days button[data-range] { background:var(--iris); color:var(--violetDeep); border-radius:0 }
+.month-days button[aria-pressed=true] { background:var(--violet); color:white; font-weight:650 }
+.month-days button[data-current]:after { content:''; position:absolute; bottom:2px; width:4px; height:4px; border-radius:50%; background:currentColor }
+.month-days button[data-cursor]:not([aria-pressed=true]) { box-shadow:inset 0 0 0 1px var(--violet) }
+.quick-calendar button:disabled:not([aria-pressed=true]) { opacity:.38 }
+.quick-calendar button:hover:enabled { background:#e1e2ff; color:var(--violetDeep) }
+@media(max-width:485px){.date-display small{display:none}.date-display{font-size:12px}.item-create .quick-date input{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){.quick-calendar:popover-open{animation:quick-month-in .14s ease-out}}
+@keyframes quick-month-in { from {opacity:0;transform:translateY(4px)} }

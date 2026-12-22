@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { call, type Data } from './bridge'
+import { QuickDate } from './QuickDate'
 import { Scheduling } from './drag'
 import {useModal} from './Interaction'
 import type { Project, Task } from './TaskTree'
@@ -20,7 +21,9 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
   const [start, from] = useState(()=>seed.start ?? today())
   const [end, to] = useState(seed.end ?? start)
   const span=start && end && start<=end ? serial(end)-serial(start)+1 : 0
+  const [resetDates,reset]=useState(0)
   function setRange(day:string) {
+    reset(n=>n+1)
     from(day)
     to(day)
     setError('')
@@ -111,18 +114,14 @@ export function QuickCreate({ seed, projects, rows, revision, finish }: {
             <button type="button" onClick={()=>setRange(today())}>今天</button>
             {kind==='task' && <button type="button" onClick={()=>setRange('')}>暂不排期</button>}
           </div>
-          <div className="create-pair">
-            <label>{kind==='task'?'开始日期':'日期'}
-              <span className="create-field"><Icon id="calendar" size={16}/>
-                <input type="date" required={kind==='milestone'} value={start} onChange={e=>{
-                  const day=e.target.value
-                  if(day&&(!end||end<day||end===start))to(day)
-                  from(day);setError('')
-                }}/></span></label>
-            {kind==='task' && <label>结束日期<span className="create-field"><Icon id="calendar" size={16}/>
-              <input type="date" value={end} onChange={e=>{
-                to(e.target.value);if(!start)from(e.target.value);setError('')
-              }}/></span></label>}
+          <div className="create-pair" key={kind+resetDates}>
+            <QuickDate label={kind==='task'?'开始日期':'日期'} value={start} start={start}
+              end={kind==='task'?end:start} required={kind==='milestone'} change={day=>{
+                if(day&&(!end||end<day||end===start))to(day)
+                from(day);setError('')
+              }}/>
+            {kind==='task' && <QuickDate label="结束日期" value={end} start={start} end={end}
+              change={day=>{to(day);if(!start)from(day);setError('')}}/>}
           </div>
         </div>}
       </fieldset>
