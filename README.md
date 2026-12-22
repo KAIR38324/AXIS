@@ -34,15 +34,15 @@
 2. 打开 AXIS，选择 **从参考样式开始** 体验上图的三个示范项目，或选择 **新建项目** 从空白开始。
 3. 在「总览」中展开一个阶段，给任务排上今天的日期，再打开「我的一天」查看。
 
-> 截图来自 `main` 分支，使用示范数据。已发布的 [v0.1.0（UI15）](https://github.com/KAIR38324/AXIS/releases/tag/v0.1.0) 与截图可能略有差异。安装包包含的功能以对应版本说明为准。
+> 截图来自 `main` 分支，使用示范数据。查看 [更新日志](CHANGELOG.md) 了解各版本的功能与升级说明。
 
 <details>
 <summary><strong>安装包校验与升级</strong></summary>
 
-v0.1.0 安装包未做 Windows 代码签名。下载后，在安装包所在目录打开 PowerShell，计算 SHA-256 并与同一版本的 `SHA256SUMS.txt` 核对。
+v0.2.0 安装包未做 Windows 代码签名。下载后，在安装包所在目录打开 PowerShell，计算 SHA-256 并与同一版本的 `SHA256SUMS.txt` 核对。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.1.0_x64_zh-CN.msi
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.2.0_x64_zh-CN.msi
 ```
 
 升级前建议先导出备份，再选择「本地设置 → 完全退出」并运行安装包。点击窗口右上角的关闭按钮会让 AXIS 留在托盘。
