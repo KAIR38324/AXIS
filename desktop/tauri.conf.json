@@ -1,7 +1,7 @@
 {
   "productName": "AXIS",
   "identifier": "local.axis.desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "build": {
     "features": ["custom-protocol"],
     "beforeBuildCommand": "pnpm build",
@@ -20,13 +20,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi"],
+    "targets": ["nsis"],
     "useLocalToolsDir": true,
     "icon": ["icons/icon.ico", "icons/icon.png"],
     "windows": {
-      "webviewInstallMode": { "type": "skip" },
+      "webviewInstallMode": { "type": "embedBootstrapper", "silent": true },
       "allowDowngrades": false,
-      "wix": { "language": "zh-CN" }
+      "nsis": { "languages": ["SimpChinese"], "installMode": "currentUser", "installerIcon": "icons/icon.ico" }
     }
   }
 }

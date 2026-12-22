@@ -87,7 +87,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "axis-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "axis-desktop"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axis-core",
  "axis-mcp",
@@ -120,7 +120,7 @@ dependencies = [
 
 [[package]]
 name = "axis-mcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axis-core",
  "base64 0.23.1",

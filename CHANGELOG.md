@@ -1,5 +1,27 @@
 # 更新日志
 
+## AXIS v0.2.1 · Windows 中文 EXE 安装版
+
+**下载 [AXIS_0.2.1_x64-setup.exe](https://github.com/KAIR38324/AXIS/releases/download/v0.2.1/AXIS_0.2.1_x64-setup.exe)**，双击运行即可为当前用户安装。适用于 Windows x64，建议使用受支持的 Windows 10 或 Windows 11 系统。
+
+### 安装体验
+
+- 默认提供简体中文 EXE 安装向导，保留 v0.2.0 的甘特图、每日计划和 MCP 功能。
+- 安装器会检测 Microsoft Edge WebView2 运行时。已有时跳过安装，缺少时用内置的微软引导程序联网下载并安装。
+- 如果电脑离线且缺少 WebView2，请先在其他电脑上下载[微软官方 Evergreen 独立安装程序](https://developer.microsoft.com/microsoft-edge/webview2/)，复制到目标电脑安装，再运行 AXIS 安装包。
+
+### 使用说明
+
+此文件是安装向导。安装后从快捷方式启动 AXIS，MCP 客户端仍使用安装目录内的 `axis-desktop.exe --mcp`。已有安装请先导出备份并完全退出 AXIS，避免同时保留两种安装方式。
+
+安装包未做 Windows 代码签名。可在 PowerShell 中计算 SHA-256，与附件 `SHA256SUMS.txt` 核对。
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.2.1_x64-setup.exe
+```
+
+[上一版功能更新](https://github.com/KAIR38324/AXIS/releases/tag/v0.2.0) · [本次提交](https://github.com/KAIR38324/AXIS/compare/v0.2.0...v0.2.1)
+
 ## AXIS v0.2.0 · 甘特图排序、阶段显隐与新日历
 
 相比 v0.1.0（UI15），这版可以直接在甘特图上调整条目顺序，按阶段收起整组工作，也能在新建任务时用月历选择日期范围。使用本地 AI 助手的用户还可以预览删除影响、核对写入结果，并在 AXIS 重启后恢复连接。
