@@ -342,6 +342,13 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     paint()
   }
   const create = (view as Sheet).newItem
+  function dismissMilestone(item: Lane) {
+    if (!gantt || item.kind !== 'milestone' || selected !== item.id) return false
+    if (multi.ids.length === 1 && multi.ids[0] === item.id) multi.clear()
+    setPopup('')
+    select('')
+    return true
+  }
   function focusRow(item: Lane) {
     setPopup('')
     select(item.id)
@@ -376,7 +383,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
       data-testid={row && (row.kind === 'project' ? 'project-' : 'row-') + row.id}
       data-link-target={row && dependency.draw?.target===row.id || undefined}
       aria-selected={row && (multi.ids.includes(row.id) || row.id === selected)} tabIndex={row ? -1 : undefined}
-      onClick={row ? () => focusRow(row) : undefined}
+      onClick={row ? () => { if (!dismissMilestone(row)) focusRow(row) } : undefined}
       className={row ? structural ? 'axis-item axis-group' : 'axis-item' : 'axis-head'}>
       <div role="presentation" data-testid={row ? undefined : 'fixed-head'} className="axis-fixed" style={{ width: fixed }}
         draggable={row && hierarchy.draggable}>
@@ -397,6 +404,10 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
                 }}><Icon id={row.expanded ? 'down' : 'right'} size={14} /></button> : null}
             <button className="row-select" data-testid={'select-'+row.id} aria-label={'选择 '+title}
               aria-pressed={multi.ids.includes(row.id)} onClick={e=>{
+                if (!e.ctrlKey && !e.metaKey && !e.shiftKey && dismissMilestone(row)) {
+                  e.stopPropagation()
+                  return
+                }
                 const picked = multi.pick(row.id,e)
                 if (milestone && picked) focusRow(row)
                 else if (guide) select('')
@@ -460,7 +471,7 @@ export function Portfolio({ view }: { view: Data }): ReactElement {
     }}
     onKeyDown={e => { if (e.key === 'Escape') {
       if (popup) setPopup('')
-      else if (multi.ids.length) multi.clear()
+      else if (multi.ids.length) { multi.clear(); if (guide) select('') }
       else return
       e.stopPropagation()
     } }}>
