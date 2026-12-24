@@ -5,6 +5,7 @@ import { Mark } from './Marks'
 import logo from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-symbol.svg'
 import word from '../../docs/superpowers/specs/assets/axis-ui-v1/axis-wordmark.svg'
 import { useAgenda, encode, agendaFields, fieldKeys, type Sheet, type Row, type Group } from './useAgenda'
+import { toHours, toMinutes } from './TimeField'
 import { request, Calendar, formatTime } from './Calendar'
 import { Hours, AddDaily } from './Today'
 import { Preferences } from './Preferences'
@@ -1013,8 +1014,8 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                     report('已从当天清单移除，可用 Ctrl Z 撤销')
                   } else {
                     patch(r.p, r.i, {
-                      min: f.get('min') === '' ? null : Number(f.get('min')),
-                      actual: Number(f.get('actual')),
+                      min: f.get('min') === '' ? null : toMinutes(f.get('min')),
+                      actual: toMinutes(f.get('actual')),
                     })
                     close()
                     report('当天工时已更新')
@@ -1025,22 +1026,22 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                 {stale && <p role="alert">{conflict}</p>}
                 <div className="fields">
                   <label>
-                    预计投入（分钟）
+                    预计投入（小时）
                     <input
                       type="number"
-                      name="min"
+                      name="min" step="any"
                       data-initial-focus=""
                       min="0"
                       placeholder="未估时"
-                      defaultValue={r.min ?? ''}
+                      defaultValue={toHours(r.min)}
                     />
                   </label>
                   <label>
-                    实际投入（分钟）
-                    <input type="number" name="actual" min="0" placeholder="0" defaultValue={r.actual ?? ''} />
+                    实际投入（小时）
+                    <input type="number" name="actual" min="0" step="any" placeholder="0" defaultValue={toHours(r.actual)} />
                   </label>
                 </div>
-                <p>留空表示未估时，待办仍会显示。设置为 0 分钟会从当天清单移除，可用撤销还原。</p>
+                <p>留空表示未估时，待办仍会显示。设置为 0 小时会从当天清单移除，可用撤销还原。</p>
                 <footer>
                   <button type="button" onClick={close}>
                     取消
@@ -1143,7 +1144,7 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                     report('原项目已移除，请选择其他项目', true)
                     return
                   }
-                  const min = f.get('min') === '' ? null : Number(f.get('min'))
+                  const min = f.get('min') === '' ? null : toMinutes(f.get('min'))
 
                   act(async () => {
                     if (p === notes) {
@@ -1206,8 +1207,8 @@ export function DailyOutline({ initial, open, home, goProject, startMonth, proje
                   <input name="day" required type="date" defaultValue={isDay || month(sel) === mon ? sel : mon} />
                 </label>
                 <label>
-                  预计投入（分钟）
-                  <input name="min" aria-label="预计投入" type="number" min="1" placeholder="未估时" />
+                  预计投入（小时）
+                  <input name="min" aria-label="预计投入" type="number" min="0.01" step="any" placeholder="未估时" />
                 </label>
                 <footer>
                   <button type="button" onClick={close}>

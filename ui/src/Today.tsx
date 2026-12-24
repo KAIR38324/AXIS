@@ -5,10 +5,11 @@ import type {Task} from './TaskTree'
 import type {Entry} from './useAgenda'
 import {Icon} from './Marks'
 import './personal.css'
+import { TimeField,toHours,toMinutes,slotDuration } from './TimeField'
 type Slot=[string,string]
 export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:number;close():void}) {
   const [slots,edit] = useState<Slot[]>(row.slots ?? [])
-  const [minutes,set] = useState(row.min?.toString() ?? '')
+  const [hours,set] = useState(toHours(row.min))
   const [duration,record]=useState('')
   const [entryId,correct]=useState('')
   const [busy,wait]=useState(false)
@@ -19,37 +20,56 @@ export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:
     catch(e){fail((e as Error).message);wait(false)}
   }
   const others=!!row.slots?.length
+  const lengths=slots.map(slotDuration)
+  const sum=lengths.reduce<number>((a,b)=>a+(b??0),0)
   return <SheetDialog title={row.name || row.id} close={close} busy={busy}>
-    <p>{date} · 预计 {formatTime(row.min)}{row.locked?' · 已锁定':''}</p>
-    <fieldset disabled={busy}>
-      <form className="personal-line" onSubmit={e=>{e.preventDefault();void write('lock',{min:Number(minutes)})}}>
-        <label>当日投入（分钟）<input required type="number" min="0" value={minutes} onChange={e=>set(e.target.value)}/></label>
-        {row.locked && <button type="button" disabled={others} title={others?'请先移除具体时段':''}
-          onClick={()=>void write('unlock',{})}>解除锁定</button>}
-        <button className="primary">保存分配</button>
+    <div className="hours-meta"><Icon id="calendar" size={14}/>{date.replaceAll('-',' / ')}
+      <span>预计 {formatTime(row.min)}</span>{row.locked && <span>已锁定</span>}</div>
+    <fieldset className="hours-body" disabled={busy}>
+      <form onSubmit={e=>{e.preventDefault();void write('lock',{min:toMinutes(hours)})}}>
+        <div className="hours-title"><strong>当日投入</strong>{hours!==''&&<small>{formatTime(toMinutes(hours))}</small>}
+          {row.locked && <button type="button" disabled={others} title={others?'请先移除具体时段':''}
+            onClick={()=>void write('unlock',{})}>解除锁定</button>}</div>
+        <div className="hours-line">
+          <div className="hours-field"><input aria-label="当日投入（小时）" required type="number" step="any" min="0"
+            placeholder="未估时" value={hours} onChange={e=>set(e.target.value)}/><span>小时</span></div>
+          <button className="primary">保存分配</button>
+        </div>
+        <p>手动分配后锁定当天工时，其余工时在未锁定的工作日均分。</p>
       </form>
-      <p>手动分配会锁定当天的数值，其余工时在未锁定的工作日均分。</p>
-      <form onSubmit={e=>{e.preventDefault();void write(slots.length?'block.set':'block.remove',{slots})}}>
-        <h3>时间段 <small>可选</small></h3>
-        {slots.map((pair,index)=><div className="slot-row" key={index}>
-          {pair.map((time,k)=><input key={k} type="time" value={time} required aria-label={(k?'结束':'开始')+'时间 '+(index+1)}
-            onChange={e=>edit(slots.map((s,i)=>i===index?(k?[s[0],e.target.value]:[e.target.value,s[1]]):s))}/>)}
-          <button type="button" aria-label={'移除时段 '+(index+1)} onClick={()=>edit(slots.filter((_,i)=>i!==index))}><Icon id="close"/></button>
-        </div>)}
-        <div className="personal-line">
-          <button type="button" onClick={()=>edit([...slots,['','']])}><Icon id="add" size={14}/>添加时间段</button>
+      <form onSubmit={e=>{
+        e.preventDefault()
+        if(lengths.some(n=>n==null||n<=0)){fail('结束时间应晚于开始时间。');return}
+        void write(slots.length?'block.set':'block.remove',{slots})
+      }}>
+        <div className="hours-title"><strong>时间段</strong><small>可选</small>
+          {sum>0 && lengths.every(n=>n!=null&&n>0) && <span>共 {formatTime(sum)}</span>}</div>
+        {slots.map((pair,index)=>{
+          const [start,end]=pair
+          function update(next:Slot){edit(slots.map((s,i)=>i===index?next:s));fail('')}
+          return <div className="hours-slot" key={index}>
+            <TimeField label={'开始时间 '+(index+1)} value={start} end={false} onChange={v=>update([v,end])}/>
+            <span>至</span>
+            <TimeField label={'结束时间 '+(index+1)} value={end} end onChange={v=>update([start,v])}/>
+            <button type="button" aria-label={'移除时段 '+(index+1)} onClick={()=>{edit(slots.filter((_,i)=>i!==index));fail('')}}><Icon id="close" size={16}/></button>
+          </div>
+        })}
+        <div className="hours-line">
+          <button type="button" className="slot-add" onClick={()=>edit([...slots,['','']])}><Icon id="add" size={15}/>添加时间段</button>
           {(others || !!slots.length) && <button className="primary">保存时段</button>}
         </div>
       </form>
-      <h3>实际投入</h3>
-      {row.actual?.map(a=><button key={a.entryId} className="actual-history" onClick={()=>{correct(a.entryId);record(String(a.minutes))}}>
-        {formatTime(a.minutes)} · 修正</button>)}
-      <form className="personal-line" onSubmit={e=>{
+      <form onSubmit={e=>{
         e.preventDefault()
-        void write(entryId?'actual.correct':'actual.add',{minutes:Number(duration),entryId:entryId||undefined})
+        void write(entryId?'actual.correct':'actual.add',{minutes:toMinutes(duration),entryId:entryId||undefined})
       }}>
-        <label>实际投入（分钟）<input type="number" min="0" value={duration} required onChange={e=>record(e.target.value)}/></label>
-        <button className="primary">{entryId?'保存修正':'记录实际投入'}</button>
+        <div className="hours-title"><strong>实际投入</strong>{duration!==''&&<small>{formatTime(toMinutes(duration))}</small>}</div>
+        {row.actual?.map(a=><button type="button" key={a.entryId} className="actual-history" onClick={()=>{correct(a.entryId);record(toHours(a.minutes))}}>
+          {formatTime(a.minutes)} · 修正</button>)}
+        <div className="hours-line">
+          <div className="hours-field"><input aria-label="实际投入（小时）" type="number" step="any" min="0" value={duration} placeholder="0" required onChange={e=>record(e.target.value)}/><span>小时</span></div>
+          <button className="primary">{entryId?'保存修正':'记录实际投入'}</button>
+        </div>
       </form>
     </fieldset>
     {error && <p role="alert">{error}</p>}
@@ -73,14 +93,14 @@ export function AddDaily({date,project,revision,close}:{date:string;project:stri
     <form onSubmit={e=>{
       e.preventDefault()
       wait(true)
-      void request(min?'lock':'daily.check',{date,id:chosen,revision,...(min?{min:Number(min)}:{checked:false})})
+      void request(min?'lock':'daily.check',{date,id:chosen,revision,...(min?{min:toMinutes(min)}:{checked:false})})
         .then(()=>close()).catch(e=>{fail(e.message);wait(false)})
     }}>
       <label>选择任务<select aria-label="选择任务" value={chosen} onChange={e=>choose(e.target.value)} required>
         <option value="" disabled>计划范围包含当日的任务</option>
         {rows.map(r=><option key={r.id} value={r.id}>{r.name || r.id}</option>)}
       </select></label>
-      <label>当日投入（分钟）<input type="number" value={min} min="1" required={task?.minutes!=null}
+      <label>当日投入（小时）<input type="number" value={min} min="0.01" step="any" required={task?.minutes!=null}
         onChange={e=>set(e.target.value)} placeholder="尚未预计工时可留空"/></label>
       {error && <p role="alert">{error}</p>}
       <div className="form-actions"><button type="button" onClick={close}>取消</button>
