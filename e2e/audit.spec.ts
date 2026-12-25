@@ -102,7 +102,7 @@ test('closing a drawer slides its original content right without copying task da
   await opener.click()
   await expect(page.getByLabel('追加记录')).toBeVisible()
   const dialog=page.getByRole('dialog',{name:'任务详情'})
-  await expect(dialog.getByRole('button',{name:'关闭',exact:true})).toBeVisible()
+  await expect(dialog.getByRole('button',{name:'取消',exact:true})).toBeVisible()
   await dialog.screenshot({path:info.outputPath('drawer.png'),animations:'disabled'})
   const sample=await dialog.evaluate(el=>{
     const before=el.getBoundingClientRect().x
@@ -154,10 +154,11 @@ test('backdrop click slides the drawer out but a drag from inside never dismisse
     observer.observe(el,{attributeFilter:['data-closing']})
   })
   await page.mouse.click(60,180)
+  await d.getByRole('button',{name:'放弃并关闭'}).click()
   await expect(page.locator('dialog.details')).toHaveCount(0,{timeout:3500})
   await expect(page.locator('body')).toHaveAttribute('data-drawer-animation',/drawer-out/)
   await expect(opener).toBeFocused()
-  await expect(opener).toContainText('更新设备选型')
+  await expect(opener).not.toContainText('更新设备选型')
 })
 
 test('drawer close protects drafts and respects reduced motion',async({page,w})=>{
@@ -167,7 +168,7 @@ test('drawer close protects drafts and respects reduced motion',async({page,w})=
   await opener.click()
   const d=page.getByRole('dialog',{name:'任务详情'})
   await d.getByLabel('追加记录').fill('未提交')
-  await d.getByRole('button',{name:'关闭',exact:true}).click()
+  await d.getByRole('button',{name:'取消',exact:true}).click()
   await d.getByRole('button',{name:'继续编辑'}).click()
   await expect(d.getByLabel('追加记录')).toHaveValue('未提交')
   await d.getByLabel('关闭详情').click()

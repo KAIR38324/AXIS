@@ -38,6 +38,8 @@ test('new field on a task, explicit zero, inheritance, custom column',async({pag
   await form.getByText('保存字段').click()
   await drawer.getByLabel('质检完成度',{exact:true}).fill('0')
   await drawer.getByLabel('质检完成度',{exact:true}).blur()
+  await drawer.getByRole('button',{name:'保存',exact:true}).click()
+  await expect(drawer).toBeHidden()
   const fields=(await w.call('field.list',{project:'A'})).fields as {name:string;id:string}[]
   const field=fields.find(f=>f.name==='质检完成度')!.id
   await expect.poll(async()=>w.call('value.get',{id:'T2',field})).toMatchObject({raw:0,source:'P'})
@@ -119,6 +121,9 @@ test('apply status or project priority colors and edit a custom option without l
   await page.getByTestId('row-T2').locator('.task-name').click()
   const drawer=page.getByRole('dialog',{name:'任务详情'})
   await drawer.getByLabel('交付口径',{exact:true}).selectOption('yes')
+  await drawer.getByRole('button',{name:'保存',exact:true}).click()
+  await expect(drawer).toBeHidden()
+  await page.getByTestId('row-T2').locator('.task-name').click()
   await expect.poll(async()=>(await w.call('value.get',{id:'T2',field:f.id})).raw).toBe('yes')
   await drawer.getByRole('button',{name:'交付口径'}).click()
   await page.getByLabel('选项名称 1').fill('已通过')

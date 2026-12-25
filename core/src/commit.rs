@@ -269,7 +269,7 @@ pub const BATCH_OPS: &[&str] = &[
     "supplement",
 ];
 
-fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
+fn commands(req: &Value, ui: bool) -> Result<Vec<Value>, Fault> {
     if req["op"] != "batch" {
         return Ok(vec![req.clone()]);
     }
@@ -290,7 +290,27 @@ fn commands(req: &Value) -> Result<Vec<Value>, Fault> {
                 .as_object_mut()
                 .and_then(|a| a.remove("op"))
                 .ok_or_else(Fault::invalid)?;
-            if !op.as_str().is_some_and(|op| BATCH_OPS.contains(&op)) {
+            if !op.as_str().is_some_and(|op| {
+                BATCH_OPS.contains(&op)
+                    || (ui
+                        && matches!(
+                            op,
+                            "resize"
+                                | "unschedule"
+                                | "node.edit"
+                                | "node.move"
+                                | "node.bind"
+                                | "node.detach"
+                                | "dependency.set"
+                                | "allocate"
+                                | "complete"
+                                | "reopen"
+                                | "override.parent"
+                                | "clear.parent"
+                                | "value.set"
+                                | "log.append"
+                        ))
+            }) {
                 return Err(Fault::invalid());
             }
             Ok(json!({"op":op,"args":args}))
@@ -476,7 +496,7 @@ pub(crate) fn commit(
     if reason.as_str().is_none_or(|r| r.trim().is_empty()) {
         return Err(Fault::invalid());
     }
-    let commands = commands(req)?;
+    let commands = commands(req, c.origin == "ui")?;
     for sub in &commands {
         authorize(s, c, sub, "write")?;
     }

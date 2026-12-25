@@ -10,8 +10,8 @@ function valid(day:string){
     Number.isFinite(serial(day)) && iso(serial(day))===day
 }
 
-type Props = {label:string; value:string; start:string; end:string; required?:boolean; change:(v:string)=>void}
-export function QuickDate({label,value,start,end,required,change}:Props){
+type Props = {compact?:boolean;label:string; value:string; start:string; end:string; required?:boolean; change:(v:string)=>void}
+export function QuickDate({compact,label,value,start,end,required,change}:Props){
   const field=useRef<HTMLInputElement>(null)
   const panel=useRef<HTMLDivElement>(null)
   const [draft,edit]=useState<string|null>(null)
@@ -21,7 +21,7 @@ export function QuickDate({label,value,start,end,required,change}:Props){
   const anchor=cursor||value||now
   const first=anchor.slice(0,7)+'-01'
   const origin=serial(first)-weekday(first)
-  const isEnd=label==='结束日期'
+  const isEnd=label==='结束日期'||label==='计划结束'
   const minimum=isEnd?start:''
   function close(restore=false){
     move('')
@@ -81,7 +81,7 @@ export function QuickDate({label,value,start,end,required,change}:Props){
       if(valid(next))move(next)
     }else if(e.key==='Enter'){e.preventDefault();choose(cursor)}
   }}>
-    <label>{label}
+    <label>{!compact&&label}
       <span className="create-field">
         <Icon id="calendar" size={16}/>
         <input ref={field} value={draft??value} placeholder="选择日期" aria-label={label}
@@ -93,7 +93,7 @@ export function QuickDate({label,value,start,end,required,change}:Props){
             edit(!day||valid(day)?null:day)
             if(!day||valid(day))change(day)
           }}/>
-        {value && draft===null && <span className="date-display" aria-hidden="true">
+        {!compact && value && draft===null && <span className="date-display" aria-hidden="true">
           {value.slice(0,4)}年{Number(value.slice(5,7))}月{Number(value.slice(8))}日
           <small>周{week[weekday(value)]}</small>
         </span>}

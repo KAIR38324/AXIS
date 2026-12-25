@@ -5,7 +5,7 @@ import type {Task} from './TaskTree'
 import type {Entry} from './useAgenda'
 import {Icon} from './Marks'
 import './personal.css'
-import { TimeField,toHours,toMinutes,slotDuration } from './TimeField'
+import { SlotRail,nextSlot,TimeField,toHours,toMinutes,slotDuration } from './TimeField'
 type Slot=[string,string]
 export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:number;close():void}) {
   const [slots,edit] = useState<Slot[]>(row.slots ?? [])
@@ -47,15 +47,15 @@ export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:
         {slots.map((pair,index)=>{
           const [start,end]=pair
           function update(next:Slot){edit(slots.map((s,i)=>i===index?next:s));fail('')}
-          return <div className="hours-slot" key={index}>
+          return <div key={index}><div className="hours-slot">
             <TimeField label={'开始时间 '+(index+1)} value={start} end={false} onChange={v=>update([v,end])}/>
             <span>至</span>
             <TimeField label={'结束时间 '+(index+1)} value={end} end onChange={v=>update([start,v])}/>
             <button type="button" aria-label={'移除时段 '+(index+1)} onClick={()=>{edit(slots.filter((_,i)=>i!==index));fail('')}}><Icon id="close" size={16}/></button>
-          </div>
+          </div><SlotRail pair={pair} index={index} update={update}/></div>
         })}
         <div className="hours-line">
-          <button type="button" className="slot-add" onClick={()=>edit([...slots,['','']])}><Icon id="add" size={15}/>添加时间段</button>
+          <button type="button" className="slot-add" onClick={()=>edit([...slots,nextSlot(slots)])}><Icon id="add" size={15}/>添加时间段</button>
           {(others || !!slots.length) && <button className="primary">保存时段</button>}
         </div>
       </form>

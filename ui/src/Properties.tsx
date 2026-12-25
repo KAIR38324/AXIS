@@ -1,3 +1,4 @@
+import {QuickDate} from './QuickDate'
 import {useEffect,useState,type ReactElement,type FormEvent} from 'react'
 import {request,SheetDialog} from './Calendar'
 import {subscribe,type Data} from './bridge'
@@ -97,9 +98,10 @@ function Input({def,raw,files,set}:{def:Field;raw:unknown;files:Data[];set:(valu
       onClick={()=>set(selected.includes(o.id)?selected.filter(id=>id!==o.id):[...selected,o.id])}>{o.name}</button>)}</div>
   }
   if(type==='checkbox')return <input aria-label={label} type="checkbox" checked={raw===true} ref={el=>{if(el)el.indeterminate=raw==null}} onChange={e=>set(e.target.checked)}/>
+  if(type==='date')return <QuickDate compact label={label} start="" end="" value={String(raw??'')} change={v=>set(v||null)}/>
   const numeric=type==='percent'||type==='number'
   const value=type==='link'?(raw as Data)?.url:raw
-  return <input aria-label={label} type={numeric?'number':type==='date'?'date':type==='link'?'url':'text'}
+  return <input aria-label={label} type={numeric?'number':type==='link'?'url':'text'}
     min={type==='percent'?0:undefined} max={type==='percent'?100:undefined} step={numeric?'any':undefined} key={String(value)}
     defaultValue={String(value??'')} placeholder="未设置" onBlur={e=>{
       const text=e.target.value
@@ -108,7 +110,7 @@ function Input({def,raw,files,set}:{def:Field;raw:unknown;files:Data[];set:(valu
       set(text===''?null:numeric?+text:type==='link'?{url:text}:text)
     }}/>
 }
-export function Properties({id,project,kind='task',match}:{id:string;project?:string;kind?:string;match?:string}):ReactElement{
+export function Properties({id,project,kind='task',match,stage,dirty}:{stage?:(field:string,args:Data)=>void;dirty?:boolean;id:string;project?:string;kind?:string;match?:string}):ReactElement{
   const defs=useFields([project??id])
   const [editing,edit]=useState<Field>()
   const [values,show]=useState<Record<string,Value>>({})
@@ -125,15 +127,20 @@ export function Properties({id,project,kind='task',match}:{id:string;project?:st
   },[id,defs])
   async function save(field:string,args:Data){
     fail('')
+    if(stage){
+      stage(field,args)
+      show(old=>({...old,[field]:{raw:args.value,value:args.value,source:args.value==null?undefined:id}}))
+      return
+    }
     try{await request('value.set',{id,field,...args})}catch(e){fail((e as Error).message)}
   }
   return <section className="properties">
-    <div className="day-title"><h2>属性</h2><button onClick={()=>edit(blank)}>＋ <span>添加属性</span></button></div>
+    <div className="day-title"><h2>属性</h2><button disabled={dirty} onClick={()=>edit(blank)}>＋ <span>添加属性</span></button></div>
     {defs.map(f=>{
       const v=values[f.id]
       return <div className="property" key={f.id} data-match={match===f.id?'':undefined}
         ref={el=>{if(el&&match===f.id)el.scrollIntoView({block:'nearest'})}}>
-        <button title="编辑字段" onClick={()=>edit(f)}>{f.name}</button>
+        <button disabled={dirty} title="编辑字段" onClick={()=>edit(f)}>{f.name}</button>
         {v&&<Input def={f} raw={v.raw} files={files} set={value=>void save(f.id,{value})}/>}
         <div>{f.inherit&&<button title={v?.source??''} onClick={()=>void save(f.id,{inherit:true})}>{v?.source&&v.source!==id?'已继承':'继承'}</button>}
           <button onClick={()=>void save(f.id,{value:null})}>清空</button></div>
@@ -144,7 +151,7 @@ export function Properties({id,project,kind='task',match}:{id:string;project?:st
     {kind==='task'&&<div className="property"><span>优先级来源</span>
       <span>{values.priority?.source===id?'本项':values.priority?.source?'继承 · '+values.priority.value:'未设置'}</span>
       <div><button onClick={()=>void save('priority',{inherit:true})}>继承</button><button onClick={()=>void save('priority',{value:null})}>清空</button></div></div>}
-    {kind!=='milestone'&&<button onClick={()=>void request('template.save',{source:id}).then(()=>say('模板已保存')).catch(e=>fail(e.message))}>保存为模板</button>}
+    {kind!=='milestone'&&<button className="template-save" disabled={dirty} onClick={()=>void request('template.save',{source:id}).then(()=>say('模板已保存')).catch(e=>fail(e.message))}>保存为模板</button>}
     <small role="status">{note}</small>{error&&<p role="alert">{error}</p>}
     {editing&&<FieldForm project={project??id} field={editing} close={()=>edit(undefined)}/>}
   </section>

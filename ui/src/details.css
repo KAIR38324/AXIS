@@ -31,10 +31,10 @@
 .details dd input[type=number] {width:78px}
 .detail-percent input[type=range] {flex:1;padding:0}
 .detail-dates {display:flex;flex-wrap:wrap;row-gap:3px}
-.details .detail-dates button {background:transparent;color:var(--muted)}
-.details .detail-dates button:hover {background:var(--iris);color:var(--violetDeep)}
+.details .detail-dates>button {background:transparent;color:var(--muted)}
+.details .detail-dates>button:hover {background:var(--iris);color:var(--violetDeep)}
 .detail-dates input {width:50%;min-width:132px}
-.details dd button,.detail-log form button {color:var(--violetDeep);background:var(--iris)}
+.details dd>button,.details dd .task-link button,.details dd>div:not(.quick-date) > button,.detail-log form button {color:var(--violetDeep);background:var(--iris)}
 .details .task-link {margin:3px 0}
 .details .task-link button:last-child {background:transparent;color:var(--muted);flex:none}
 .details .task-link button:last-child:hover {color:#b5363c;background:#fff1ef}
@@ -45,3 +45,47 @@
 .detail-log textarea {flex:1 0 100%;resize:vertical}
 .detail-log article {margin:14px 0}
 .detail-log article p {white-space:pre-wrap;overflow-wrap:anywhere}
+
+.details:not(.full-page) {width:min(508px,100vw);container-type:inline-size}
+.detail-scroll {--label:86px;padding:18px 24px 26px;font-variant-numeric:tabular-nums}
+.details input.detail-title {font-size:21px;line-height:1.45;padding:5px 6px;margin:0 0 14px -7px}
+.detail-scroll dl,.detail-scroll .property {grid-template-columns:var(--label) minmax(0,1fr);gap:5px 0;margin:0}
+.detail-scroll dt {padding:0;align-self:center}
+.detail-scroll dd {align-content:center;min-height:34px}
+.detail-scroll dd>select,.detail-scroll dd>input,.detail-scroll .property>select,.detail-scroll .property>input:not([type=color],[type=checkbox]),.detail-unit {
+  background:var(--surface);border-radius:8px;height:32px;padding:0 9px;transition:background .14s,border-color .14s}
+.detail-scroll dd>select,.detail-scroll dd>input {width:100%}
+.detail-scroll dd>select:hover,.detail-scroll dd>input:hover,.detail-scroll .quick-date input:hover {background:var(--hover)}
+.detail-unit {display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;white-space:nowrap}
+.details .detail-unit input[type=number] {appearance:textfield;padding:0;color:var(--text);font-size:13px;text-align:center}
+.detail-unit input::-webkit-inner-spin-button {appearance:none}
+.details .detail-percent .detail-unit input {width:32px}
+.detail-percent {gap:16px}
+.details .detail-percent input[type=range] {appearance:none;height:6px;cursor:pointer;padding:0;border:0}
+.detail-percent input::-webkit-slider-thumb {appearance:none;width:14px;height:14px;background:white;border:3px solid var(--violet);border-radius:50%;box-shadow:0 1px 4px #342c8340}
+.detail-percent input:active::-webkit-slider-thumb {box-shadow:0 0 0 4px #625cf827}
+.detail-dates,.detail-actual {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.detail-dates>.quick-date {flex:1 1 121px}
+.detail-dates>span {color:var(--muted)}
+.details .detail-dates>button,.details .detail-actual>button {font-size:11px;color:var(--muted);background:transparent;padding:4px}
+.detail-scroll .quick-date label,.detail-scroll .quick-date .create-field {display:block;position:relative}
+.detail-scroll .quick-date .create-field>svg:first-child {position:absolute;left:9px;top:9px;width:14px;height:14px;pointer-events:none}
+.detail-scroll .quick-date .create-field>svg:last-child {display:none}
+.details .detail-scroll .quick-date input {width:100%;min-width:0;font-size:12px;height:32px;padding:0 5px 0 29px;background:var(--surface);cursor:pointer}
+.detail-actual>.quick-date,dd>.quick-date {width:146px}
+.detail-scroll .properties {margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
+.detail-scroll .properties .day-title {justify-content:space-between;margin-bottom:8px}
+.detail-scroll .property {grid-template-columns:var(--label) minmax(0,1fr) auto;min-height:38px}
+.details .properties .template-save {margin:4px 0 0;padding-left:0;color:var(--violetDeep)}
+.details:not(.full-page)>footer {justify-content:flex-end;gap:9px}
+.details:not(.full-page)>footer .primary {min-width:88px;margin:0}
+.details .detail-scroll .detail-dates>button {background:transparent;color:var(--muted);font-size:12px}
+.details .detail-scroll .detail-dates>button:hover {background:var(--iris);color:var(--violetDeep)}
+@container (max-width:465px){
+  .detail-scroll {--label:72px;padding-inline:16px}
+  .detail-dates>button {margin-left:auto}
+}
+@container (max-width:375px){
+  .detail-dates>.quick-date {flex-basis:100%}
+  .detail-dates>span {display:none}
+}
