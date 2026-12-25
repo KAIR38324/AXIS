@@ -16,8 +16,8 @@ export function slotDuration([a,b]:string[]){
   return clock.test(a)&&clock.test(b)?minutes(b)-minutes(a):null
 }
 
-type Props={label:string;value:string;onChange:(value:string)=>void;end:boolean}
-export function TimeField({label,value,onChange,end}:Props){
+type Props={label:string;value:string;onChange:(value:string)=>void}
+export function TimeField({label,value,onChange}:Props){
   const input=useRef<HTMLInputElement>(null)
   const panel=useRef<HTMLDivElement>(null)
   const [hour,setHour]=useState<string|null>(null)
@@ -39,7 +39,7 @@ export function TimeField({label,value,onChange,end}:Props){
       const below=r.bottom+6
       const top=below+box.offsetHeight<=innerHeight-8?below:above>=8?above:Math.max(8,innerHeight-box.offsetHeight-8)
       box.style.top=top+'px'
-      box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,end?r.right-box.offsetWidth:r.left))+'px'
+      box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,r.left))+'px'
     }
     function outside(e:Event){
       if(e.target!==anchor&&!box.contains(e.target as Node))close()
@@ -56,14 +56,14 @@ export function TimeField({label,value,onChange,end}:Props){
       document.removeEventListener('focusin',outside,true)
       if(box.matches(':popover-open'))box.hidePopover()
     }
-  },[open,end])
+  },[open])
   return <div className="axis-clock" onKeyDown={e=>{
     if(e.key==='Escape'&&open){
       e.preventDefault();e.stopPropagation();close();input.current?.focus({preventScroll:true})
     }
   }}>
     <Icon id="run" size={16}/>
-    <input type="text" aria-label={label} aria-expanded={open} autoComplete="off" placeholder={end?'结束时间':'开始时间'}
+    <input type="text" aria-label={label} aria-expanded={open} autoComplete="off" placeholder="开始时间"
       ref={input} required pattern={pattern} title="24 小时制，例如 09:15" maxLength={5}
       value={value} onClick={e=>{e.currentTarget.select();open?close():show()}}
       onChange={e=>{
@@ -81,7 +81,7 @@ export function TimeField({label,value,onChange,end}:Props){
       }}/>
     <Icon id="down" size={14}/>
     {open&&<div ref={panel} className="slot-picker" role="group" aria-label={label+'选择器'} popover="manual">
-      <div className="slot-top"><strong>{end?'结束时间':'开始时间'}</strong>
+      <div className="slot-top"><strong>开始时间</strong>
         <b>{hour||'--'} : {clock.test(value)?value.slice(3):'--'}</b></div>
       <div className="slot-label">小时</div>
       <div className="slot-grid">{Array.from({length:24},(_,i)=>
@@ -96,61 +96,8 @@ export function TimeField({label,value,onChange,end}:Props){
 }
 
 const time=(n:number)=>pad(Math.floor(n/60))+':'+pad(n%60)
-export function nextSlot(slots:[string,string][]):[string,string]{
-  const end=Math.max(0,...slots.map(pair=>slotDuration(['00:00',pair[1]])??0))
-  const start=end>0&&end<1439?end:540
-  return [time(start),time(Math.min(1439,start+60))]
-}
-const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
-type Edge='start'|'end'|'move'
-export function SlotRail({pair,index,update}:{pair:[string,string];index:number;update:(p:[string,string])=>void}){
-  const drag=useRef<{edge:Edge;x:number;width:number;a:number;b:number}|null>(null)
-  const a=slotDuration(['00:00',pair[0]])??0
-  const b=slotDuration(['00:00',pair[1]])??0
-  if(b<=a)return null
-  function adjust(edge:Edge,left:number,right:number,delta:number){
-    if(edge==='move'){
-      const shift=clamp(delta,-left,1439-right)
-      update([time(left+shift),time(right+shift)])
-    }else if(edge==='start')update([time(clamp(left+delta,0,right-1)),time(right)])
-    else update([time(left),time(clamp(right+delta,left+1,1439))])
-  }
-  function thumb(edge:'start'|'end',value:number){
-    const first=edge==='start'
-    return <span role="slider" tabIndex={0} data-edge={edge}
-      aria-label={(first?'开始':'结束')+'滑块 '+(index+1)} aria-valuemin={first?0:a+1}
-      aria-valuemax={first?b-1:1439} aria-valuenow={value} aria-valuetext={time(value)}
-      style={{left:value/14.4+'%',marginTop:b-a<85?(first?-7:7):0}}
-      onKeyDown={e=>{
-        const step=e.shiftKey?1:5
-        const keys:Record<string,number>={ArrowRight:step,ArrowUp:step,ArrowLeft:-step,ArrowDown:-step,Home:-1440,End:1440}
-        if(e.key in keys){e.preventDefault();adjust(edge,a,b,keys[e.key])}
-      }}/>
-  }
-  return <div className="slot-scale">
-    <div className="slot-rail" onPointerDown={e=>{
-      if(!e.isPrimary||e.button!==0)return
-      e.preventDefault()
-      const {left,width}=e.currentTarget.getBoundingClientRect()
-      const t=Math.round((e.clientX-left)*288/width)*5
-      const hit=(e.target as HTMLElement).dataset.edge as Edge|undefined
-      const edge=hit??(Math.abs(t-a)<Math.abs(t-b)?'start':'end')
-      e.currentTarget.setPointerCapture(e.pointerId)
-      drag.current={edge,x:e.clientX,width,a,b}
-      if(!hit){
-        const v=clamp(t,0,1439)
-        if(edge==='start')drag.current.a=Math.min(v,b-1)
-        else drag.current.b=Math.max(v,a+1)
-        adjust(edge,drag.current.a,drag.current.b,0)
-      }
-    }} onPointerMove={e=>{
-      const d=drag.current
-      if(d&&e.currentTarget.hasPointerCapture(e.pointerId))
-        adjust(d.edge,d.a,d.b,Math.round((e.clientX-d.x)*288/d.width)*5)
-    }} onLostPointerCapture={()=>{drag.current=null}}>
-      <span data-edge="move" style={{left:a/14.4+'%',width:(b-a)/14.4+'%'}}/>
-      {thumb('start',a)}{thumb('end',b)}
-    </div>
-    <div aria-hidden="true">{['00','06','12','18','24'].map(h=><span key={h}>{h}</span>)}</div>
-  </div>
+export function slotEnd(start:string,hours:string){
+  const from=slotDuration(['00:00',start])
+  const minutes=toMinutes(hours)
+  return from!==null && minutes>0 && from+minutes<1440 ? time(from+minutes) : ''
 }

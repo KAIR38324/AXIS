@@ -1,35 +1,24 @@
 import {test,expect} from './fixtures'
 
-test('drag both handles or move a whole slot, preserving duration and manual precision',async({page,w},info)=>{
+test('enter decimal hours directly and calculate end without sliders',async({page,w},info)=>{
   await w.open('today')
   await page.getByTestId('hours-E').click()
   const d=page.getByRole('dialog')
   await d.getByText('添加时间段').click()
-  const a=d.getByLabel('开始时间 1'), b=d.getByLabel('结束时间 1')
-  await a.fill('09:00')
-  await b.fill('11:00')
-  const rail=d.locator('.slot-rail')
-  await expect(rail).toBeVisible({timeout:1500})
-  const box=(await rail.boundingBox())!
-  const drag=async(x:number,delta:number)=>{
-    await page.mouse.move(box.x+box.width*x/24,box.y+box.height/2)
-    await page.mouse.down()
-    await page.mouse.move(box.x+box.width*(x+delta)/24,box.y+box.height/2,{steps:6})
-    await page.mouse.up()
-  }
-  await drag(9,-1)
-  await expect(a).toHaveValue('08:00')
-  await drag(11,1)
-  await expect(b).toHaveValue('12:00')
-  await drag(10,2)
-  await expect(a).toHaveValue('10:00')
-  await expect(b).toHaveValue('14:00')
-  await d.getByRole('slider',{name:'结束滑块 1'}).press('ArrowRight')
-  await expect(b).toHaveValue('14:05')
-  await a.fill('10:07')
-  await d.screenshot({path:info.outputPath('rail.png'),animations:'disabled'})
+  await expect(d.getByRole('slider')).toHaveCount(0,{timeout:1200})
+  const duration=d.getByLabel('时长（小时） 1')
+  await duration.fill('1.5')
+  await expect(d.getByText('至 10:30')).toBeVisible()
+  await d.screenshot({path:info.outputPath('hours.png'),animations:'disabled'})
   await d.getByText('保存时段').click()
-  await expect(page.getByText('10:07–14:05')).toBeVisible()
+  await expect(page.getByText('09:00–10:30')).toBeVisible()
+  await page.getByTestId('hours-E').click()
+  await expect(duration).toHaveValue('1.5')
+  await d.getByText('添加时间段').click()
+  await expect(d.getByLabel('开始时间 2')).toHaveValue('10:30')
+  await d.getByLabel('时长（小时） 2').fill('0.5')
+  await d.getByText('保存时段').click()
+  await expect(page.getByText('10:30–11:00')).toBeVisible()
 })
 
 test('drawer cancellation and atomic save of progress, dates and decimal hours',async({page,w},info)=>{

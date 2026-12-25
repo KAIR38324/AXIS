@@ -197,7 +197,7 @@ test('an open project time editor cannot overwrite another client’s newer slot
   await dialog.getByText('添加时间段').click()
   const start = dialog.getByLabel('开始时间 1')
   await start.fill('09:00')
-  await dialog.getByLabel('结束时间 1').fill('10:00')
+  await dialog.getByLabel('时长（小时） 1').fill('1')
   const other = await w.call('block.set', { date, id: 'E', slots: [['13:00', '14:00']] })
   expect(other.code).toBeUndefined()
   await expect(page.locator('.scheduled').filter({ hasText: '13:00' })).toBeVisible()
