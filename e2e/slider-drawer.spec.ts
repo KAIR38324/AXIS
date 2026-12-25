@@ -1,26 +1,18 @@
 import {test,expect} from './fixtures'
-
-test('enter decimal hours directly and calculate end without sliders',async({page,w},info)=>{
+test('daily planning takes hours only and never creates clock slots',async({page,w},info)=>{
   await w.open('today')
   await page.getByTestId('hours-E').click()
   const d=page.getByRole('dialog')
-  await d.getByText('添加时间段').click()
-  await expect(d.getByRole('slider')).toHaveCount(0,{timeout:1200})
-  const duration=d.getByLabel('时长（小时） 1')
-  await duration.fill('1.5')
-  await expect(d.getByText('至 10:30')).toBeVisible()
+  await expect(d.getByText(/时间段|时段/)).toHaveCount(0,{timeout:1200})
+  const input=d.getByLabel('当日投入（小时）')
+  await input.fill('1.5')
   await d.screenshot({path:info.outputPath('hours.png'),animations:'disabled'})
-  await d.getByText('保存时段').click()
-  await expect(page.getByText('09:00–10:30')).toBeVisible()
-  await page.getByTestId('hours-E').click()
-  await expect(duration).toHaveValue('1.5')
-  await d.getByText('添加时间段').click()
-  await expect(d.getByLabel('开始时间 2')).toHaveValue('10:30')
-  await d.getByLabel('时长（小时） 2').fill('0.5')
-  await d.getByText('保存时段').click()
-  await expect(page.getByText('10:30–11:00')).toBeVisible()
+  await input.press('Enter')
+  await expect(d).toBeHidden()
+  const result=await w.call('daily',{id:'E',date:'2026-12-21'})
+  expect(result.min).toBe(90)
+  expect(result.slots??[]).toEqual([])
 })
-
 test('drawer cancellation and atomic save of progress, dates and decimal hours',async({page,w},info)=>{
   await page.setViewportSize({width:1120,height:930})
   await w.open('gantt')

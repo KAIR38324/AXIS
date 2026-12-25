@@ -5,10 +5,8 @@ import type {Task} from './TaskTree'
 import type {Entry} from './useAgenda'
 import {Icon} from './Marks'
 import './personal.css'
-import { slotEnd,TimeField,toHours,toMinutes,slotDuration } from './TimeField'
-type Slot=[start:string,hours:string]
+import { toHours,toMinutes,slotDuration } from './TimeField'
 export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:number;close():void}) {
-  const [slots,edit] = useState<Slot[]>(()=>(row.slots??[]).map(pair=>[pair[0],toHours(slotDuration(pair))]))
   const [hours,set] = useState(toHours(row.min))
   const [duration,record]=useState('')
   const [entryId,correct]=useState('')
@@ -19,50 +17,25 @@ export function Hours({row,date,revision,close}:{row:Entry;date:string;revision:
     try { await request(op,{id:row.id,date,revision,...args});close() }
     catch(e){fail((e as Error).message);wait(false)}
   }
-  const others=!!row.slots?.length
-  const ranges=slots.map(([start,hours])=>[start,slotEnd(start,hours)])
-  const lengths=ranges.map(slotDuration)
-  const sum=lengths.reduce<number>((a,b)=>a+(b??0),0)
+  const reserved=(row.slots??[]).reduce((total,pair)=>total+(slotDuration(pair)??0),0)
   return <SheetDialog title={row.name || row.id} close={close} busy={busy}>
     <div className="hours-meta"><Icon id="calendar" size={14}/>{date.replaceAll('-',' / ')}
       <span>预计 {formatTime(row.min)}</span>{row.locked && <span>已锁定</span>}</div>
     <fieldset className="hours-body" disabled={busy}>
-      <form onSubmit={e=>{e.preventDefault();void write('lock',{min:toMinutes(hours)})}}>
+      <form onSubmit={e=>{
+        e.preventDefault()
+        if(toMinutes(hours)<reserved){fail('已安排 '+formatTime(reserved)+'，请先移除原有时段再减少工时。');return}
+        void write('lock',{min:toMinutes(hours)})
+      }}>
         <div className="hours-title"><strong>当日投入</strong>{hours!==''&&<small>{formatTime(toMinutes(hours))}</small>}
-          {row.locked && <button type="button" disabled={others} title={others?'请先移除具体时段':''}
-            onClick={()=>void write('unlock',{})}>解除锁定</button>}</div>
+          {reserved>0?<button type="button" onClick={()=>void write('block.remove',{})}>移除原有时段</button>:
+           row.locked&&<button type="button" onClick={()=>void write('unlock',{})}>解除锁定</button>}</div>
         <div className="hours-line">
           <div className="hours-field"><input aria-label="当日投入（小时）" required type="number" step="any" min="0"
-            placeholder="未估时" value={hours} onChange={e=>set(e.target.value)}/><span>小时</span></div>
+            placeholder="未估时" inputMode="decimal" value={hours} onFocus={e=>e.target.select()} onChange={e=>{set(e.target.value);fail('')}}/><span>小时</span></div>
           <button className="primary">保存分配</button>
         </div>
         <p>手动分配后锁定当天工时，其余工时在未锁定的工作日均分。</p>
-      </form>
-      <form onSubmit={e=>{
-        e.preventDefault()
-        if(lengths.some(n=>n==null||n<=0)){fail('请填写正数小时，结束时间不能跨天。');return}
-        void write(slots.length?'block.set':'block.remove',{slots:ranges})
-      }}>
-        <div className="hours-title"><strong>时间段</strong><small>可选</small>
-          {sum>0 && lengths.every(n=>n!=null&&n>0) && <span>共 {formatTime(sum)}</span>}</div>
-        {slots.map((pair,index)=>{
-          const [start,length]=pair
-          function update(next:Slot){edit(slots.map((s,i)=>i===index?next:s));fail('')}
-          return <div className="hours-slot" key={index}>
-            <TimeField label={'开始时间 '+(index+1)} value={start} onChange={v=>update([v,length])}/>
-            <div className="hours-field">
-              <input type="number" required min="0" step="any" inputMode="decimal" aria-label={'时长（小时） '+(index+1)}
-                placeholder="时长" value={length} onFocus={e=>e.target.select()} onChange={e=>update([start,e.target.value])}/>
-              <span>小时</span>
-            </div>
-            <output>至 {ranges[index][1]||'—'}</output>
-            <button type="button" aria-label={'移除时段 '+(index+1)} onClick={()=>{edit(slots.filter((_,i)=>i!==index));fail('')}}><Icon id="close" size={16}/></button>
-          </div>
-        })}
-        <div className="hours-line">
-          <button type="button" className="slot-add" onClick={()=>edit([...slots,[ranges.at(-1)?.[1]||'09:00','1']])}><Icon id="add" size={15}/>添加时间段</button>
-          {(others || !!slots.length) && <button className="primary">保存时段</button>}
-        </div>
       </form>
       <form onSubmit={e=>{
         e.preventDefault()

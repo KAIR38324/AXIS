@@ -1,7 +1,7 @@
 .personal-dialog:has(.hours-body) { width:min(500px,100vw - 24px); padding:24px; border-radius:18px }
 .personal-dialog:has(.hours-body) header { margin-bottom:8px }
 .personal-dialog:has(.hours-body) header h2 { overflow-wrap:anywhere }
-.hours-meta,.hours-title,.hours-line,.hours-slot,.slot-top { display:flex; align-items:center; gap:9px }
+.hours-meta,.hours-title,.hours-line { display:flex; align-items:center; gap:9px }
 .hours-meta { font-size:12px; color:var(--muted); padding-bottom:18px; flex-wrap:wrap }
 .hours-meta span { border-left:1px solid var(--border); padding-left:10px }
 .hours-body form { border-top:1px solid var(--rule); padding:17px 0 }
@@ -12,46 +12,11 @@
 .hours-title button { padding:3px 6px; color:var(--violetDeep) }
 .personal-dialog .hours-body p { margin:9px 0 0; line-height:1.5 }
 .hours-line { justify-content:space-between; gap:12px }
-.hours-field,.axis-clock { position:relative; min-width:0; flex:1 }
+.hours-field { position:relative; min-width:0; flex:1 }
 .personal-dialog .hours-body input:not([type=checkbox]) { width:100%; border-radius:10px; height:39px; padding:0 48px 0 13px; font-size:14px; color:var(--text); font-variant-numeric:tabular-nums; transition:border-color .15s,box-shadow .15s }
 .hours-field input::-webkit-inner-spin-button { appearance:none }
 .hours-field span { position:absolute; top:50%; right:14px; transform:translateY(-50%); color:var(--muted); font-size:12px; pointer-events:none }
 .personal-dialog .hours-body input:not([type=checkbox]):hover { border-color:#b2b2ea }
-.personal-dialog .hours-body input:is(:focus,[aria-expanded=true]) { outline:0; border-color:var(--violet); box-shadow:0 0 0 3px var(--iris) }
+.personal-dialog .hours-body input:focus { outline:0; border-color:var(--violet); box-shadow:0 0 0 3px var(--iris) }
 .hours-line button.primary { height:39px; border-radius:10px; min-width:112px; padding:0 14px; font-weight:600 }
-.hours-slot { margin-bottom:10px; color:var(--muted); font-size:12px }
-.hours-slot > button { width:30px; height:30px; padding:0; justify-content:center }
-.hours-slot > button:hover { color:var(--red); background:#fff1f2 }
-.hours-line .slot-add { color:var(--violetDeep); font-weight:550; padding:8px 10px; border-radius:9px; background:var(--iris); gap:6px }
-.hours-line .slot-add:hover { background:#e4e3ff }
-.personal-dialog .hours-body .axis-clock input { cursor:pointer; padding:0 27px 0 35px; font-size:13px }
-.axis-clock svg { position:absolute; top:50%; transform:translateY(-50%); pointer-events:none; left:12px; color:var(--violetDeep) }
-.axis-clock input+svg { right:10px; left:auto; color:var(--muted) }
-.slot-picker { position:fixed; inset:auto; margin:0; width:min(298px,100vw - 16px); max-height:calc(100dvh - 16px); overflow:auto; background:var(--paper); color:var(--text); border:1px solid var(--border); border-radius:16px; padding:15px; box-shadow:0 12px 40px #24275022,0 2px 7px #2427500c; font:inherit }
-.slot-top { justify-content:space-between; font-size:14px; padding:0 3px }
-.slot-top b { color:var(--violetDeep); background:var(--iris); padding:4px 9px; border-radius:7px; font-size:13px; font-variant-numeric:tabular-nums }
-.slot-label { font-size:12px; color:var(--muted); margin:11px 3px 6px }
-.slot-label small { float:right; font-size:11px; color:var(--muted) }
-.slot-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px }
-.slot-grid button { height:30px; border-radius:8px; font-size:13px; padding:0; color:var(--body); font-variant-numeric:tabular-nums; justify-content:center }
-.slot-grid button:hover:enabled { background:var(--iris); color:var(--violetDeep) }
-.slot-grid button[aria-pressed=true]:enabled { background:var(--violet); color:white; font-weight:600 }
-@media(prefers-reduced-motion:no-preference) {
-  .slot-picker:popover-open { animation:slot-in .14s ease-out }
-  .hours-slot { animation:slot-in .15s ease-out }
-}
-@keyframes slot-in { from {opacity:0; transform:translateY(4px)} }
-@media(max-width:425px){
-  .personal-dialog:has(.hours-body) { padding:16px }
-  .hours-slot { gap:5px }
-  .axis-clock svg:first-child { display:none }
-  .personal-dialog .hours-body .axis-clock input { padding-left:8px; padding-right:22px }
-  .axis-clock input+svg { right:6px }
-}
-
-.hours-slot output {min-width:53px;text-align:center;font-variant-numeric:tabular-nums}
-.hours-slot .hours-field {flex:.85}
-@media(max-width:425px){
-  .hours-slot .hours-field span {right:6px}
-  .personal-dialog .hours-body .hours-slot .hours-field input {padding-inline:7px 34px}
-}
+@media(max-width:425px){.personal-dialog:has(.hours-body){padding:16px}}
