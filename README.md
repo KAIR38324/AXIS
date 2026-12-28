@@ -8,6 +8,7 @@
  　·　<a href="#quick-start">快速开始</a>
  　·　<a href="#mcp-setup">连接 AI 助手</a>
  　·　<a href="ROADMAP.md">开发路线图</a>
+ 　·　<a href="LICENSE">MIT 许可</a>
 </p>
 
 [![AXIS 项目总览。样机交付、工作室改造和作品集上线共享一条时间轴，展开的阶段展示任务进度与依赖。](docs/readme/overview.png)](docs/readme/overview.png)
@@ -24,7 +25,7 @@
 
 [![我的一天。按项目分组的每日大纲列出所属阶段、原始基线、偏差和预计工时，左侧月历可以切换日期。](docs/readme/day.png)](docs/readme/day.png)
 
-用「显示属性」挑选想看的字段，在「随手记录」里写 Markdown 大纲。只列待办也可以，需要时再安排到具体时段。
+用「显示属性」挑选想看的字段，在「随手记录」里写 Markdown 大纲。点开「当天工时」就能按小时填写预计投入和实际投入。还没估时的任务可以先留空。
 
 <a name="quick-start"></a>
 
@@ -72,6 +73,31 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.2.1_x64-setup.exe
 
 [开发路线图](ROADMAP.md)　·　[问题与建议](https://github.com/KAIR38324/AXIS/issues)　·　[版本里程碑](https://github.com/KAIR38324/AXIS/milestones)　·　[UI15 验收记录](docs/evidence/ui15-interactions.md)
 
+在 Windows x64 上准备好 Rust 稳定版（MSVC）、Visual Studio C++ 生成工具、WebView2、Node.js 22.12+ 和 pnpm 10.5.2。克隆仓库后，在根目录打开 PowerShell 运行以下命令。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm desktop dev
+```
+
+开发模式会先构建前端，再启动桌面程序。打包中文安装版可运行 `pnpm desktop build --bundles nsis`。
+
+<details>
+<summary><strong>运行测试</strong></summary>
+
+界面测试使用本机 Google Chrome 和独立的临时目录。首次运行前请先安装前端依赖并完成 Rust 构建，让测试能够离线启动本地驱动。
+
+```powershell
+cargo test --workspace --locked
+pnpm build
+node --test qa/installer.test.mjs
+$env:AXIS_TEST_OUTPUT = Join-Path $env:TEMP ("axis-test-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:AXIS_TEST_OUTPUT | Out-Null
+pnpm exec playwright test
+```
+
+</details>
+
 <details>
 <summary><strong>源码目录</strong></summary>
 
@@ -84,3 +110,9 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.2.1_x64-setup.exe
 | [e2e](e2e) | Playwright 交互测试 |
 
 </details>
+
+## 许可证
+
+AXIS 源代码采用 [MIT 许可证](LICENSE)，允许商用、修改和闭源分发。分发软件副本或实质性部分时，请保留版权与许可声明。
+
+[第三方组件](THIRD_PARTY_NOTICES.txt) 按各自的许可证使用。宣传片和配乐另行保留权利。代码许可不授予 AXIS 名称和标志的商标权。

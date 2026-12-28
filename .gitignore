@@ -13,3 +13,8 @@ dist/
 playwright-report/
 test-results/
 /desktop/gen/
+
+# Link the launch film from the README without tracking video files.
+*.mp4
+*.mov
+*.webm
