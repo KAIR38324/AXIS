@@ -1,21 +1,25 @@
-![AXIS · 多项目甘特图与每日计划](docs/readme/axis.svg)
-
-<h3 align="center">用一张甘特图安排多个项目，按天查看待办与工时</h3>
-<p align="center">Windows 桌面应用　 ·　 本地存储　 ·　 可通过 MCP 连接 AI 助手</p>
+<a name="film"></a>
+<h1 align="center">
+  <a href="https://kair38324.github.io/AXIS/">
+    <picture>
+      <source media="(max-width: 600px)" srcset="docs/readme/cover-small.png">
+      <img src="docs/readme/cover.png" width="100%" alt="AXIS · 多项目甘特图与每日计划。点击播放 40 秒宣传片《统筹全局，排好今天。》">
+    </picture>
+  </a>
+</h1>
 
 <p align="center">
-  <strong><a href="https://github.com/KAIR38324/AXIS/releases/latest">下载 Windows x64 安装版（EXE）</a></strong>
- 　·　<a href="#quick-start">快速开始</a>
- 　·　<a href="#mcp-setup">连接 AI 助手</a>
- 　·　<a href="ROADMAP.md">开发路线图</a>
- 　·　<a href="LICENSE">MIT 许可</a>
+  <a href="https://github.com/KAIR38324/AXIS/releases/latest"><img src="docs/readme/download.png" width="126" alt="下载 Windows x64 应用"></a>
+  <a href="#quick-start"><img src="docs/readme/start.png" width="126" alt="快速开始"></a>
+  <a href="#mcp-setup"><img src="docs/readme/connect.png" width="126" alt="连接 AI 助手"></a>
+  <a href="#development"><img src="docs/readme/code.png" width="126" alt="参与开发"></a>
 </p>
 
-<a name="film"></a>
+**三个项目同时推进，今天先做哪件事？**
 
-https://github.com/user-attachments/assets/dd3741e3-84d6-4d3e-acf1-c3ddcbf0b752
+AXIS 把多个项目排在同一张甘特图上。拖动任务改期，原计划仍然可见，「我的一天」也会跟着更新。项目、附件和备份保存在本机。
 
-<p align="center"><strong>三个项目，今天怎么排？</strong>　·　40 秒　·　点击播放器的扬声器开启配乐</p>
+[观看 40 秒宣传片](https://kair38324.github.io/AXIS/)　·　[Windows 安装版](https://github.com/KAIR38324/AXIS/releases/latest)　·　[开发路线图](ROADMAP.md)　·　[MIT 许可](LICENSE)
 
 ## 多项目排期
 
@@ -76,6 +80,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\AXIS_0.2.1_x64-setup.exe
 客户端通过 `axis-desktop.exe --mcp` 使用 stdio 通信。调用 `tools/list` 查看已授权工具，或阅读 [MCP 工具与示例](docs/evidence/mcp-coverage.md)。
 
 项目、附件、备份和授权凭据由本机管理。**请勿将含令牌的配置提交到 Git。**
+
+<a name="development"></a>
 
 ## 参与开发
 
