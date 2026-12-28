@@ -11,6 +11,14 @@
  　·　<a href="LICENSE">MIT 许可</a>
 </p>
 
+<a name="film"></a>
+
+https://github.com/user-attachments/assets/dd3741e3-84d6-4d3e-acf1-c3ddcbf0b752
+
+<p align="center"><strong>三个项目，今天怎么排？</strong>　·　40 秒　·　点击播放器的扬声器开启配乐</p>
+
+## 多项目排期
+
 [![AXIS 项目总览。样机交付、工作室改造和作品集上线共享一条时间轴，展开的阶段展示任务进度与依赖。](docs/readme/overview.png)](docs/readme/overview.png)
 
 **12 月 24 日作品集上线，25 日交付样机，26 日验收工位。** 三个项目单独看都排得开，放到一起，才能看出哪几天最忙。展开「空间与照明」，就能看到灯具安装要等照明布局确认。
