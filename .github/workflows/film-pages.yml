@@ -1,0 +1,51 @@
+name: Publish the AXIS film
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare the standalone film without storing video in Git
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VIDEO: https://github.com/user-attachments/assets/dd3741e3-84d6-4d3e-acf1-c3ddcbf0b752
+          SHA256: 389941a791aed411b16a4144bb77192dc51f9908c86c40754419235954d980e0
+        run: |
+          set -euo pipefail
+          gh api markdown -f "text=$VIDEO" -f mode=gfm -f "context=$GITHUB_REPOSITORY" > "$RUNNER_TEMP/media.html"
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import os, subprocess
+          class Film(HTMLParser):
+              src = ''
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'video':
+                      self.src = dict(attrs)['src']
+          film = Film()
+          film.feed((Path(os.environ['RUNNER_TEMP']) / 'media.html').read_text())
+          url = urlsplit(film.src)
+          if url.scheme != 'https' or url.hostname not in ('github.com', 'private-user-images.githubusercontent.com', 'user-images.githubusercontent.com'):
+              raise ValueError('Missing GitHub video URL')
+          subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '90', film.src, '-o', 'docs/film/AXIS.mp4'], check=True)
+          PY
+          echo "$SHA256  docs/film/AXIS.mp4" | sha256sum -c -
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/film
+      - uses: actions/deploy-pages@v4
+        id: deployment
